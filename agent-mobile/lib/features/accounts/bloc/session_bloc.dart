@@ -1,0 +1,50 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../data/account_repository.dart';
+
+sealed class SessionEvent {}
+
+class SignIn extends SessionEvent {
+  SignIn(this.email, this.password);
+  final String email, password;
+}
+
+class SignOut extends SessionEvent {}
+
+class SessionState {
+  const SessionState({this.account, this.busy = false, this.error});
+  final Account? account;
+  final bool busy;
+  final String? error;
+}
+
+String errorText(Object e) => e is StateError
+    ? e.message.toString()
+    : 'Could not reach Npay. Check your connection and try again.';
+
+class SessionBloc extends Bloc<SessionEvent, SessionState> {
+  SessionBloc(AccountRepository repository) : super(const SessionState()) {
+    on<SignIn>((event, emit) async {
+      if (state.busy || state.account != null) return;
+      emit(const SessionState(busy: true));
+      try {
+        emit(
+          SessionState(
+            account: await repository.login(event.email, event.password),
+          ),
+        );
+      } catch (e) {
+        emit(SessionState(error: errorText(e)));
+      }
+    });
+    on<SignOut>((event, emit) async {
+      if (state.busy) return;
+      emit(SessionState(account: state.account, busy: true));
+      try {
+        await repository.logout();
+        emit(const SessionState());
+      } catch (e) {
+        emit(SessionState(error: errorText(e)));
+      }
+    });
+  }
+}

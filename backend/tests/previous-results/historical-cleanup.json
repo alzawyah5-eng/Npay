@@ -1,0 +1,175 @@
+{
+  "at": "2026-12-01T06:40:13.135Z",
+  "endpoint": "127.0.0.1:5433",
+  "before": {
+    "schema": "8efb01651b742f54bbb4799715e8d8f8bf5785695cb78b92d9fa0d18b425b5da",
+    "catalog": [
+      {
+        "datname": "npay_local",
+        "datdba": "10",
+        "datacl": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "postgres",
+        "datdba": "10",
+        "datacl": null,
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "template0",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": false,
+        "datistemplate": true
+      },
+      {
+        "datname": "template1",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": true
+      }
+    ]
+  },
+  "after": {
+    "schema": "8efb01651b742f54bbb4799715e8d8f8bf5785695cb78b92d9fa0d18b425b5da",
+    "catalog": [
+      {
+        "datname": "npay_local",
+        "datdba": "10",
+        "datacl": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "postgres",
+        "datdba": "10",
+        "datacl": null,
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "template0",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": false,
+        "datistemplate": true
+      },
+      {
+        "datname": "template1",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": true
+      }
+    ]
+  },
+  "mainUnchanged": true,
+  "protectedCatalogAndSchemaUnchanged": true,
+  "decisions": [
+    {
+      "name": "npay_test_00075fd9daee4441",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match",
+      "archives": [
+        "npay_test_00075fd9daee4441-1796058474516.gcm"
+      ],
+      "bytes": "15685299"
+    },
+    {
+      "name": "npay_test_00075fd9daee4441_r",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match",
+      "archives": [
+        "npay_test_00075fd9daee4441-1796058474516.gcm"
+      ],
+      "bytes": "15808179"
+    },
+    {
+      "name": "npay_test_3af2e87d5c0a4a1e",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Empty npay_test fresh-provisioning target; exact initiating run unavailable, but no user objects or data exist",
+      "bytes": "8812211"
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match",
+      "archives": [
+        "npay_test_463eb9c491674b1f-1796058651534.gcm"
+      ],
+      "bytes": "18142899"
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f_r",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match",
+      "archives": [
+        "npay_test_463eb9c491674b1f-1796058651534.gcm"
+      ],
+      "bytes": "15857331"
+    },
+    {
+      "name": "npay_test_86efe92972bd4227",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Historical migration checksums corroborated by authenticated archives; deterministic synthetic fixtures verified; partially completed workflow rehearsal",
+      "archives": [],
+      "bytes": "15414963"
+    },
+    {
+      "name": "npay_test_9d44a0c3d1054671",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Obsolete migration rehearsal: Npay runner 1, sequences 004-008; only six exact reference rows and five history rows; no customer or financial data. Historical 004 SQL bytes unavailable; not needed to preserve empty application tables.",
+      "bytes": "11376307"
+    },
+    {
+      "name": "npay_test_b41d884c1040448d",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match",
+      "archives": [
+        "npay_test_b41d884c1040448d-1796058230232.gcm"
+      ],
+      "bytes": "12957363"
+    },
+    {
+      "name": "npay_test_b41d884c1040448d_r",
+      "action": "deleted",
+      "reason": "No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "provenance": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match",
+      "archives": [
+        "npay_test_b41d884c1040448d-1796058230232.gcm"
+      ],
+      "bytes": "13055667"
+    }
+  ],
+  "storageRecoveredBytes": 127110219,
+  "remaining": [
+    {
+      "name": "npay_local",
+      "owner": "npay_admin"
+    },
+    {
+      "name": "postgres",
+      "owner": "npay_admin"
+    },
+    {
+      "name": "template0",
+      "owner": "npay_admin"
+    },
+    {
+      "name": "template1",
+      "owner": "npay_admin"
+    }
+  ]
+}

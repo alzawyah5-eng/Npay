@@ -1,0 +1,5 @@
+# PostgreSQL integration rehearsal
+
+From the root, run `npm.cmd run test:integration -- --disposable-test`. Each run provisions a unique test database on the verified Npay instance and restores its encrypted backup into a second fresh target. The result includes named checks, ledger totals, restore counts and the keyset query plan in `test-results/dedicated-db.json`. The historical public-schema test file is retained for provenance. [Database handoff](../../../docs/database-handoff.md).
+
+The runner tracks only databases it successfully creates. Its `finally` block closes all pools, then drops those databases in reverse order after success or a thrown test/setup/restore failure. It retries briefly for connections to finish closing, never uses `FORCE`, and retains any busy or recovery-dependent database with a nonzero exit status. A name collision is never registered for cleanup. Encrypted archives and test evidence remain available. Abrupt process/host termination can leave databases behind; audit these before manual disposal. Standalone `db:restore` targets remain available for operator inspection and are not automatically deleted.

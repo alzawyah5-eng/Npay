@@ -1,0 +1,1 @@
+{"name":"@npay/api","private":true,"version":"0.1.0","type":"module","scripts":{"dev":"node --env-file=../.env ../dist/api/src/main.js","start":"node --env-file=../.env ../dist/api/src/main.js"}}

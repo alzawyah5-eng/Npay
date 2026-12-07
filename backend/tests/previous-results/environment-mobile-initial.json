@@ -1,0 +1,30 @@
+﻿[
+    {
+        "Hash":  "3D29F48B8D341E9272BEB85B17B8E05007900E83CDC6F6E15AA64034B60B9702",
+        "File":  "frontend\\agent-mobile\\lib\\main.dart"
+    },
+    {
+        "Hash":  "D650152B3FB07B744663CA86DE9B304ED0B876FCCB75EB8BBA9BA5F52423A732",
+        "File":  "frontend\\agent-mobile\\lib\\core\\api.dart"
+    },
+    {
+        "Hash":  "AB685EDAF3FE70F1599A6925C2CDF5D292E2B8357D85AEE7FED87275D72B8AF3",
+        "File":  "frontend\\agent-mobile\\lib\\core\\contracts.generated.dart"
+    },
+    {
+        "Hash":  "2381F314C9DFB3E73ADE778777D61E2CB36B9F9DDE3CB791E1E7AF0CC7C4E384",
+        "File":  "frontend\\agent-mobile\\lib\\features\\send_money.dart"
+    },
+    {
+        "Hash":  "A6260C8296E621DF6411974D305D5E177EC8D9B1953957D50C000976DFFB6E5A",
+        "File":  "frontend\\agent-mobile\\lib\\features\\workspace.dart"
+    },
+    {
+        "Hash":  "B19400CEE4A1A07D2BFA0D8D96B85BD157866119F144A71A8788CB4A6FA4A94C",
+        "File":  "frontend\\agent-mobile\\test\\api_test.dart"
+    },
+    {
+        "Hash":  "669152D20C7CBBB2A84906CAD14E04D332564A88E066FF935B9347146E12D742",
+        "File":  "frontend\\agent-mobile\\test\\widget_test.dart"
+    }
+]

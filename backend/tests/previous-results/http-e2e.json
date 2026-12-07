@@ -1,0 +1,41 @@
+{
+  "assertions": 61,
+  "agentId": "a6d917cd-e342-4e2d-82e4-5ee0b4869a72",
+  "topupId": "e937a170-4d50-4670-b3a4-1a4b46733dd4",
+  "receipts": [
+    {
+      "reference": "NPAY-2f74895f-c7d7-42b8-9fbb-441ee7287f16",
+      "status": "COMPLETED",
+      "send": "10000",
+      "fee": "500",
+      "total": "10500",
+      "receive": "300000",
+      "targetCurrency": "BDT",
+      "completedAt": 1796056389013,
+      "synthetic": true
+    },
+    {
+      "reference": "NPAY-e306d640-9d45-48db-a260-099a10f72e86",
+      "status": "COMPLETED",
+      "send": "10000",
+      "fee": "500",
+      "total": "10500",
+      "receive": "150000",
+      "targetCurrency": "PHP",
+      "completedAt": 1796056391097,
+      "synthetic": true
+    }
+  ],
+  "wallet": {
+    "currency": "AED",
+    "available": "99000",
+    "reserved": "0",
+    "internalAllocation": true
+  },
+  "reconciliation": {
+    "id": "5d573a73-5ed9-40ca-a468-d3487715ca5a",
+    "at": 1796056391951,
+    "items": [],
+    "status": "MATCHED"
+  }
+}

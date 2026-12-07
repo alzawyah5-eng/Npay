@@ -1,0 +1,4541 @@
+{
+  "at": "2026-12-01T06:28:41.959Z",
+  "databases": [
+    {
+      "name": "npay_local",
+      "owner": "npay_admin",
+      "bytes": "15013555",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [
+        {
+          "pid": 13757,
+          "usename": "npay_admin",
+          "application_name": "psql",
+          "state": "active",
+          "backend_type": "client backend"
+        },
+        {
+          "pid": 13773,
+          "usename": "npay_admin",
+          "application_name": "psql",
+          "state": "active",
+          "backend_type": "client backend"
+        }
+      ],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "a244bfc885d5dc78a66867f6c983c94a"
+        },
+        {
+          "schema": "npay",
+          "name": "allocation_notifications",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "3acad45cbcf915d0abc9219918a7b41e"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "1d15141eb0b7762ac597bef089aaac78"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "df2ce5b918eb0c3a6b866fdee2c083c2"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "e335fc5ad6a5205380311e3c55908647"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "824630f0e960ad8d09c973020195d26f"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "d38b86ff07106febc7b1490115a8fbc4"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "2a0e5928ffe2e39f5295f87890b91c93"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "ed8d466a25e3a1ad9da4c9b5031de945"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "8066509c275dd4b0146ef3abbc28fcba"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "cb32ca68ca586bd9e77f71848ae60a1c"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "e406201ef252a705e260f6deb68c16c5"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "06a027c4bb41fb7388717b2273695484"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "d0cb1fdf15543cbf0a6f5ac5639ea84e"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "2592c77aa3985f943ea666572dcfcc2c"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "393c4835a2ae5aef744e0c5be8ec36ed"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "c9fd0b6bc433c13b10a7abe151abcee8"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "19fae501123be38c222f193168b4982b"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6b3a348572ff7bfd1a834e77ffcec081"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "9d1e4cfdd0c1cfb2ad4547c71e010a68"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "fd17951f644b8cd431c3a1ccf0f1807b"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "564f478dd6e4e113f0907ca0396f61ef"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "cd106e203dbe34d23d9008dfa0a596ac"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "3f78c6cfbb556f0bc2f183d0d129b46e"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "032a8f05d9e5714b3c9ed876c995d6c4"
+        },
+        {
+          "schema": "npay",
+          "name": "transition_results",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "dccfb2723a1c72d73339ad0cf494943a"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "8194f857c8274d74618ad00d7ee64f3f3cff37702a120331f3dacfa382b4ca21"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "33ef8c48d18712fad4faf18debfc4d19c468afe4c714baacfe317f1f2bef5ef8"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "ca9f8d1d1fa448a5a42059c905eb1d08fe8056c100142a794dab1e24a486e9ca"
+        },
+        {
+          "sequence": 12,
+          "name": "012_evidence.sql",
+          "checksum": "5c866853f988af402a02e0bb1204fd4121c2d7bd5642aac3eb9729d7d650ece9"
+        },
+        {
+          "sequence": 13,
+          "name": "013_transition_replay.sql",
+          "checksum": "23a3c846210996a9dc5842ccc1a3e424b45f645ea91da9415e13403cf55ee238"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_00075fd9daee4441",
+      "owner": "npay_admin",
+      "bytes": "15685299",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "882cd68ac52d28a105d4307e6c221578"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6b6ffafe27ac983f85dc0ccffb2020e5"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "7c7be56a5fb587e014859018c41e66c4"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "11",
+          "fingerprint": "6c25255f42bc331efc351dc7576e8ef9"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "9c95a26bfc94d0cfe78cdea8a7dc9bed"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "427640d956da97b6c3833ea57b95cce9"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6d59babc2ab6a3a071484df84947812b"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "73cb2af4d42501fbc1da1dc5bafc466a"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "1cb597ab9659ee6f848d9cfc4f28f52a"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "46954cf4aa94df27ee462628bb542027"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "cac16280aa490a3f288a9b63fd80af2b"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "8ab5d6990568effd1b56c8d4aff8528b"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "20",
+          "fingerprint": "d20fa6b5d146f782b6234bf87d45ba04"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "6900b5435bf7b606c2cc707cac6bcdd4"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "73c2933725ddcfaf92b59173a3e78633"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "a481146f6d9f3f2080dd41f706524ba0"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "8f39c9589d603ae81301262ab578e710"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "d1ad17f4cbfa3451431980b1ab38d6bf"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "45e6eddc59c88ab471fa8666d8ae1e37"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "d30febda36ddf8e347942499c541e78a"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "e89951027814dd83fa8e2dbee03c9bb9"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "44f4991282ae61c3d5d7cde698932718"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "59d3e0f2ecda7b20ba4ea27d77c3344c"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "58eff218046514ad0920b0960f5c7e41"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "1c6e6fe88456371f19a51fa32e6d5974"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "4319c5388d78f033faabb7ae510863b7"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "40f3e96d44a74a95931fbac8766e0552"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "17c531cccc33f7a3c4db3cf0451caa1e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "7a1ac4efe097db62e618d02f7d9f04da"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "c65591d1d3b8b5c8b035eabde5a9ca85"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "03a22642db5e58a3c9b5d88136d27795"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "ef1de10167b514c87159ed6a977d0b17"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "b77d094347747a5d412c1c274995462e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "6d8541ec3cb64df74c603384a1d7aa86"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "4c5a2127ce34810ebeda8d710bec493e"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "d49f39baf11ae2f01938d75f57866c11"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "719cf51d727c3e71384e1007e141e344"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "81f9b7344a4bf9f6ad2d369efeb767da"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "313790a4afc6ca2e271200937360cae7"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "b474f1fee49b0e3b791fa7d5bc12159c20edcd39f197c182dd9525ea7746a341"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "2621dbbb0b362a1d9b249a2f1c539f64258a9ce9d256ea31edb30018cb096039"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "c2d70bc9603082c5e302c783208c2066fad00e5999c8c23ee7f4271a44951e36"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_00075fd9daee4441_r",
+      "owner": "npay_admin",
+      "bytes": "15808179",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "882cd68ac52d28a105d4307e6c221578"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6b6ffafe27ac983f85dc0ccffb2020e5"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "7c7be56a5fb587e014859018c41e66c4"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "11",
+          "fingerprint": "6c25255f42bc331efc351dc7576e8ef9"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "9c95a26bfc94d0cfe78cdea8a7dc9bed"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "427640d956da97b6c3833ea57b95cce9"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6d59babc2ab6a3a071484df84947812b"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "73cb2af4d42501fbc1da1dc5bafc466a"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "1cb597ab9659ee6f848d9cfc4f28f52a"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "46954cf4aa94df27ee462628bb542027"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "cac16280aa490a3f288a9b63fd80af2b"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "8ab5d6990568effd1b56c8d4aff8528b"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "20",
+          "fingerprint": "d20fa6b5d146f782b6234bf87d45ba04"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "6900b5435bf7b606c2cc707cac6bcdd4"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "73c2933725ddcfaf92b59173a3e78633"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "a481146f6d9f3f2080dd41f706524ba0"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "8f39c9589d603ae81301262ab578e710"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "d1ad17f4cbfa3451431980b1ab38d6bf"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "45e6eddc59c88ab471fa8666d8ae1e37"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "d30febda36ddf8e347942499c541e78a"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "e89951027814dd83fa8e2dbee03c9bb9"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "44f4991282ae61c3d5d7cde698932718"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "59d3e0f2ecda7b20ba4ea27d77c3344c"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "58eff218046514ad0920b0960f5c7e41"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "1c6e6fe88456371f19a51fa32e6d5974"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "4319c5388d78f033faabb7ae510863b7"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "40f3e96d44a74a95931fbac8766e0552"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "17c531cccc33f7a3c4db3cf0451caa1e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "7a1ac4efe097db62e618d02f7d9f04da"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "c65591d1d3b8b5c8b035eabde5a9ca85"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "03a22642db5e58a3c9b5d88136d27795"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "ef1de10167b514c87159ed6a977d0b17"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "b77d094347747a5d412c1c274995462e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "6d8541ec3cb64df74c603384a1d7aa86"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "4c5a2127ce34810ebeda8d710bec493e"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "d49f39baf11ae2f01938d75f57866c11"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "719cf51d727c3e71384e1007e141e344"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "81f9b7344a4bf9f6ad2d369efeb767da"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "313790a4afc6ca2e271200937360cae7"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "b474f1fee49b0e3b791fa7d5bc12159c20edcd39f197c182dd9525ea7746a341"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "2621dbbb0b362a1d9b249a2f1c539f64258a9ce9d256ea31edb30018cb096039"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "c2d70bc9603082c5e302c783208c2066fad00e5999c8c23ee7f4271a44951e36"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_3af2e87d5c0a4a1e",
+      "owner": "npay_admin",
+      "bytes": "8812211",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [],
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f",
+      "owner": "npay_admin",
+      "bytes": "18142899",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6dada90d4ece000b4341e1fa4594d346"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "28305579e0cb29c1689f7c1f61a150e1"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "b49c9c74887ae4feed508f9c9d0cec4b"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "24b2e914d831a6f68ad9bd791828d6e4"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "11",
+          "fingerprint": "6fc1e66f972709ab2f3e5b128650cb68"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "4764b5a652ada0e72d0d39387ca96298"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "9ec754a83ea258b85d3121baa9f0a45c"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "301f84d87e4f2d51111a723392f72474"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "25fe60bf9d3f08d6cfde2d23f71dfa22"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "d221386bd9933f94d2a4588cdf6e339a"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e967d6e2c7591374f433a67dc50e31ca"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "c21fa24ef34a4adbb92efbf9b91ea920"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "3fdad024a942fb01120fba7851dadcf4"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "20",
+          "fingerprint": "e8e33f1a7faddeef246dc6b8e79afec2"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "cf37f4ea15e1976bd9385a69ec469475"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "3e75d61cc6889d10af58c1a819d210f7"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "b48c7c1770ee7a8cec996e8eeb92ab1f"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "006093c8de9bcc438518203f0c4046d6"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "95bee8d8c84bf2f563e42f0384dd4763"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "3ead523fb5ee08d0e364e03f70a69ee6"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "89e7bf2b87b806dea77e0d02b262d749"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "a2680e4d70b1cf7ae719dc96cf008097"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "64d63d5fe7ab7f8d1276e45bfd76010e"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "b0425818ed1f5a1235bb33c04a7df7ed"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "1772ba68547918d7424f8f3c9f2fb120"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "19b0138e14c15fe8585e89ce68a6ef0c"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "45bfb00d2e0e651f0e36d852fad8618d"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "989b1b8f9474bbd0ba9692312440f0f9"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "379ccf534b082dc76d31e9557078bf00"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e799c361f53f9951cba4a0ee1240257e"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "2193f2f82abbc0a586b6aac4593e66d1"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "92a26445ab2fab6d9158240859013091"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "495372455b40c620862e078a0a59db41"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "89600d0c95ff0987f400b864162e2c9b"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "24f167711648067dcba850a52035a97f"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "71efcbbafa6b969a244c41faf6fef48f"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "00577a67d8dc152e425835b0e8c6f2b4"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "1bfb127cf1f49af4e537bba81b4b4f3d"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "884112d09d889e281e5add40e14c4110"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "c97bb6ee3d01fa47ebd64e3fd6954296"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "b474f1fee49b0e3b791fa7d5bc12159c20edcd39f197c182dd9525ea7746a341"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "2621dbbb0b362a1d9b249a2f1c539f64258a9ce9d256ea31edb30018cb096039"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "c2d70bc9603082c5e302c783208c2066fad00e5999c8c23ee7f4271a44951e36"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f_r",
+      "owner": "npay_admin",
+      "bytes": "15857331",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6dada90d4ece000b4341e1fa4594d346"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "28305579e0cb29c1689f7c1f61a150e1"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "b49c9c74887ae4feed508f9c9d0cec4b"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "24b2e914d831a6f68ad9bd791828d6e4"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "11",
+          "fingerprint": "6fc1e66f972709ab2f3e5b128650cb68"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "4764b5a652ada0e72d0d39387ca96298"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "9ec754a83ea258b85d3121baa9f0a45c"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "301f84d87e4f2d51111a723392f72474"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "25fe60bf9d3f08d6cfde2d23f71dfa22"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "d221386bd9933f94d2a4588cdf6e339a"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e967d6e2c7591374f433a67dc50e31ca"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "c21fa24ef34a4adbb92efbf9b91ea920"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "3fdad024a942fb01120fba7851dadcf4"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "20",
+          "fingerprint": "e8e33f1a7faddeef246dc6b8e79afec2"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "cf37f4ea15e1976bd9385a69ec469475"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "3e75d61cc6889d10af58c1a819d210f7"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "b48c7c1770ee7a8cec996e8eeb92ab1f"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "006093c8de9bcc438518203f0c4046d6"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "95bee8d8c84bf2f563e42f0384dd4763"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "3ead523fb5ee08d0e364e03f70a69ee6"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "89e7bf2b87b806dea77e0d02b262d749"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "a2680e4d70b1cf7ae719dc96cf008097"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "64d63d5fe7ab7f8d1276e45bfd76010e"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "b0425818ed1f5a1235bb33c04a7df7ed"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "1772ba68547918d7424f8f3c9f2fb120"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "19b0138e14c15fe8585e89ce68a6ef0c"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "45bfb00d2e0e651f0e36d852fad8618d"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "989b1b8f9474bbd0ba9692312440f0f9"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "379ccf534b082dc76d31e9557078bf00"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e799c361f53f9951cba4a0ee1240257e"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "2193f2f82abbc0a586b6aac4593e66d1"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "92a26445ab2fab6d9158240859013091"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "495372455b40c620862e078a0a59db41"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "89600d0c95ff0987f400b864162e2c9b"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "24f167711648067dcba850a52035a97f"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "71efcbbafa6b969a244c41faf6fef48f"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "00577a67d8dc152e425835b0e8c6f2b4"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "1bfb127cf1f49af4e537bba81b4b4f3d"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "884112d09d889e281e5add40e14c4110"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "c97bb6ee3d01fa47ebd64e3fd6954296"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "b474f1fee49b0e3b791fa7d5bc12159c20edcd39f197c182dd9525ea7746a341"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "2621dbbb0b362a1d9b249a2f1c539f64258a9ce9d256ea31edb30018cb096039"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "c2d70bc9603082c5e302c783208c2066fad00e5999c8c23ee7f4271a44951e36"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_86efe92972bd4227",
+      "owner": "npay_admin",
+      "bytes": "15414963",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "b72e1ed00763abc30ed8c8dd88f53863"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6c0200efc5eff723cc7b2b7111a027db"
+        },
+        {
+          "schema": "npay",
+          "name": "allocation_notifications",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "0bace6023880569452a5740db8a7f7dd"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "be40489a37fb322930997d44b8017e25"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "5cf2cabbeab1caf4c2996116a7bfec23"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "2a4edf74a887ee2952b99d76d6374f20"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e09b4fa8abfe4fd04935af014eb91605"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "844c1df9cf02101d699a9a9a4ab3688b"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "dc60eac1ad8c5f7bb48038b81c599d0a"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "a485c52c9f78e6a1b4165cca5ca249eb"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "7cd12d8b3b58675e1da4b53729c306f5"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "494e55a2d3ddbfaa277fa4ddf9bfc98c"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "789c5d9202cd37e0e0c9f156eec92044"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "4940f8fd472aea61632ba10068f9e091"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "1405b0a6a40688e3de7e4b4d5cc26579"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0e6c6e2ab7437a53f08748a08530eb93"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "48ef0724d25791ec35ad60308450063a"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "9f971f66a0cc06498478dbb705665476"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "9f91d949a5ff23fa0af49020e6200456"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "7138f0f9cf51c7e3c2490e7d6f3dee85"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "f358c62dd4032410c89d839e3eeeb949"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "16c7f9e182359c57fed17383c0750e0b"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "e7092ebbc5d3abd4772a64815ae15583"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "18507efe63cf69b4cf11b70dc6399472"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "3507e7bb2f584b3e43f6838d4d3c7208"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "9e8dc916274cf818664b17e8660b263d"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "f191e9dbd30713b24b1c40b145a142c3"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "fc9ddd22f42b172ca3bb14747e175e2a"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "5d49b8d0d38e31f26a413ce79c2339a6"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "3cad0fed76c4a66bc521ee53fe767c0a"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "9f7dcb7df24278898d1903996d0d2f44"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "be0c316a5500edb404d836731d86654a"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "285c29b6f4056283e70be25cb1140c22"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "a4557947631264dca5bfa345c41470a9"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "b474f1fee49b0e3b791fa7d5bc12159c20edcd39f197c182dd9525ea7746a341"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "33ef8c48d18712fad4faf18debfc4d19c468afe4c714baacfe317f1f2bef5ef8"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "ca9f8d1d1fa448a5a42059c905eb1d08fe8056c100142a794dab1e24a486e9ca"
+        },
+        {
+          "sequence": 12,
+          "name": "012_evidence.sql",
+          "checksum": "5c866853f988af402a02e0bb1204fd4121c2d7bd5642aac3eb9729d7d650ece9"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_9d44a0c3d1054671",
+      "owner": "npay_admin",
+      "bytes": "11376307",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "3a36eef85eacf2a07fc04f7259cf01fb"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "3562e174f1bcf03edce469336dd69a36e4d5e346c9cd5829f0cbfd40f0055548"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "358538263650f0f103866fb93a7f13bdfd4080e8c9bf0b76a60f8b1d9b45ebed"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "c66a731074b53dd8f8a7bb26adeb417d197ef61fa66b6780b93787f09b645f73"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        }
+      ],
+      "synthetic": {
+        "organizations": 0,
+        "synthetic_organizations": 0,
+        "principals": 0,
+        "synthetic_principals": 0,
+        "customers": 0
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_b187b93eaf394a35",
+      "owner": "npay_admin",
+      "bytes": "19691187",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "access_events",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "f2e2fa0a92aed5f5af591f3fa84be431"
+        },
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "edf2533299f4b6a3506678795627b9a4"
+        },
+        {
+          "schema": "npay",
+          "name": "agent_status_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "7af8ae54542b37a2c84b4509cfe3c536"
+        },
+        {
+          "schema": "npay",
+          "name": "allocation_notifications",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "f441a9747b44f51c499056052eddf7a2"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "9bbadd8c8e0635889f7674e3eba32a11"
+        },
+        {
+          "schema": "npay",
+          "name": "approval_actions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "85a065e3682a01fb6712080a6b3efa2a"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "11",
+          "fingerprint": "27ef741e417e91c807e1110807738bea"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "dffbbfd6513654edde1045501e739c27"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "3d11118c214ce98d2a455eec5a904638"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiary_versions",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "87670d91890b5bf91fbdd405feee05a6"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "085eaef6e24f51377d79930d53b150bb"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "2f6eb42aba80fdf2c1b1d8c1fb15b7b4"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "8527d88fba6c360722bd13513beb2640"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_cases",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "compliance_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6c7c6fabe6112543899114b3030fcc0c"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customer_contacts",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "7659c68828b176d28c41894e49c92794"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "20",
+          "fingerprint": "51e4f00cc1495f48b3697297ea878c68"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "eae85e6c59f9b9df238fb1cbc5e40f54"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "6c86145b37be9efa85d23a922b1200e6"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "6de115dfbadee3ffe258eb4022f65aab"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "780cefc4568819c9830b77f048692ec9"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_decisions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "deb972ea32224eaafd77ba8b5cedbda8"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_field_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "5a9593f85bdee68a990b78362766a9f1"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e19f8d067133298909cabbac5a7251d3"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "b5d3b7e68c530c8b4342472c72947d25"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_events",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "92f41487be5bb08f0d22fb82390ca1d7"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "4a4773cb934b427c405a26893a2ca850"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "8efcbfb69d57c36febc3b3b2c6526e1b"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "965308763ffafb5427130827c2b37889"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_attempts",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5039c1742a62dd9a563f85f6a86a5f1e"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_capabilities",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "a6b4da386ed8688ed5c1cb7c71cfae27"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "b9e2d2a7a71c7d272adc74a25840630d"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_statements",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "91fadb4f97461681d3d218201669e1c5"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "5cb8f740115fb98259f68efe1ef9754d"
+        },
+        {
+          "schema": "npay",
+          "name": "receipts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e07a1a1128329bde2e80cbe3a15b6b74"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "3f40ea17d7d05aa264f948a4054d3691"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_runs",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "bcd59dce7e89aa706629dd002de83675"
+        },
+        {
+          "schema": "npay",
+          "name": "risk_assessments",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "d288972c1ace23f8d981c15710d1d0ab"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_batches",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_mappings",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "774761e99c553c50b6a50c7b5be3ae9c"
+        },
+        {
+          "schema": "npay",
+          "name": "settlement_postings",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "82260272bb6fcca0de65a77988cf61f5"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "snapshot_reservations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "6880e7f845f39c63e96d1b681b42cf9e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "44505de379aea0299781d8754d09e304"
+        },
+        {
+          "schema": "npay",
+          "name": "transfer_events",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "3fa1a6490d7788ea3a0c5ac1610a82b9"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "b8f1696ed50d4384faa967bd3830bdec"
+        },
+        {
+          "schema": "npay",
+          "name": "transition_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "282743f81b07d178e649bfcf83d1fc2d"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "10",
+          "fingerprint": "2a60763b7b7fcad9a68a4dd0a58cfce4"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "06015ef0e6ca35a1a677658cc078d2bc"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "8194f857c8274d74618ad00d7ee64f3f3cff37702a120331f3dacfa382b4ca21"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "33ef8c48d18712fad4faf18debfc4d19c468afe4c714baacfe317f1f2bef5ef8"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        },
+        {
+          "sequence": 9,
+          "name": "009_lifecycle.sql",
+          "checksum": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3"
+        },
+        {
+          "sequence": 10,
+          "name": "010_accounting.sql",
+          "checksum": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82"
+        },
+        {
+          "sequence": 11,
+          "name": "011_safeguards.sql",
+          "checksum": "ca9f8d1d1fa448a5a42059c905eb1d08fe8056c100142a794dab1e24a486e9ca"
+        },
+        {
+          "sequence": 12,
+          "name": "012_evidence.sql",
+          "checksum": "5c866853f988af402a02e0bb1204fd4121c2d7bd5642aac3eb9729d7d650ece9"
+        },
+        {
+          "sequence": 13,
+          "name": "013_transition_replay.sql",
+          "checksum": "23a3c846210996a9dc5842ccc1a3e424b45f645ea91da9415e13403cf55ee238"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 2
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_b187b93eaf394a35_r",
+      "owner": "npay_admin",
+      "bytes": "16196111",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "inspection": "Incomplete inspection; retain"
+    },
+    {
+      "name": "npay_test_b41d884c1040448d",
+      "owner": "npay_admin",
+      "bytes": "12957363",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "79ede93f95a66cfafae158cc8dd4ffc6"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "5129c731560e5d221989f7b64d463bd3"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "ee552b316e4a8eb851a32b34e6589d25"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "5debcfbce7b717ebe635ae395a758478"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "5b279744a587151456cbb38906e457ef"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "d6ec353e56cb234c397e13666d9295c2"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "bdc59893642e5ab69e18010bc6f00ae7"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "cdc601a8e09b42ce9d91dd652710da9d"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "1a4ab5e506504dcbd2cf72e227d6d957"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "9da02ef77127557cb6324be24dd95b57"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "bfd125ca1b48c9402fc6e60ff48f78f6"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "14",
+          "fingerprint": "0200ea1a7c487db16ba54b6191a678d0"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "7ef029889cb53e661a123034abc2f7f0"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "e8731011882512af0c4de0678e76c12d"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "326500c1b9d17c244d515ad96152285f"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "c784fcecaedbd62a15041ea3e932d2a2"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "f4e50b875e0dee62e2ac3e9e82a090f7"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "8376ab8bb3a9adbfbe03c326aeab6a8c"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "45db49c85604e6c0da446bddff182b1e"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "14108d17d66b5c11d57e8e966444183a"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "392cee939f7c6557acf4668ecf7e4c71"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6f7958ce39b1b32766dddde38b6d17a5"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "284bdce37b75a60be323d857ca3255e7"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e45f8afb87d468887338fb75ec797be0"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "981947301407b4082a24dafa064719e7"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "44821d3a3fbf709a33dd29a84ea50186"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "259e969868a56327b3c7a696e1f9f980"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "cd5314a28010d4075667fa8879beb315"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "3d3ff9d1ac712b6b605acc8821cfa3c3"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "9450f75a059ce4c72832a957ce969bcd"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "358538263650f0f103866fb93a7f13bdfd4080e8c9bf0b76a60f8b1d9b45ebed"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "c66a731074b53dd8f8a7bb26adeb417d197ef61fa66b6780b93787f09b645f73"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 1
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "npay_test_b41d884c1040448d_r",
+      "owner": "npay_admin",
+      "bytes": "13055667",
+      "allows_connections": true,
+      "template": false,
+      "permissions": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+      "connections": [],
+      "tables": [
+        {
+          "schema": "npay",
+          "name": "activation_invites",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "adjustments",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "79ede93f95a66cfafae158cc8dd4ffc6"
+        },
+        {
+          "schema": "npay",
+          "name": "agents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "5129c731560e5d221989f7b64d463bd3"
+        },
+        {
+          "schema": "npay",
+          "name": "allocations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "ee552b316e4a8eb851a32b34e6589d25"
+        },
+        {
+          "schema": "npay",
+          "name": "audit_events",
+          "owner": "npay_owner",
+          "records": "8",
+          "fingerprint": "5debcfbce7b717ebe635ae395a758478"
+        },
+        {
+          "schema": "npay",
+          "name": "balance_snapshots",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "5b279744a587151456cbb38906e457ef"
+        },
+        {
+          "schema": "npay",
+          "name": "beneficiaries",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "d6ec353e56cb234c397e13666d9295c2"
+        },
+        {
+          "schema": "npay",
+          "name": "branches",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "bdc59893642e5ab69e18010bc6f00ae7"
+        },
+        {
+          "schema": "npay",
+          "name": "command_results",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "cdc601a8e09b42ce9d91dd652710da9d"
+        },
+        {
+          "schema": "npay",
+          "name": "commission_accruals",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "1a4ab5e506504dcbd2cf72e227d6d957"
+        },
+        {
+          "schema": "npay",
+          "name": "consents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "9da02ef77127557cb6324be24dd95b57"
+        },
+        {
+          "schema": "npay",
+          "name": "countries",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "5dae71810e97eb276ee481def75881f9"
+        },
+        {
+          "schema": "npay",
+          "name": "currencies",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "0ac7b977e4bbdc6f001227003ca6f283"
+        },
+        {
+          "schema": "npay",
+          "name": "customers",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "bfd125ca1b48c9402fc6e60ff48f78f6"
+        },
+        {
+          "schema": "npay",
+          "name": "entries",
+          "owner": "npay_owner",
+          "records": "14",
+          "fingerprint": "0200ea1a7c487db16ba54b6191a678d0"
+        },
+        {
+          "schema": "npay",
+          "name": "funding_evidence",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "7ef029889cb53e661a123034abc2f7f0"
+        },
+        {
+          "schema": "npay",
+          "name": "holds",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "identity_checks",
+          "owner": "npay_owner",
+          "records": "3",
+          "fingerprint": "e8731011882512af0c4de0678e76c12d"
+        },
+        {
+          "schema": "npay",
+          "name": "journals",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "326500c1b9d17c244d515ad96152285f"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_cases",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "c784fcecaedbd62a15041ea3e932d2a2"
+        },
+        {
+          "schema": "npay",
+          "name": "kyc_documents",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "f4e50b875e0dee62e2ac3e9e82a090f7"
+        },
+        {
+          "schema": "npay",
+          "name": "ledger_accounts",
+          "owner": "npay_owner",
+          "records": "7",
+          "fingerprint": "8376ab8bb3a9adbfbe03c326aeab6a8c"
+        },
+        {
+          "schema": "npay",
+          "name": "onboarding_evidence",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "organizations",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "45db49c85604e6c0da446bddff182b1e"
+        },
+        {
+          "schema": "npay",
+          "name": "outbox",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "14108d17d66b5c11d57e8e966444183a"
+        },
+        {
+          "schema": "npay",
+          "name": "payment_evidence",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "392cee939f7c6557acf4668ecf7e4c71"
+        },
+        {
+          "schema": "npay",
+          "name": "policies",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "6f7958ce39b1b32766dddde38b6d17a5"
+        },
+        {
+          "schema": "npay",
+          "name": "principals",
+          "owner": "npay_owner",
+          "records": "9",
+          "fingerprint": "284bdce37b75a60be323d857ca3255e7"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_accounts",
+          "owner": "npay_owner",
+          "records": "1",
+          "fingerprint": "e45f8afb87d468887338fb75ec797be0"
+        },
+        {
+          "schema": "npay",
+          "name": "provider_evidence",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "981947301407b4082a24dafa064719e7"
+        },
+        {
+          "schema": "npay",
+          "name": "quotes",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "44821d3a3fbf709a33dd29a84ea50186"
+        },
+        {
+          "schema": "npay",
+          "name": "reconciliation_items",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "reservations",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "259e969868a56327b3c7a696e1f9f980"
+        },
+        {
+          "schema": "npay",
+          "name": "sessions",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "settlements",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "topup_requests",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay",
+          "name": "transfers",
+          "owner": "npay_owner",
+          "records": "2",
+          "fingerprint": "cd5314a28010d4075667fa8879beb315"
+        },
+        {
+          "schema": "npay_meta",
+          "name": "schema_migrations",
+          "owner": "npay_owner",
+          "records": "5",
+          "fingerprint": "3d3ff9d1ac712b6b605acc8821cfa3c3"
+        },
+        {
+          "schema": "npay_private",
+          "name": "integration_payloads",
+          "owner": "npay_owner",
+          "records": "0",
+          "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+        },
+        {
+          "schema": "npay_private",
+          "name": "observation_inbox",
+          "owner": "npay_owner",
+          "records": "6",
+          "fingerprint": "9450f75a059ce4c72832a957ce969bcd"
+        }
+      ],
+      "migrations": [
+        {
+          "sequence": 4,
+          "name": "004_relations.sql",
+          "checksum": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432"
+        },
+        {
+          "sequence": 5,
+          "name": "005_security.sql",
+          "checksum": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e"
+        },
+        {
+          "sequence": 6,
+          "name": "006_posting.sql",
+          "checksum": "358538263650f0f103866fb93a7f13bdfd4080e8c9bf0b76a60f8b1d9b45ebed"
+        },
+        {
+          "sequence": 7,
+          "name": "007_outcomes.sql",
+          "checksum": "c66a731074b53dd8f8a7bb26adeb417d197ef61fa66b6780b93787f09b645f73"
+        },
+        {
+          "sequence": 8,
+          "name": "008_operations.sql",
+          "checksum": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802"
+        }
+      ],
+      "synthetic": {
+        "organizations": 1,
+        "synthetic_organizations": 1,
+        "principals": 9,
+        "synthetic_principals": 9,
+        "customers": 1
+      },
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "postgres",
+      "owner": "npay_admin",
+      "bytes": "7763635",
+      "allows_connections": true,
+      "template": false,
+      "permissions": null,
+      "connections": [],
+      "tables": [],
+      "prepared": [],
+      "subscriptions": []
+    },
+    {
+      "name": "template0",
+      "owner": "npay_admin",
+      "bytes": "7602703",
+      "allows_connections": false,
+      "template": true,
+      "permissions": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+      "connections": [],
+      "inspection": "Connections disabled; left unchanged"
+    },
+    {
+      "name": "template1",
+      "owner": "npay_admin",
+      "bytes": "7829171",
+      "allows_connections": true,
+      "template": true,
+      "permissions": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+      "connections": [],
+      "tables": [],
+      "prepared": [],
+      "subscriptions": []
+    }
+  ],
+  "replicationSlots": []
+}

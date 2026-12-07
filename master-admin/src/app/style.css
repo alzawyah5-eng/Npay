@@ -1,0 +1,15 @@
+*{box-sizing:border-box}body{margin:0;background:#f5f7f5;color:#153e32;font:16px/1.5 Inter,Arial,sans-serif}header{height:74px;display:flex;align-items:center;gap:20px;padding:0 clamp(20px,6vw,84px);background:#fff;border-bottom:1px solid #dbe6df}.brand{color:#075d43;font-size:29px;font-weight:780;letter-spacing:-1.7px;text-decoration:none}.division{border-left:1px solid #ccd9d1;padding-left:20px;color:#496157;font-size:14px}.quiet{margin-left:auto;background:transparent;color:#185b45;border:1px solid #becfc3}main{padding:clamp(35px,10vh,100px) 16px}.panel{margin:auto;max-width:432px;background:white;border:1px solid #d8e2db;border-radius:16px;padding:clamp(24px,5vw,40px);box-shadow:0 6px 24px #12372409}h1{font-size:30px;line-height:1.2;letter-spacing:-1px;margin:0 0 24px}form{display:grid;gap:18px}label{display:grid;gap:6px;font-weight:600}input,button{font:inherit;border-radius:7px}input{width:100%;border:1px solid #aabeb1;padding:11px 12px}button{padding:9px 16px;font-weight:600;cursor:pointer}.primary{background:#105c42;color:white;border:0;padding:13px}.primary:hover{background:#074c35}button:disabled{opacity:.55}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #55aa88;outline-offset:2px}.context,.hint{font-size:14px;color:#4e6659}.context{margin:-12px 0 24px}.hint{margin:0}.error{color:#973124}.panel dl{padding-top:14px;border-top:1px solid #d8e2db}.panel dt{font-size:13px;color:#526b5e}.panel dd{margin:3px 0 16px;font-weight:600;overflow-wrap:anywhere}
+
+fieldset{display:grid;gap:14px;border:0;border-top:1px solid #d8e2db;margin:4px 0;padding:16px 0 0;min-width:0}legend{padding:0 8px 0 0;font-size:18px;font-weight:650}input[type=file]{font-size:14px}
+.agent-dialog { width:min(540px,calc(100% - 24px)); max-height:90dvh; padding:clamp(20px,4vw,32px); border:1px solid #c7d9ce; border-radius:16px; color:#153e32; box-shadow:0 18px 60px #14372738; }
+.agent-dialog::backdrop { background:rgb(14 38 28 / 48%); }
+.dialog-heading,.step-actions { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+.dialog-heading { margin-bottom:18px; }
+.dialog-heading h2,.agent-dialog h3 { margin:0; }
+.agent-dialog h3 { margin:4px 0 16px; }
+.agent-dialog fieldset { border:0; margin:0; padding:0; }
+.agent-dialog [hidden] { display:none; }
+.agent-dialog input { min-width:0; }
+.step-actions { border-top:1px solid #d8e2db; padding-top:16px; }
+.step-actions .primary { margin-left:auto; }
+.secondary { background:white; color:#185b45; border:1px solid #becfc3; }

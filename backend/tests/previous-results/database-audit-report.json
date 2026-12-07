@@ -1,0 +1,579 @@
+{
+  "completedAt": "2026-12-01T06:41:30.023Z",
+  "endpoint": "127.0.0.1:5433",
+  "container": "desktop-linux/npay-postgres",
+  "databasesObserved": 30,
+  "deleted": [
+    "npay_test_2e77c43c2bdc48b2",
+    "npay_test_2e77c43c2bdc48b2_r",
+    "npay_test_60dd7f83c042471c",
+    "npay_test_60dd7f83c042471c_r",
+    "npay_test_8792adfe83104023",
+    "npay_test_8792adfe83104023_r",
+    "npay_test_9f390d357a99435b",
+    "npay_test_9f390d357a99435b_r",
+    "npay_test_e3c495650cd24db0",
+    "npay_test_e3c495650cd24db0_r",
+    "npay_test_handoff_4c657930",
+    "npay_test_handoff_b708cf4c",
+    "npay_test_00075fd9daee4441",
+    "npay_test_00075fd9daee4441_r",
+    "npay_test_3af2e87d5c0a4a1e",
+    "npay_test_463eb9c491674b1f",
+    "npay_test_463eb9c491674b1f_r",
+    "npay_test_86efe92972bd4227",
+    "npay_test_9d44a0c3d1054671",
+    "npay_test_b41d884c1040448d",
+    "npay_test_b41d884c1040448d_r"
+  ],
+  "retainedTestDatabases": [],
+  "externalRemovals": [
+    "npay_test_81135b3ebb754833",
+    "npay_test_a7c37d0489714ff0",
+    "npay_test_a7c37d0489714ff0_r",
+    "npay_test_b187b93eaf394a35",
+    "npay_test_b187b93eaf394a35_r"
+  ],
+  "storageRecoveredBytes": 330996911,
+  "storageRecoveredMiB": 315.66325283050537,
+  "storageNote": "Sum of inventoried sizes of databases deleted by this cleanup; reusable PostgreSQL/Docker volume space, not a measured reduction in Windows disk/VHD size. Encrypted archives retained.",
+  "mainVerification": {
+    "rowsUnchanged": true,
+    "schemaAndProtectedDatabasePermissionsUnchanged": true,
+    "tables": 63,
+    "records": 74,
+    "allFiveRestrictedRoleConnectionsPassed": true
+  },
+  "validation": {
+    "integrationChecksPassed": 35,
+    "sourceAndRestoreAutomaticallyDeleted": true,
+    "intentionalFailureCleanupPassed": true,
+    "protectedNameRejectionPassed": true,
+    "lintPassed": true
+  },
+  "dependencies": "Configured API, worker, migrator, reconciler and auditor URLs target npay_local. No client connections remained at final inventory; no prepared transactions, subscriptions or replication-slot dependencies found for deleted databases. Standalone encrypted archives remain. Concurrent transient test activity was observed and its removals are separately recorded.",
+  "automaticCleanup": "Track successful CREATE DATABASE before bootstrap/restore; close all pools in finally; await safe non-FORCE drops of run-owned names, with bounded retries. Busy/recovery-dependent databases remain and cause nonzero exit status. Abrupt termination and standalone manual restores require an audit.",
+  "databases": [
+    {
+      "name": "npay_local",
+      "owner": "npay_admin",
+      "inventoryBytes": "15013555",
+      "currentBytes": "15013555",
+      "tableCount": 63,
+      "recordCount": 74,
+      "currentConnections": 0,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Protected main application database",
+      "status": "protected",
+      "reason": "Explicitly protected",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_00075fd9daee4441",
+      "owner": "npay_admin",
+      "inventoryBytes": "15685299",
+      "currentBytes": null,
+      "tableCount": 61,
+      "recordCount": 152,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted after historical provenance verification",
+      "reason": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql",
+        "007_outcomes.sql",
+        "011_safeguards.sql"
+      ]
+    },
+    {
+      "name": "npay_test_00075fd9daee4441_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "15808179",
+      "currentBytes": null,
+      "tableCount": 61,
+      "recordCount": 152,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted after historical provenance verification",
+      "reason": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql",
+        "007_outcomes.sql",
+        "011_safeguards.sql"
+      ]
+    },
+    {
+      "name": "npay_test_2e77c43c2bdc48b2",
+      "owner": "npay_admin",
+      "inventoryBytes": "18593459",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 170,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_2e77c43c2bdc48b2_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16291507",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 170,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_3af2e87d5c0a4a1e",
+      "owner": "npay_admin",
+      "inventoryBytes": "8812211",
+      "currentBytes": null,
+      "tableCount": 0,
+      "recordCount": 0,
+      "currentConnections": null,
+      "categories": "No user tables or records",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted after historical provenance verification",
+      "reason": "Empty npay_test fresh-provisioning target; exact initiating run unavailable, but no user objects or data exist; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f",
+      "owner": "npay_admin",
+      "inventoryBytes": "18142899",
+      "currentBytes": null,
+      "tableCount": 61,
+      "recordCount": 157,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted after historical provenance verification",
+      "reason": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql",
+        "007_outcomes.sql",
+        "011_safeguards.sql"
+      ]
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "15857331",
+      "currentBytes": null,
+      "tableCount": 61,
+      "recordCount": 157,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted after historical provenance verification",
+      "reason": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql",
+        "007_outcomes.sql",
+        "011_safeguards.sql"
+      ]
+    },
+    {
+      "name": "npay_test_60dd7f83c042471c",
+      "owner": "npay_admin",
+      "inventoryBytes": "18503347",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 164,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_60dd7f83c042471c_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16160435",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 164,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_81135b3ebb754833",
+      "owner": "npay_admin",
+      "inventoryBytes": "18708147",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 173,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "absent outside recorded cleanup",
+      "reason": "Observed concurrently removed; no storage credited",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_86efe92972bd4227",
+      "owner": "npay_admin",
+      "inventoryBytes": "15414963",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 93,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted after historical provenance verification",
+      "reason": "Historical migration checksums corroborated by authenticated archives; deterministic synthetic fixtures verified; partially completed workflow rehearsal; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql"
+      ]
+    },
+    {
+      "name": "npay_test_8792adfe83104023",
+      "owner": "npay_admin",
+      "inventoryBytes": "18429619",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 163,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_8792adfe83104023_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16127667",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 163,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_9d44a0c3d1054671",
+      "owner": "npay_admin",
+      "inventoryBytes": "11376307",
+      "currentBytes": null,
+      "tableCount": 40,
+      "recordCount": 11,
+      "currentConnections": null,
+      "categories": "Reference countries/currencies and migration history only",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted after historical provenance verification",
+      "reason": "Obsolete migration rehearsal: Npay runner 1, sequences 004-008; only six exact reference rows and five history rows; no customer or financial data. Historical 004 SQL bytes unavailable; not needed to preserve empty application tables.; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "004_relations.sql",
+        "006_posting.sql",
+        "007_outcomes.sql"
+      ]
+    },
+    {
+      "name": "npay_test_9f390d357a99435b",
+      "owner": "npay_admin",
+      "inventoryBytes": "18618035",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 173,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_9f390d357a99435b_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16357043",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 173,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_a7c37d0489714ff0",
+      "owner": "npay_admin",
+      "inventoryBytes": "18683571",
+      "currentBytes": null,
+      "tableCount": null,
+      "recordCount": null,
+      "currentConnections": null,
+      "categories": "Not fully inspectable",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "absent outside recorded cleanup",
+      "reason": "Observed concurrently removed; no storage credited",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_a7c37d0489714ff0_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16196111",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 173,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "absent outside recorded cleanup",
+      "reason": "Observed concurrently removed; no storage credited",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_b187b93eaf394a35",
+      "owner": "npay_admin",
+      "inventoryBytes": "19691187",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 173,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "absent outside recorded cleanup",
+      "reason": "Observed concurrently removed; no storage credited",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_b187b93eaf394a35_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16196111",
+      "currentBytes": null,
+      "tableCount": null,
+      "recordCount": null,
+      "currentConnections": null,
+      "categories": "Not fully inspectable",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "absent outside recorded cleanup",
+      "reason": "Observed concurrently removed; no storage credited",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_b41d884c1040448d",
+      "owner": "npay_admin",
+      "inventoryBytes": "12957363",
+      "currentBytes": null,
+      "tableCount": 40,
+      "recordCount": 108,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted after historical provenance verification",
+      "reason": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql",
+        "007_outcomes.sql"
+      ]
+    },
+    {
+      "name": "npay_test_b41d884c1040448d_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "13055667",
+      "currentBytes": null,
+      "tableCount": 40,
+      "recordCount": 108,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted after historical provenance verification",
+      "reason": "Authenticated historical backup matches migration history and all table counts; synthetic encrypted fixtures verified; source/restore fingerprints match; No runtime, active test, replication or required recovery dependency identified; retained archives are not deleted",
+      "historicalMigrationMismatches": [
+        "006_posting.sql",
+        "007_outcomes.sql"
+      ]
+    },
+    {
+      "name": "npay_test_e3c495650cd24db0",
+      "owner": "npay_admin",
+      "inventoryBytes": "18446003",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 164,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration migration/financial workflow rehearsal source; exact failed-run stage not independently recoverable",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_e3c495650cd24db0_r",
+      "owner": "npay_admin",
+      "inventoryBytes": "16160435",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 164,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Integration backup/restore rehearsal target",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_handoff_4c657930",
+      "owner": "npay_admin",
+      "inventoryBytes": "15144627",
+      "currentBytes": null,
+      "tableCount": 63,
+      "recordCount": 74,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Synthetic backup handoff restore",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic handoff restore; disposal authorized; archives retained",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "npay_test_handoff_b708cf4c",
+      "owner": "npay_admin",
+      "inventoryBytes": "15054515",
+      "currentBytes": null,
+      "tableCount": 62,
+      "recordCount": 73,
+      "currentConnections": null,
+      "categories": "Synthetic staff/agents, encrypted customer/KYC/beneficiary fixtures, mock funding/quotes/transfers, ledger/accounting/provider/audit/outbox data, reference data and migrations",
+      "purpose": "Synthetic backup handoff restore",
+      "status": "deleted by audited cleanup",
+      "reason": "Verified synthetic handoff restore; disposal authorized; archives retained",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "postgres",
+      "owner": "npay_admin",
+      "inventoryBytes": "7763635",
+      "currentBytes": "7763635",
+      "tableCount": 0,
+      "recordCount": 0,
+      "currentConnections": 0,
+      "categories": "System database; no user tables",
+      "purpose": "Protected PostgreSQL system database",
+      "status": "protected",
+      "reason": "Explicitly protected",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "template0",
+      "owner": "npay_admin",
+      "inventoryBytes": "7602703",
+      "currentBytes": "7602703",
+      "tableCount": null,
+      "recordCount": null,
+      "currentConnections": 0,
+      "categories": "System template; connections disabled, table/record inventory intentionally unavailable",
+      "purpose": "Protected PostgreSQL system database",
+      "status": "protected",
+      "reason": "Connections disabled; left unchanged",
+      "historicalMigrationMismatches": []
+    },
+    {
+      "name": "template1",
+      "owner": "npay_admin",
+      "inventoryBytes": "7829171",
+      "currentBytes": "7829171",
+      "tableCount": 0,
+      "recordCount": 0,
+      "currentConnections": 0,
+      "categories": "System database; no user tables",
+      "purpose": "Protected PostgreSQL system database",
+      "status": "protected",
+      "reason": "Explicitly protected",
+      "historicalMigrationMismatches": []
+    }
+  ],
+  "initialCleanup": {
+    "deleted": [
+      "npay_test_2e77c43c2bdc48b2",
+      "npay_test_2e77c43c2bdc48b2_r",
+      "npay_test_60dd7f83c042471c",
+      "npay_test_60dd7f83c042471c_r",
+      "npay_test_8792adfe83104023",
+      "npay_test_8792adfe83104023_r",
+      "npay_test_9f390d357a99435b",
+      "npay_test_9f390d357a99435b_r",
+      "npay_test_e3c495650cd24db0",
+      "npay_test_e3c495650cd24db0_r",
+      "npay_test_handoff_4c657930",
+      "npay_test_handoff_b708cf4c"
+    ],
+    "storageRecoveredBytes": 203886692
+  },
+  "historicalFollowup": {
+    "at": "2026-12-01T06:40:13.135Z",
+    "deleted": [
+      "npay_test_00075fd9daee4441",
+      "npay_test_00075fd9daee4441_r",
+      "npay_test_3af2e87d5c0a4a1e",
+      "npay_test_463eb9c491674b1f",
+      "npay_test_463eb9c491674b1f_r",
+      "npay_test_86efe92972bd4227",
+      "npay_test_9d44a0c3d1054671",
+      "npay_test_b41d884c1040448d",
+      "npay_test_b41d884c1040448d_r"
+    ],
+    "storageRecoveredBytes": 127110219,
+    "mainUnchanged": true,
+    "protectedCatalogAndSchemaUnchanged": true,
+    "allFiveRestrictedRoleConnectionsPassed": true,
+    "evidenceFile": "test-results/historical-cleanup.json"
+  },
+  "currentDatabases": [
+    {
+      "name": "npay_local",
+      "connections": 1
+    },
+    {
+      "name": "npay_test_http_6092ec629ca0",
+      "connections": 5
+    },
+    {
+      "name": "postgres",
+      "connections": 0
+    },
+    {
+      "name": "template0",
+      "connections": 0
+    },
+    {
+      "name": "template1",
+      "connections": 0
+    }
+  ],
+  "otherLiveTestDatabases": [
+    {
+      "name": "npay_test_http_6092ec629ca0",
+      "connections": 5
+    }
+  ],
+  "additionalObservation": [
+    {
+      "name": "npay_test_http_6092ec629ca0",
+      "connectionsDuringSnapshot": 1,
+      "current": true,
+      "disposition": "Not part of the nine retained databases; external HTTP test activity; not touched",
+      "automaticCleanup": "backend/tests/e2e/dedicated.mjs tracks creation and calls dropDisposable in finally"
+    }
+  ]
+}

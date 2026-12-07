@@ -1,0 +1,321 @@
+{
+  "at": "2026-12-01T06:26:42.457Z",
+  "decisions": [
+    {
+      "name": "npay_test_00075fd9daee4441",
+      "bytes": "15685299",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_00075fd9daee4441_r",
+      "bytes": "15808179",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_2e77c43c2bdc48b2",
+      "bytes": "18593459",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": true
+    },
+    {
+      "name": "npay_test_2e77c43c2bdc48b2_r",
+      "bytes": "16291507",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    },
+    {
+      "name": "npay_test_3af2e87d5c0a4a1e",
+      "bytes": "8812211",
+      "action": "retained",
+      "reason": "Empty/partial or unverified fixture lineage"
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f",
+      "bytes": "18142899",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_463eb9c491674b1f_r",
+      "bytes": "15857331",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_60dd7f83c042471c",
+      "bytes": "18503347",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": true
+    },
+    {
+      "name": "npay_test_60dd7f83c042471c_r",
+      "bytes": "16160435",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    },
+    {
+      "name": "npay_test_81135b3ebb754833",
+      "bytes": "18708147",
+      "action": "retained",
+      "reason": "Inspection or safe drop failed; retained"
+    },
+    {
+      "name": "npay_test_86efe92972bd4227",
+      "bytes": "15414963",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_8792adfe83104023",
+      "bytes": "18429619",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": true
+    },
+    {
+      "name": "npay_test_8792adfe83104023_r",
+      "bytes": "16127667",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    },
+    {
+      "name": "npay_test_9d44a0c3d1054671",
+      "bytes": "11376307",
+      "action": "retained",
+      "reason": "Empty/partial or unverified fixture lineage"
+    },
+    {
+      "name": "npay_test_9f390d357a99435b",
+      "bytes": "18618035",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": true
+    },
+    {
+      "name": "npay_test_9f390d357a99435b_r",
+      "bytes": "16357043",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    },
+    {
+      "name": "npay_test_a7c37d0489714ff0",
+      "bytes": "18683571",
+      "action": "retained",
+      "reason": "Incomplete audit"
+    },
+    {
+      "name": "npay_test_a7c37d0489714ff0_r",
+      "bytes": "16196111",
+      "action": "already absent",
+      "reason": "Removed outside this cleanup; storage not credited"
+    },
+    {
+      "name": "npay_test_b41d884c1040448d",
+      "bytes": "12957363",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_b41d884c1040448d_r",
+      "bytes": "13055667",
+      "action": "retained",
+      "reason": "Synthetic markers verified but historical migration provenance uncertain"
+    },
+    {
+      "name": "npay_test_e3c495650cd24db0",
+      "bytes": "18446003",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": true
+    },
+    {
+      "name": "npay_test_e3c495650cd24db0_r",
+      "bytes": "16160435",
+      "action": "deleted",
+      "reason": "Verified synthetic integration/restore fixture; no runtime or recovery dependency",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    },
+    {
+      "name": "npay_test_handoff_4c657930",
+      "bytes": "15144627",
+      "action": "deleted",
+      "reason": "Verified synthetic handoff restore; disposal authorized; archives retained",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    },
+    {
+      "name": "npay_test_handoff_b708cf4c",
+      "bytes": "15054515",
+      "action": "deleted",
+      "reason": "Verified synthetic handoff restore; disposal authorized; archives retained",
+      "syntheticVerified": true,
+      "migrationVerified": true,
+      "archivePresent": false
+    }
+  ],
+  "storageRecoveredBytes": 203886692,
+  "protectedBefore": {
+    "schema": "8efb01651b742f54bbb4799715e8d8f8bf5785695cb78b92d9fa0d18b425b5da",
+    "databases": [
+      {
+        "datname": "npay_local",
+        "datdba": "10",
+        "datacl": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "postgres",
+        "datdba": "10",
+        "datacl": null,
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "template0",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": false,
+        "datistemplate": true
+      },
+      {
+        "datname": "template1",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": true
+      }
+    ]
+  },
+  "protectedAfter": {
+    "schema": "8efb01651b742f54bbb4799715e8d8f8bf5785695cb78b92d9fa0d18b425b5da",
+    "databases": [
+      {
+        "datname": "npay_local",
+        "datdba": "10",
+        "datacl": "{npay_admin=CTc/npay_admin,npay_owner=Cc/npay_admin,npay_migrator=c/npay_admin,npay_api=c/npay_admin,npay_worker=c/npay_admin,npay_reconciler=c/npay_admin,npay_auditor=c/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "postgres",
+        "datdba": "10",
+        "datacl": null,
+        "datallowconn": true,
+        "datistemplate": false
+      },
+      {
+        "datname": "template0",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": false,
+        "datistemplate": true
+      },
+      {
+        "datname": "template1",
+        "datdba": "10",
+        "datacl": "{=c/npay_admin,npay_admin=CTc/npay_admin}",
+        "datallowconn": true,
+        "datistemplate": true
+      }
+    ]
+  },
+  "mainRowsUnchanged": true,
+  "protectedCatalogsUnchanged": true,
+  "remaining": [
+    {
+      "datname": "npay_local",
+      "owner": "npay_admin",
+      "bytes": "15013555"
+    },
+    {
+      "datname": "npay_test_00075fd9daee4441",
+      "owner": "npay_admin",
+      "bytes": "15685299"
+    },
+    {
+      "datname": "npay_test_00075fd9daee4441_r",
+      "owner": "npay_admin",
+      "bytes": "15808179"
+    },
+    {
+      "datname": "npay_test_3af2e87d5c0a4a1e",
+      "owner": "npay_admin",
+      "bytes": "8812211"
+    },
+    {
+      "datname": "npay_test_463eb9c491674b1f",
+      "owner": "npay_admin",
+      "bytes": "18142899"
+    },
+    {
+      "datname": "npay_test_463eb9c491674b1f_r",
+      "owner": "npay_admin",
+      "bytes": "15857331"
+    },
+    {
+      "datname": "npay_test_86efe92972bd4227",
+      "owner": "npay_admin",
+      "bytes": "15414963"
+    },
+    {
+      "datname": "npay_test_9d44a0c3d1054671",
+      "owner": "npay_admin",
+      "bytes": "11376307"
+    },
+    {
+      "datname": "npay_test_b41d884c1040448d",
+      "owner": "npay_admin",
+      "bytes": "12957363"
+    },
+    {
+      "datname": "npay_test_b41d884c1040448d_r",
+      "owner": "npay_admin",
+      "bytes": "13055667"
+    },
+    {
+      "datname": "postgres",
+      "owner": "npay_admin",
+      "bytes": "7763635"
+    },
+    {
+      "datname": "template0",
+      "owner": "npay_admin",
+      "bytes": "7602703"
+    },
+    {
+      "datname": "template1",
+      "owner": "npay_admin",
+      "bytes": "7829171"
+    }
+  ]
+}

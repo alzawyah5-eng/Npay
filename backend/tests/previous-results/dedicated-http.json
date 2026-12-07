@@ -1,0 +1,19 @@
+{
+  "database": "npay_test_http_7e4a3c453681",
+  "checks": [
+    "Invalid JSON and oversized requests return redacted correlated errors",
+    "Expired, revoked, unrecognized and stale finance MFA sessions are denied",
+    "Wallet scope and rejection of caller identity and invalid monetary input",
+    "Verified fixture funding, separate settlement opening and once-only issuance",
+    "Concurrent identical top-ups and allocation requests bind actor, amount and key",
+    "Independent approval, durable posting and original approval replay after post",
+    "Keyset pages, inaccessible resources and bounded field-safe responses",
+    "BDT_BKASH reserved from existing verified intent and the worker claimed one stable reference",
+    "BDT_BKASH signed evidence, duplicate/late callback, immutable receipt and cross-agent denial",
+    "PHP_GCASH reserved from existing verified intent and the worker claimed one stable reference",
+    "Ambiguous acceptance retains capacity then queries the same reference after lease expiry",
+    "PHP_GCASH signed evidence, duplicate/late callback, immutable receipt and cross-agent denial",
+    "Final wallet and mock external statement reconcile both independently completed transfers",
+    "Scoped beneficiary metadata, posted notifications and commission accruals remain separate from capacity"
+  ]
+}

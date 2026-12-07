@@ -1,0 +1,107 @@
+[
+  {
+    "sequence": 4,
+    "filename": "004_relations.sql",
+    "sha256": "62d62b34d2ef9408c9b5ac03ba2d790bc1aafb3e4e53673f76e65b07dfbf2432",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 5,
+    "filename": "005_security.sql",
+    "sha256": "be1cfe5891a4c8f49be6216e533036c1914c69f38bf04a6c66661d65994aec1e",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 6,
+    "filename": "006_posting.sql",
+    "sha256": "8194f857c8274d74618ad00d7ee64f3f3cff37702a120331f3dacfa382b4ca21",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 7,
+    "filename": "007_outcomes.sql",
+    "sha256": "33ef8c48d18712fad4faf18debfc4d19c468afe4c714baacfe317f1f2bef5ef8",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 8,
+    "filename": "008_operations.sql",
+    "sha256": "31b7055fafea8dede3a3cad6d63debfa18e69e8bec5e54cf332a359d61a41802",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 9,
+    "filename": "009_lifecycle.sql",
+    "sha256": "ef5b471043d879b803f368333987e719bb43749377bdd22c5bb5e8f6adf73ac3",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 10,
+    "filename": "010_accounting.sql",
+    "sha256": "f76ce40218645960a58b9547cbc38bfe1f5815f4ab345630210eb5c697ea5b82",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 11,
+    "filename": "011_safeguards.sql",
+    "sha256": "ca9f8d1d1fa448a5a42059c905eb1d08fe8056c100142a794dab1e24a486e9ca",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 12,
+    "filename": "012_evidence.sql",
+    "sha256": "5c866853f988af402a02e0bb1204fd4121c2d7bd5642aac3eb9729d7d650ece9",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 13,
+    "filename": "013_transition_replay.sql",
+    "sha256": "23a3c846210996a9dc5842ccc1a3e424b45f645ea91da9415e13403cf55ee238",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 14,
+    "filename": "014_sandbox_transfers.sql",
+    "sha256": "bac0ec951f3cf549af4a8544b5d1689a2a27c07484b5d916f430148f1fa2c6b5",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 15,
+    "filename": "015_sandbox_commands.sql",
+    "sha256": "7954ae3fb2e62cbfcee4a40c848b6a9949c727797ee661facbaac1397965b574",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 16,
+    "filename": "016_sandbox_recovery.sql",
+    "sha256": "533bac8b53579914001d9cf7a58440143fd8690bedf7da0128713b482a6d3cf8",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 17,
+    "filename": "017_local_operator_identity.sql",
+    "sha256": "b050d8a33dcfee228a93b1b13d131952ea400b403bcda3eca3d0e88af3e6df23",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 18,
+    "filename": "018_local_credential_id.sql",
+    "sha256": "04524f9b0d0f449001ac76abbbe42fcacf102095ccd6d6e738b0b51d55598e15",
+    "mode": "transaction",
+    "postgresMajor": 17
+  }
+]

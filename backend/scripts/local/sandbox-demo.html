@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Npay local sandbox</title>
+<style>body{font:16px system-ui;background:#f0f4f8;color:#142438;max-width:850px;margin:40px auto;padding:20px}section{background:white;border-radius:16px;padding:24px;margin:20px 0}label{display:block;margin:18px 0}input,select,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #aab8ca}button{background:#154fc4;color:white;cursor:pointer}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}aside{padding:16px;background:#fff1c9;border-radius:10px}#error{color:#a21919}</style>
+<h1>Npay sandbox</h1><aside><strong>Local simulation · synthetic data only</strong><br>No money moves. Rates, approvals, collection evidence and receipts are simulated. This demo uses the existing transfer engine in memory, separately from the account app and PhotonPay. Restarting clears it.</aside>
+<section><h2>Agent wallet</h2><p id="wallet">Loading…</p><p id="reconciliation"></p></section>
+<section><h2>Send a test transfer</h2><p>Each test uses an automatically prepared synthetic sender and recipient. Starting allocation: AED 1,000.00. Fee: AED 5.00 per transfer.</p>
+<label>Corridor <select id="route"><option value="BDT_BKASH">Bangladesh · bKash</option><option value="PHP_GCASH">Philippines · GCash</option></select></label>
+<label>Send amount (AED) <input id="amount" type="text" inputmode="decimal" value="100.00"></label><button id="quote">Get test quote</button>
+<div id="review" hidden><h3>Review quote</h3><p id="quoteText"></p><label><input id="consent" type="checkbox"> I accept this simulated quote.</label><button id="send">Confirm test transfer</button></div><p id="error" role="alert"></p></section>
+<section><h2>Latest simulated receipt</h2><pre id="receipt">No transfer yet.</pre></section>
+<script>
+const token='__TOKEN__';let pending;
+const el=id=>document.getElementById(id);
+const money=n=>(BigInt(n)/100n).toString()+'.'+(BigInt(n)%100n).toString().padStart(2,'0');
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Sandbox-Token':token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
+function show(s){el('wallet').textContent=`Available AED ${money(s.wallet.available)} · Reserved AED ${money(s.wallet.reserved)}`;el('reconciliation').textContent='Reconciliation: '+s.reconciliation;}
+function invalidate(){pending=null;el('review').hidden=true;el('consent').checked=false;}
+el('amount').oninput=invalidate;el('route').onchange=invalidate;
+el('quote').onclick=async()=>{el('error').textContent='';invalidate();try{const a=el('amount').value.trim();if(!/^[0-9]{1,5}(\.[0-9]{1,2})?$/.test(a))throw Error('Enter an AED amount with up to two decimal places.');const [whole,fraction='']=a.split('.');const amountMinor=(BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'))).toString();pending=await api('/quote',{route:el('route').value,amountMinor});pending.requestId=crypto.randomUUID();const q=pending.quote;el('quoteText').textContent=`Send AED ${money(q.send)} + fee AED ${money(q.fee)} = debit AED ${money(q.total)}. Recipient gets ${q.targetCurrency} ${money(q.receive)} at the simulated rate.`;el('review').hidden=false;}catch(e){el('error').textContent=e.message;}};
+el('send').onclick=async()=>{el('error').textContent='';if(!pending||!el('consent').checked){el('error').textContent='Accept the simulated quote first.';return;}el('send').disabled=true;el('quote').disabled=true;try{const {quote,...rest}=pending;const s=await api('/submit',{quoteId:quote.id,...rest});show(s);el('receipt').textContent=JSON.stringify(s.receipt,null,2);invalidate();}catch(e){el('error').textContent=e.message;}finally{el('send').disabled=false;el('quote').disabled=false;}};
+api('/state').then(show).catch(e=>el('error').textContent=e.message);
+</script></html>

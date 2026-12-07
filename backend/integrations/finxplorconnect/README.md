@@ -1,0 +1,90 @@
+# FinxplorConnect partner integration
+
+Npay uses FinxplorConnect for money transfers only. The agent app and account API use the sandbox catalogue and quotes for USD funding to Bangladesh (COTC), Pakistan (bank account) and India (bank account or UPI). The underlying read client also supports PHP discovery. The Philippines is outside the Finxplor app flow.
+
+## Agent and administrator workflow
+
+1. Set `FINXPLOR_SANDBOX_API_KEY` in the existing protected backend environment. Start the account API and master admin normally. Account migration `005_finxplor_transfer_drafts.sql` is additive. The account API needs its original onboarding key to start.
+2. Sign in to the agent app, open **Send money**, choose a country and select a provider-listed delivery option. Institution, branch and method come from the sandbox catalogue. Enter a USD source amount. **Get estimate and save draft** records the server-observed quote against the signed-in agent. The same request key reopens the same estimate. The quote records its observation time.
+3. The agent can open **Saved drafts** and **Check submission requirements**. **Sandbox transfer drafts** in master admin supports an independent review or decline. Review and quote rows are immutable. The list shows the 50 most recent drafts. Reviewing a draft leaves pricing, transfer authorization and settlement outstanding.
+4. To test party mapping, place provider-designated synthetic cases in `backend/private/finxplor-sandbox-fixtures.json`. Use a JSON object with `environment` equal to `sandbox`, `synthetic` equal to `true`, and a `cases` array. Each case contains `senderRef` and `recipientRef` (local aliases starting with `TEST-`), `currency`, `deliveryMethod`, the selected `optionId` from the mobile routes API, `remittancePurpose`, and the documented v1 `sender` and `beneficiary` objects. Use the beneficiary country and institution corresponding to that option. The readiness check serializes a matching case offline and returns only blocker codes. Quotes and reviews work without this file.
+
+| Account API | Access and result |
+|---|---|
+| `GET /v1/mobile/finxplor/routes` | Signed-in agent. Lists only options passing the currency, destination-country and delivery-method checks. The current sandbox returns an empty list. |
+| `POST /v1/mobile/finxplor/drafts` | Agent. UUID `Idempotency-Key`, `currency`, `optionId`, USD `amountMinor` as a string and optional paired fixture references. Server fetches the exact method quote. |
+| `GET /v1/mobile/finxplor/drafts` and `GET /v1/mobile/finxplor/drafts/:id` | Agent-owned history and status. |
+| `GET /v1/mobile/finxplor/drafts/:id/readiness` and `POST /v1/mobile/finxplor/drafts/:id/submit` | Agent. Readiness includes fixture matching and pricing blockers. An attempted submission returns HTTP 409 while pricing is indicative. |
+| `GET /v1/admin/finxplor/drafts` and `POST /v1/admin/finxplor/drafts/:id/review` | Web admin. Accepts `REVIEWED` or `DECLINED`. Conflicting review replays return HTTP 409. |
+| `GET /v1/admin/finxplor/drafts/monitoring` | Web admin. Reads the latest observations, exceptions and audit history from PostgreSQL. |
+
+Run the following from the repository root after the account migration. The rehearsal runs the compiled feature controllers on loopback against uniquely named, transaction-local fixture tables in `npay_local` and verifies rollback. It exercises independent synthetic sessions without opening production accounts or loading onboarding keys.
+
+```powershell
+npm.cmd run test:finxplor
+npm.cmd run test:finxplor -- --sandbox-reads
+```
+
+On 7 December 2026, the catalogue and all four selected method quotes succeeded. The actual quote method fields were `deliveryMethod`, `exchangeRate` and `destinationAmount`. USD 1 returned BDT 119.50, PKR 275.14 or INR 83.62 for the applicable methods. No firm price, fee or debit limit was supplied. No worker job or financial journal is created from these indicative drafts.
+
+The compiled feature rehearsal passed 76 HTTP checks with five authenticated reads. Its test sessions use synthetic principals. The separate full account startup check stopped at the existing onboarding-key fingerprint mismatch. Restore the matching original key through the protected recovery process before starting a fresh full API. The sandbox create contract executes immediately and supplies no documented rate lock, expiry or maximum-debit field. Npay has no confirmed Finxplor beneficiary instructions for these methods. Actual transfer execution stays disabled.
+
+Authenticated reads use `https://sandbox.finxplorconnect.com` with the `x-api-key` header and redirects disabled. The authenticated sandbox route catalogue and USD/BDT quote succeeded on this origin on 5 December 2026.
+
+## Run the offline checks
+
+Run these commands from the Npay root in PowerShell.
+
+```powershell
+node --test backend/integrations/finxplorconnect/*.test.mts
+npm.cmd --prefix backend run typecheck
+```
+
+## Provider operations
+
+| Provider endpoint | Implemented behavior |
+|---|---|
+| `GET /api/v1/currencies` | Distinguishes the general catalogue from permissions returned for Npay. |
+| `GET /api/v1/wallet/balance` | Reads provider wallet status, gross and available balances, limits and transfer usage. |
+| `GET /api/v1/exchange-rates` | Reads exact exchange rates, master rates, margins, effective times and expiry. |
+| `GET /api/v1/transfers/payout-routes` | Returns catalogue entries for the four receiving currencies and accepts optional country and receiving-currency filters. Preserves delivery methods and their option labels, including `bankName` on structured options. Counts unlabelled options. |
+| `POST /api/v1/transfers/quote` | Prices a **source** amount across the offered delivery methods. Returns exact destination minor units and the exchange rate. The example supplies no pre-execution fee, total debit, quote ID or expiry. |
+| `GET /api/v1/transfers/:transactionId` | Looks up a known ID, verifies that the response refers to the same transaction and reports its provider status. A status alone cannot authorize a ledger posting. |
+| `GET /api/v1/transfers` | Reads one page with the documented filters and pagination. Returns only available transaction IDs and statuses. The specification supplies no filter or documented row field for the original idempotency key. |
+| `POST /api/v1/transfers` | `prepareCreateRequest` encodes the documented sender/beneficiary fields, source amount, method, purpose and original idempotency key offline. `decodeCreateResponse` checks the two IDs and the post-execution arithmetic. No transport in this integration sends this money-moving request. |
+
+Set `FINXPLOR_SANDBOX_API_KEY` in Npay’s Git-ignored `backend/.env` to the key issued for the Finxplor sandbox account. The following commands run from the Npay root. Transfer options uses two reads. The quote example prices USD 1.00 using **source minor units**.
+
+```powershell
+node --env-file=backend/.env backend/integrations/finxplorconnect/inspect.mts routes
+node --env-file=backend/.env backend/integrations/finxplorconnect/inspect.mts transfer-options
+node --env-file=backend/.env backend/integrations/finxplorconnect/inspect.mts quote USD PKR 100
+```
+
+The API, CLI and worker share ten read slots per rolling minute in PostgreSQL. A per-process limiter also applies. Other software outside Npay can consume the provider quota. Interactive reads run once. Scheduled reads retry transient failures within the documented local bounds. A `BUS_011` duplicate response requires reconciling the original transaction. Keep prepared request bodies private because they contain identity and beneficiary data. See the [sandbox findings](../../docs/providers/finxplor/qualification.md) and [operating instructions](../../docs/providers/finxplor/operations.md).
+
+## Sandbox observations on 5 December 2026
+
+The earlier HTML 404 came from the retail origin. The business documentation link identified the sandbox host. Its catalogue returned HTTP 401 JSON without a key and HTTP 200 with Npay’s sandbox key. The authenticated catalogue contained 12 rows.
+
+| Receiving currency | Authenticated route catalogue | Indicative quote for USD 1.00 |
+|---|---|---|
+| BDT · Bangladesh | `COTC`, one option. bKash was absent. The provider’s country filter matched `BANGLADESH` exactly. | BDT 119.50 at 119.5 BDT/USD in the earlier quote. |
+| PHP · Philippines | No PHP entry, including GCash. | The earlier USD/PHP inquiry returned HTTP 400. |
+| PKR · Pakistan | `BankAccount`, two options. | PKR 275.14 at 275.1356 PKR/USD, HTTP 200. |
+| INR · India | `BankAccount`, two options, and `UPI`, one option. | INR 83.62 at 83.6242 INR/USD, HTTP 200. |
+
+The catalogue refresh covered all four currencies. Only PKR and INR needed new quote requests. Both replies also quoted methods absent from their catalogue entries. Use the catalogue to identify candidate methods and the quote to read their indicative pricing. The observations contain no binding fee or maximum debit. No transfer was submitted.
+
+## Conditions for transfer submission
+
+Finxplor’s example supplies the charged fee and total after creating an order. The decoder interprets those two values in the source currency as illustrated and checks that principal plus fee equals the reported total. An Npay instruction needs a binding all-in quote or enforceable debit ceiling, an exact receiving amount and a verified delivery method for its recipient. The adapter binds the selected method to the intent, quote and reconciliation evidence. Existing GCash and bKash route names retain their mobile-wallet meaning.
+
+Before financial submission, the host must commit the selected provider, merchant, stable request reference, recipient, exact approved quote and reservation. The `takePermit` callback in `submitSandboxOnce` must atomically compare those persisted terms, current approvals and expiry and consume a single-use permit. A restart or timeout requires lookup on the original provider. Settlement or release requires deduplicated, independently verified final evidence. The active account API exposes the draft workflow above. Financial dispatch and ledger settlement for Finxplor remain unavailable.
+
+## Outstanding partner details
+
+- Synthetic sender and recipient fixture references suitable for the selected transfer method.
+- For wallet tests, a sandbox catalogue entry or partner fixture mapping the operator and wallet details to the beneficiary fields.
+- The pre-execution fee, FX price commitment and limit mechanism. The create request shown has no field for a quote reference or maximum debit.
+- How to recover the provider ID from the client’s idempotency key after a lost response, including `BUS_011`, and evidence linking a final status to merchant, recipient and amounts. A list match on currency, amount or time alone is insufficient.

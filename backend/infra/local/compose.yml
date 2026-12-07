@@ -1,0 +1,17 @@
+name: npay-synthetic-local
+services:
+  db:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_DB: npay_local_disposable
+      POSTGRES_USER: npay_migrator
+      POSTGRES_PASSWORD: ${NPAY_MIGRATOR_PASSWORD:?Run npm run local:init}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["npay_disposable:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U npay_migrator -d npay_local_disposable"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  npay_disposable:

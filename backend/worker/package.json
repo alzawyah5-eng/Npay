@@ -1,0 +1,1 @@
+{"name":"@npay/worker","private":true,"version":"0.1.0","type":"module","scripts":{"dev":"node --env-file=../.env ../dist/worker/src/main.js"}}

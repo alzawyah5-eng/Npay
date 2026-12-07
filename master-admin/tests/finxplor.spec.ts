@@ -1,0 +1,63 @@
+import {expect,test} from '@playwright/test';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import type {AddressInfo} from 'node:net';
+import next from 'next';
+
+const app=next({dev:false,hostname:'127.0.0.1',dir:process.cwd()});
+const server=createServer(app.getRequestHandler());
+let origin:string;
+test.beforeAll(async()=>{
+  await app.prepare();
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  origin='http://127.0.0.1:'+(server.address() as AddressInfo).port;
+});
+test.afterAll(async()=>{
+  server.closeAllConnections();
+  if(server.listening)await new Promise<void>(resolve=>server.close(()=>resolve()));
+  await app.close();
+});
+
+test('administrator reviews an indicative Finxplor draft and sees the recorded decision',async({page})=>{
+  const draft={id:'test-reference',source:{currency:'USD',amountMinor:'100'},receive:{currency:'INR',amountMinor:'8362'},
+    institution:'Test institution',branch:'',deliveryMethod:'UPI',exchangeRate:'83.6242',observedAt:'2026-12-07T10:00:00Z',review:null};
+  let reviewed=false;
+  await page.route('**/v1/admin/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/me'))return route.fulfill({json:{id:'admin',name:'Test admin',email:'admin@example.invalid',role:'admin'}});
+    if(path.endsWith('/agent'))return route.fulfill({json:{agent:null}});
+    if(path.endsWith('/alerts'))return route.fulfill({json:{alerts:[]}});
+    if(path.endsWith('/drafts/monitoring')){
+      const zero={currency:'USD',amountMinor:'0'};
+      return route.fulfill({json:{environment:'sandbox',executionEnabled:false,audit:[],
+        transfers:[{reference:'TEST-PRIOR-PAGE',last_reported_status:'Processing',last_seen:draft.observedAt,contradictory:true}],jobs:[
+        {kind:'history',subject:'',code:'UNVERIFIED_LIST_ITEMS',outcome:'ALERT',last_success:draft.observedAt,
+         details:{page:2,total:51,lastPage:true,references:[]}},
+        {kind:'wallet',subject:'',code:'LOW_AVAILABLE_BALANCE',outcome:'ALERT',last_success:draft.observedAt,
+         details:{balance:zero,available:{...zero,amountMinor:'-1'},status:'active',holdCount:0,limits:{daily:zero,monthly:zero,perTransaction:null},current:{minute:'1',hour:'2',day:'3'}}},
+        {kind:'rate',subject:'USD/INR',code:'RATE_EXPIRED',outcome:'ALERT',last_success:draft.observedAt,details:null}
+      ]}});
+    }
+    if(path.endsWith('/drafts'))return route.fulfill({json:{drafts:[{...draft,review:reviewed?'REVIEWED':null}]}});
+    if(path.endsWith('/test-reference/review')){
+      expect(route.request().postDataJSON()).toEqual({decision:'REVIEWED'});
+      reviewed=true;return route.fulfill({json:{...draft,review:'REVIEWED'}});
+    }
+    return route.abort();
+  });
+  await page.goto(origin);
+  await expect(page.getByText('USD -0.01',{exact:true})).toBeVisible();
+  await expect(page.getByText('External transfers disabled.')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'RATE_EXPIRED'})).toBeVisible();
+  await page.getByText('Provider transfer history (51)').click();
+  await expect(page.getByText('TEST-PRIOR-PAGE',{exact:false})).toBeVisible();
+  await expect(page.getByText('Conflicting provider statuses require review',{exact:false})).toBeVisible();
+  const entry=page.locator('summary',{hasText:'INR 83.62'});
+  await entry.click();
+  await expect(page.getByText('1 USD = 83.6242 INR')).toBeVisible();
+  await page.getByRole('button',{name:'Mark reviewed'}).click();
+  await expect(entry).toContainText('reviewed');
+  await page.getByRole('button',{name:'Refresh drafts'}).click();
+  await expect(page.getByRole('button',{name:'Mark reviewed'})).toHaveCount(0);
+  expect(reviewed).toBe(true);
+});

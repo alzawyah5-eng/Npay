@@ -42,3 +42,7 @@ flutter_*.png
 key.properties
 *.keystore
 *.jks
+
+# Local IDE metadata
+.idea/
+*.iml
