@@ -1,0 +1,44 @@
+# Secrets and private records
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.pk8
+*.pkcs8
+*.ppk
+*.p12
+*.pfx
+private/
+kyc-uploads/
+*.dump
+*.sql.gz
+node_modules/
+dist/
+.next/
+.dart_tool/
+build/
+coverage/
+.npm-cache/
+*.tsbuildinfo
+backend/private/
+agent-mobile/.flutter-plugins-dependencies
+test-results/
+playwright-report/
+
+# Local logs and operating system files
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Flutter generated files and signing credentials
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+flutter_*.png
+key.properties
+*.keystore
+*.jks
