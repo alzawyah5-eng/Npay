@@ -84,4 +84,50 @@ void main() {
     ''');
     expect(result.keys, {'name'});
   });
+
+  test('does not assign a later field date to an earlier date label', () {
+    final result = emiratesIdSuggestions('''
+      Date of Birth
+      Nationality
+      India
+      Date of Issue
+      20/01/2026
+      Date of Expiry
+      19/01/2028
+    ''');
+
+    expect(result.containsKey('dateOfBirth'), isFalse);
+    expect(result['issueDate'], '2026-01-20');
+    expect(result['expiryDate'], '2028-01-19');
+  });
+
+  test('reads a date following its own repeated bilingual label only', () {
+    final result = emiratesIdSuggestions('''
+      Date of Birth
+      Date of Birth
+      20/01/1999
+      Date of Issue
+      20/01/2020
+    ''');
+
+    expect(result['dateOfBirth'], '1999-01-20');
+    expect(result['issueDate'], '2020-01-20');
+  });
+
+  test(
+    'leaves a birth date blank when it conflicts with the ID birth year',
+    () {
+      const text = '''
+      Emirates ID: 784-1999-7358335-6
+      Date of Birth: 20/01/2026
+      Date of Expiry: 19/01/2028
+    ''';
+      final result = emiratesIdSuggestions(text);
+
+      expect(result['emiratesId'], '784199973583356');
+      expect(result.containsKey('dateOfBirth'), isFalse);
+      expect(result['expiryDate'], '2028-01-19');
+      expect(emiratesIdBirthYearConflict(text), isTrue);
+    },
+  );
 }

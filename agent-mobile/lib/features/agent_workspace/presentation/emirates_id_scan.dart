@@ -68,19 +68,67 @@ Map<String, String> emiratesIdSuggestions(String text) {
     final kind = _dateKind(lines[i]);
     if (kind == null) continue;
     var dateValue = datePattern.firstMatch(lines[i])?.group(0);
-    for (
-      var next = i + 1;
-      dateValue == null && next < lines.length && next <= i + 3;
-      next++
-    ) {
-      if (_dateKind(lines[next]) != null || _isLabel(lines[next])) continue;
-      dateValue = datePattern.firstMatch(lines[next])?.group(0);
+    if (dateValue == null && i + 1 < lines.length) {
+      final nextLine = lines[i + 1];
+      final nextKind = _dateKind(nextLine);
+      // Only skip a repeated bilingual caption for this same field. Never
+      // search across another field label: that can assign an issue/expiry
+      // date to date of birth when OCR reading order differs from layout.
+      if (nextKind == null && !_isLabel(nextLine)) {
+        final dateOnly = RegExp(r'^\s*[\d\s./-]+\s*$').hasMatch(nextLine);
+        if (dateOnly) dateValue = datePattern.firstMatch(nextLine)?.group(0);
+      } else if (nextKind == kind && i + 2 < lines.length) {
+        final valueLine = lines[i + 2];
+        if (!_isLabel(valueLine) &&
+            RegExp(r'^\s*[\d\s./-]+\s*$').hasMatch(valueLine)) {
+          dateValue = datePattern.firstMatch(valueLine)?.group(0);
+        }
+      }
     }
     if (dateValue == null) continue;
     final iso = _toIsoDate(dateValue);
     if (iso != null) result.putIfAbsent(kind, () => iso);
   }
+  // Emirates ID's second group is the year of birth. Do not auto-fill a
+  // birth date when OCR disagrees with that independent printed value.
+  final suggestedId = result['emiratesId'];
+  final suggestedDob = result['dateOfBirth'];
+  if (suggestedId != null &&
+      suggestedDob != null &&
+      suggestedId.length == 15 &&
+      suggestedId.substring(3, 7) != suggestedDob.substring(0, 4)) {
+    result.remove('dateOfBirth');
+  }
   return result;
+}
+
+bool emiratesIdBirthYearConflict(String text) {
+  final lines = text
+      .replaceAll('\r', '\n')
+      .replaceAll('\uFF1A', ':')
+      .replaceAll(RegExp('[\\u200E\\u200F\\u202A-\\u202E]'), '')
+      .split('\n')
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
+  final id = RegExp(
+    r'(?:^|\D)(784[\s-]?\d{4}[\s-]?\d{7}[\s-]?\d)(?:$|\D)',
+  ).firstMatch(lines.join(' '))?.group(1)?.replaceAll(RegExp(r'[\s-]'), '');
+  if (id == null || id.length != 15) return false;
+
+  final datePattern = RegExp(
+    r'\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})\b',
+  );
+  for (var i = 0; i < lines.length; i++) {
+    if (_dateKind(lines[i]) != 'dateOfBirth') continue;
+    var candidate = datePattern.firstMatch(lines[i])?.group(0);
+    if (candidate == null && i + 1 < lines.length && !_isLabel(lines[i + 1])) {
+      candidate = datePattern.firstMatch(lines[i + 1])?.group(0);
+    }
+    final dob = candidate == null ? null : _toIsoDate(candidate);
+    if (dob != null) return id.substring(3, 7) != dob.substring(0, 4);
+  }
+  return false;
 }
 
 bool _usableValue(String value, {bool requireLatin = false}) =>

@@ -503,15 +503,18 @@ class _RegistrationState extends State<CustomerRegistration> {
       scanMessage = '';
     });
     var captured = 0;
-    final extracted = <String, String>{};
+    final extracted = <String, Set<String>>{};
+    var lowConfidenceLines = 0;
+    var conflicts = 0;
+    var birthYearConflict = false;
     try {
       final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
       try {
         for (final side in ['front', 'back']) {
           final file = await imagePicker.pickImage(
             source: ImageSource.camera,
-            imageQuality: 88,
-            maxWidth: 2400,
+            imageQuality: 96,
+            maxWidth: 3000,
             preferredCameraDevice: CameraDevice.rear,
           );
           if (file == null) break;
@@ -534,7 +537,28 @@ class _RegistrationState extends State<CustomerRegistration> {
             final recognized = await recognizer.processImage(
               InputImage.fromFilePath(file.path),
             );
-            extracted.addAll(emiratesIdSuggestions(recognized.text));
+            final lines = recognized.blocks
+                .expand((block) => block.lines)
+                .toList();
+            lowConfidenceLines += lines
+                .where(
+                  (line) => line.confidence != null && line.confidence! < 0.55,
+                )
+                .length;
+            final readableText = lines
+                .where(
+                  (line) => line.confidence == null || line.confidence! >= 0.55,
+                )
+                .map((line) => line.text)
+                .join('\n');
+            final sideSuggestions = emiratesIdSuggestions(readableText);
+            if (emiratesIdBirthYearConflict(readableText))
+              birthYearConflict = true;
+            for (final entry in sideSuggestions.entries) {
+              extracted
+                  .putIfAbsent(entry.key, () => <String>{})
+                  .add(entry.value);
+            }
             if (!mounted) return;
             setState(() => docs[side] = base64Encode(bytes));
             captured++;
@@ -550,15 +574,20 @@ class _RegistrationState extends State<CustomerRegistration> {
       var filled = 0;
       setState(() {
         for (final entry in extracted.entries) {
+          if (entry.value.length != 1) {
+            conflicts++;
+            continue;
+          }
           if ((values[entry.key] ?? '').trim().isEmpty) {
-            values[entry.key] = entry.value;
-            controllers[entry.key]?.text = entry.value;
+            final suggestion = entry.value.single;
+            values[entry.key] = suggestion;
+            controllers[entry.key]?.text = suggestion;
             scanSuggestedKeys.add(entry.key);
             filled++;
           }
         }
         scanMessage = captured == 2
-            ? 'Both sides captured. $filled field${filled == 1 ? '' : 's'} suggested and highlighted below. Confirm every value against the ID.'
+            ? 'Both sides captured. $filled field${filled == 1 ? '' : 's'} suggested. Confirm every value against the ID.${conflicts > 0 ? ' $conflicts conflicting reading${conflicts == 1 ? '' : 's'} left blank.' : ''}${birthYearConflict ? ' Birth date did not match the ID number year and was left blank.' : ''}${lowConfidenceLines > 0 ? ' Blurry text was ignored.' : ''}'
             : captured == 1
             ? 'Front captured. Capture the back on the next screen; review all scan suggestions.'
             : 'No image captured. You can enter the details manually or try scanning again.';
@@ -764,6 +793,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                     child: TextField(
                       key: ValueKey('kyc-${e.key}'),
                       controller: controllers[e.key],
+                      maxLines: e.key == 'name' ? 2 : 1,
                       readOnly: [
                         'dateOfBirth',
                         'issueDate',
@@ -791,7 +821,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                             ? 'Country of residence (2-letter code or country name)'
                             : e.value,
                         helperText: scanSuggestedKeys.contains(e.key)
-                            ? 'Scanned suggestion ? verify against the ID'
+                            ? 'Scan result: verify against the ID'
                             : e.key == 'nationality'
                             ? 'For example: India or IN'
                             : e.key == 'residence'
@@ -833,7 +863,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Capture the front and back. On-device text recognition can suggest the name, ID number, nationality and dates. Check and correct every field; scanning does not verify identity.',
+                          'Place each side flat and fill the camera frame. Avoid glare, shadows and blur. On-device text recognition suggests labeled details; blurry or conflicting readings stay blank. Verify every value against the card.',
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
