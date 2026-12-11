@@ -45,7 +45,7 @@ Map<String, String> emiratesIdSuggestions(String text) {
       r'^(?:full\s+name|english\s+name|name\s*(?:\(\s*english\s*\)|in\s+english))\s*:?\s*(.*)$',
       caseSensitive: false,
     ),
-    RegExp(r'^name\s*:?\s*(.*)$', caseSensitive: false),
+    RegExp(r'^name(?!\s*\()\s*:?\s*(.*)$', caseSensitive: false),
   ], requireLatin: true);
   if (name != null && name.length <= 160 && !_containsDigits(name)) {
     result['name'] = name;
@@ -92,8 +92,10 @@ bool _usableValue(String value, {bool requireLatin = false}) =>
 bool _isLabel(String value) {
   final normalized = value.trim().toLowerCase().replaceAll(':', '').trim();
   if (normalized.isEmpty) return true;
-  if (RegExp(r'^\(?(?:arabic|english|french|farsi|urdu)\)?$', caseSensitive: false)
-      .hasMatch(normalized)) {
+  if (RegExp(
+    r'^\(?(?:arabic|english|french|farsi|urdu)\)?$',
+    caseSensitive: false,
+  ).hasMatch(normalized)) {
     return true;
   }
   return RegExp(
