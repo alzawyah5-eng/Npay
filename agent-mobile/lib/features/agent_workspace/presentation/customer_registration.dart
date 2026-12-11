@@ -115,6 +115,7 @@ class _RegistrationState extends State<CustomerRegistration> {
   String phoneCode = '', error = '', smsInfo = '';
   String? caseId, smsMessageId;
   String scanMessage = '';
+  final Set<String> scanSuggestedKeys = <String>{};
 
   DateTime? _isoDate(String key) {
     final value = values[key]!.trim();
@@ -552,11 +553,12 @@ class _RegistrationState extends State<CustomerRegistration> {
           if ((values[entry.key] ?? '').trim().isEmpty) {
             values[entry.key] = entry.value;
             controllers[entry.key]?.text = entry.value;
+            scanSuggestedKeys.add(entry.key);
             filled++;
           }
         }
         scanMessage = captured == 2
-            ? 'Both sides captured. $filled field${filled == 1 ? '' : 's'} suggested. Review every value before continuing.'
+            ? 'Both sides captured. $filled field${filled == 1 ? '' : 's'} suggested and highlighted below. Confirm every value against the ID.'
             : captured == 1
             ? 'Front captured. Capture the back on the next screen; review all scan suggestions.'
             : 'No image captured. You can enter the details manually or try scanning again.';
@@ -788,7 +790,9 @@ class _RegistrationState extends State<CustomerRegistration> {
                             : e.key == 'residence'
                             ? 'Country of residence (2-letter code or country name)'
                             : e.value,
-                        helperText: e.key == 'nationality'
+                        helperText: scanSuggestedKeys.contains(e.key)
+                            ? 'Scanned suggestion ? verify against the ID'
+                            : e.key == 'nationality'
                             ? 'For example: India or IN'
                             : e.key == 'residence'
                             ? 'For example: United Arab Emirates or AE'
@@ -805,6 +809,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                       ),
                       onChanged: (v) => setState(() {
                         values[e.key] = v.trim();
+                        scanSuggestedKeys.remove(e.key);
                         error = '';
                         if (e.key == 'phone') {
                           codeSent = false;
