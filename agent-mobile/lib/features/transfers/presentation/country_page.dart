@@ -1,4 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'customer_wallet_transfer.dart';
+import '../../agent_workspace/data/agent_workspace_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/api.dart';
 import '../../../shared/form_body.dart';
@@ -57,6 +59,24 @@ class CountryPage extends StatelessWidget {
                       'Choose a country',
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.people_outline),
+                        title: const Text('Send for a registered customer'),
+                        subtitle: const Text('bKash · GCash'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => CustomerWalletTransfer(
+                              AgentWorkspaceRepository(
+                                context.read<AccountRepository>().api,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     for (final country in TransferCountry.values)
                       Card(
                         child: ListTile(
@@ -84,6 +104,14 @@ class CountryPage extends StatelessWidget {
                           },
                         ),
                       ),
+                    Card(
+                      child: ListTile(
+                        title: const Text('Bangladesh · bKash'),
+                        subtitle: const Text('bKash · BDT'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => cubit.choose(WalletRoute.bangladesh),
+                      ),
+                    ),
                     Card(
                       child: ListTile(
                         title: Text(WalletRoute.philippines.country),
@@ -215,9 +243,31 @@ class _DetailsFormState extends State<_DetailsForm> {
     return FormBody(
       children: [
         _Heading(draft, title),
-        if (draft.step == TransferStep.sender &&
-            route == WalletRoute.philippines)
-          PracticeButton(PracticeRoute.philippines, cubit.practiceWallet),
+        if (draft.step == TransferStep.sender)
+          FilledButton.icon(
+            icon: const Icon(Icons.people_outline),
+            label: const Text('Choose a registered sender'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => CustomerWalletTransfer(
+                  AgentWorkspaceRepository(
+                    context.read<AccountRepository>().api,
+                  ),
+                  route: route == WalletRoute.philippines
+                      ? 'PHP_GCASH'
+                      : 'BDT_BKASH',
+                ),
+              ),
+            ),
+          ),
+        if (draft.step == TransferStep.sender)
+          PracticeButton(
+            route == WalletRoute.philippines
+                ? PracticeRoute.philippines
+                : PracticeRoute.bkash,
+            cubit.practiceWallet,
+          ),
         Form(
           key: form,
           autovalidateMode: AutovalidateMode.onUserInteraction,

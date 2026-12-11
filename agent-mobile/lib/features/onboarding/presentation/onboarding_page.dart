@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/npay_loader.dart';
 import '../../../shared/form_body.dart';
 import '../bloc/onboarding_cubit.dart';
 
@@ -43,7 +44,7 @@ class OnboardingPage extends StatelessWidget {
           if (!state.loaded) {
             return FormBody(
               children: [
-                if (state.busy) const LinearProgressIndicator(),
+                if (state.busy) const NpayLoader(),
                 if (state.error != null) Text(state.error!),
                 if (!state.busy)
                   OutlinedButton(

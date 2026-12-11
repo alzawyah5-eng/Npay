@@ -1,5 +1,6 @@
+import pg from 'pg';
 import {verifyContainer} from './dedicated-container.mjs';
-import {checkIdentity, databaseRoles, rolePool} from '../../database/target.mjs';
+import {checkIdentity, connectionSettings, databaseRoles, rolePool} from '../../database/target.mjs';
 import {accountMigrationPlan,accountPool,bootstrapAccounts} from '../../database/accounts.mjs';
 import {migrate,ready} from '../../database/migrations.mjs';
 
@@ -38,13 +39,25 @@ try {
     process.loadEnvFile(new URL('../../.env', import.meta.url));
     if(process.env.NPAY_DISPOSABLE_DATABASE)throw new Error('Dedicated database commands require npay_local');
     if(process.env.N_PAY_DB_URL){
-      const pool=accountPool(process.env);
+      if(process.env.NPAY_ENV!=='local')throw new Error('Dedicated database commands require NPAY_ENV=local');
+      // The account API and the financial/KYC schema have separate migration
+      // owners. Never let N_PAY_DB_URL (npay_accounts) silently stand in for
+      // the DDL-only npay_migrator connection.
+      const settings=connectionSettings('migrator',process.env,'npay_local');
+      const corePool=new pg.Pool({...settings,max:1});
       try{
-        const {rows:[target]}=await pool.query('SELECT current_database() AS database,current_user AS role,version() AS version');
-        console.log(target);
-        if(action==='migrate'){const result=await bootstrapAccounts(pool,process.env);console.log('Applied',result.applied);}
-        else{const pending=await accountMigrationPlan(pool);console.log('Pending',pending.length,pending.map(p=>p.file).join(', '));if(action==='verify'&&pending.length)throw Error('Pending account migrations.');}
-      }finally{await pool.end();}
+        const changes=await migrate(corePool,settings,action==='migrate');
+        console.log('Dedicated schema '+(action==='migrate'?'applied':'pending'),changes.length,changes.join(', '));
+        if(action==='verify'&&changes.length)throw Error('Pending dedicated schema migrations.');
+      }finally{await corePool.end();}
+
+      const accountDb=accountPool(process.env);
+      try{
+        const {rows:[target]}=await accountDb.query('SELECT current_database() AS database,current_user AS role,version() AS version');
+        console.log('Account schema target',target);
+        if(action==='migrate'){const result=await bootstrapAccounts(accountDb,process.env);console.log('Account schema applied',result.applied);}
+        else{const pending=await accountMigrationPlan(accountDb);console.log('Account schema pending',pending.length,pending.map(p=>p.file).join(', '));if(action==='verify'&&pending.length)throw Error('Pending account schema migrations.');}
+      }finally{await accountDb.end();}
     }else{
     if (action === 'check' || action === 'verify') {
       for (const role of Object.keys(databaseRoles)) await inspectRole(role, false);

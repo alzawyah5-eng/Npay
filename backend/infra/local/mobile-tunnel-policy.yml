@@ -1,0 +1,7 @@
+on_http_request:
+  - expressions:
+      - "!(req.method == 'GET' && req.url.path == '/v1/health') && !req.url.path.matches('^/v1/mobile/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$')"
+    actions:
+      - type: deny
+        config:
+          status_code: 403

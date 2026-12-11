@@ -1,0 +1,10 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/npay_launch_mark">
+    <target android:name="npay_mark">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0.35"
+                android:valueTo="1" android:duration="650" android:repeatMode="reverse"
+                android:repeatCount="infinite" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

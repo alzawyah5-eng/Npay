@@ -1,1 +1,6 @@
 backend/database/dedicated/*.sql text eol=lf
+# The account registry hashes exact applied bytes. Preserve migration 012 across checkout platforms.
+backend/database/accounts/012_finxplor_trial_execution.sql -text
+backend/database/accounts/013_admin_topups.sql -text
+backend/database/accounts/015_topup_receipts.sql text eol=lf
+backend/database/accounts/016_agent_exchange_rates.sql text eol=lf

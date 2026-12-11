@@ -3,15 +3,17 @@ import {pathToFileURL} from 'node:url';
 import {accountPool} from '../../database/accounts.mjs';
 import {configuredReads,pollJob,scheduleJobs} from '../../integrations/finxplorconnect/monitor.mjs';
 import {readSettings} from '../../integrations/finxplorconnect/settings.mts';
+import {createTrialWorkflow} from '../../integrations/finxplorconnect/trial.mjs';
 export async function runFinxplorWorker(env,signal,once=false){
   const config=readSettings(env);
   if(!config.worker||signal.aborted)return;
   const pool=accountPool(env);
   try{
     const client=configuredReads(env,pool);
+    const trial=createTrialWorkflow(pool,env);
     await scheduleJobs(pool);
     do{
-      try{await pollJob(pool,client,{interval:config.interval,lowBalanceMinor:config.lowBalanceMinor});}
+      try{if(!await trial.runOnce())await pollJob(pool,client,{interval:config.interval,lowBalanceMinor:config.lowBalanceMinor});}
       catch{console.error('Finxplor monitoring job unavailable.');if(once)throw Error('FINXPLOR_WORKER_FAILED');}
       if(!once&&!signal.aborted)await delay(10000,undefined,{signal}).catch(()=>{});
     }while(!once&&!signal.aborted);

@@ -22,7 +22,15 @@ void main() {
                       },
                       'token': 'session',
                     }
-                  : {'agent': null},
+                  : r.url.path.endsWith('/workspace/home')
+                  ? {
+                      'wallet': {
+                        'restricted': false,
+                        'availableMinor': '20000',
+                        'reservedMinor': '0',
+                      },
+                    }
+                  : {'agent': null, 'drafts': []},
             ),
             200,
           ),
@@ -80,6 +88,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Bangladesh'), findsOneWidget);
         expect(find.text('Philippines'), findsOneWidget);
+        await tester.ensureVisible(find.text('Philippines'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Philippines'));
         await tester.pumpAndSettle();
         expect(find.text('Sender details'), findsOneWidget);

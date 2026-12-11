@@ -2,7 +2,9 @@ export const sandboxOrigin='https://sandbox.finxplorconnect.com';
 export function readSettings(env:NodeJS.ProcessEnv){
   if(env.NPAY_ENV!=='local'||(env.FINXPLOR_ENV??'sandbox')!=='sandbox'||
      (env.FINXPLOR_BASE_URL??sandboxOrigin).replace(/\/$/,'')!==sandboxOrigin||
-     (env.FINXPLOR_EXECUTION_ENABLED??'false')!=='false'||(env.FINXPLOR_PRODUCTION_ENABLED??'false')!=='false')
+     !['true','false'].includes(env.FINXPLOR_EXECUTION_ENABLED??'false')||
+     (env.FINXPLOR_EXECUTION_ENABLED==='true'&&(!env.FINXPLOR_TRIAL_AUTHORITY_SPKI||!env.FINXPLOR_SANDBOX_API_KEY))||
+     (env.FINXPLOR_PRODUCTION_ENABLED??'false')!=='false')
     throw Error('FINXPLOR_CONFIGURATION_REQUIRED');
   const bounded=(key:string,defaultValue:number,min:number,max:number)=>{
     const input=env[key]??String(defaultValue);

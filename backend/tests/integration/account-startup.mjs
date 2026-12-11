@@ -10,6 +10,15 @@ test('cold start against npay_local and authenticate a new master-admin session'
     const health=await request('/health');
     assert.equal(health.status,200);
     assert.equal((await health.json()).application,'npay-accounts');
+    for(const origin of ['http://localhost:4300','http://127.0.0.1:4300']){
+      const preflight=await request('/mobile/login',{method:'OPTIONS',headers:{Origin:origin,
+        'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type,authorization,idempotency-key'}});
+      assert.equal(preflight.status,204);
+      assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+      assert.match(preflight.headers.get('access-control-allow-headers'),/Authorization/i);
+    }
+    const blocked=await request('/health',{headers:{Origin:'https://untrusted.example'}});
+    assert.equal(blocked.headers.get('access-control-allow-origin'),null);
     assert.equal((await request('/admin/me')).status,401);
     const login=await request('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({email:process.env.NPAY_ADMIN_EMAIL,password:process.env.NPAY_ADMIN_PASSWORD})});

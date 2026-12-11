@@ -17,6 +17,7 @@ kyc-uploads/
 node_modules/
 dist/
 .next/
+master-admin/public/pdfjs/
 .dart_tool/
 build/
 coverage/

@@ -1,3 +1,3 @@
-# Kyc
+# KYC
 
-Reserved module directory. No implementation yet. Follow the architecture and release gates under the repository-root `docs/` directory. Use synthetic fixtures only.
+New customer cases are queued for manual compliance review. The admin API grants access to the decrypted identity profile and document images only to a compliance operator with a current ledger session, and records access events. A reviewer records document legibility, government ID, AML, OCR-match and sanctions-screening results with a reason. Approval remains blocked until all required evidence passes, the phone is verified, consent is recorded and the Emirates ID is in date.

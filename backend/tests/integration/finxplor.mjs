@@ -9,14 +9,14 @@ import {NestFactory} from '@nestjs/core';
 import {accountPool,accountMigrationPlan,digest} from '../../database/accounts.mjs';
 import {FinxplorReads} from '../../integrations/finxplorconnect/client.mts';
 import {configuredReads} from '../../integrations/finxplorconnect/monitor.mjs';
-import {AgentFinxplorController,AdminFinxplorController} from '../../dist/api/src/modules/finxplor.controller.js';
+import {AgentFinxplorController,AdminFinxplorController,AdminRateController} from '../../dist/api/src/modules/finxplor.controller.js';
 import {FinxplorService} from '../../dist/api/src/modules/finxplor.service.js';
 
 const live=process.argv.includes('--sandbox-reads'),pool=accountPool(process.env);
 const db=await pool.connect();
 // npay_accounts can create objects in its own schema. Its production TEMP privilege stays revoked.
 const prefix='ft_'+randomUUID().replaceAll('-','').slice(0,12)+'_';
-const fixtureSql=sql=>sql.replace(/npay_app\.(accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews)\b/g,
+const fixtureSql=sql=>sql.replace(/npay_app\.(accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
   (_,table)=>'npay_app.'+prefix+table).replace(/CREATE INDEX (\w+)/g,(_,name)=>'CREATE INDEX '+prefix+name);
 // Keep the synthetic data inside the outer rollback transaction. Each checked-out
 // connection owns its savepoint exclusively, including during concurrent HTTP calls.
@@ -32,7 +32,7 @@ const fixturePool={query:(sql,args)=>db.query(fixtureSql(sql),args),async connec
       await db.query("SELECT set_config('npay.finxplor_actor','',true),set_config('npay.finxplor_account','',true)");
       return db.query('RELEASE SAVEPOINT fixture_call');
     }
-    return fixturePool.query(sql,args);
+      return fixturePool.query(sql,sql.includes('pg_advisory_xact_lock')&&args?.[0]?.startsWith('npay:agent-rate:')?[prefix+args[0]]:args);
   }};
 }};
 const methods=[['BDT','COTC','Bangladesh'],['PKR','BankAccount','Pakistan'],['INR','BankAccount','India'],['INR','UPI','India']];
@@ -66,7 +66,9 @@ try{
   assert.deepEqual(await accountMigrationPlan(db),[]);
   await db.query('BEGIN');
   await db.query("SET LOCAL lock_timeout='3s'");
-  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql']){
+  for(const name of ['finxplor_jobs','finxplor_observations','finxplor_rate_observations'])
+    await db.query('CREATE TABLE '+fixtureSql('npay_app.'+name)+' (LIKE npay_app.'+name+' INCLUDING ALL)');
+  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql']){
     const sql=await readFile(new URL('../../database/accounts/'+file,import.meta.url),'utf8');
     await db.query(fixtureSql(sql));
   }
@@ -80,7 +82,7 @@ try{
   };
   const agent=await session('agent','mobile'),admin=await session('admin','admin');
   class FeatureTest {}
-  Module({controllers:[AgentFinxplorController,AdminFinxplorController],providers:[FinxplorService,
+  Module({controllers:[AgentFinxplorController,AdminFinxplorController,AdminRateController],providers:[FinxplorService,
     {provide:'NPAY_ACCOUNT_POOL',useValue:fixturePool},{provide:'FINXPLOR_SANDBOX_READS',useValue:provider}]})(FeatureTest);
   app=await NestFactory.create(FeatureTest,{logger:false,abortOnError:false});
   await app.listen(0,'127.0.0.1');
@@ -164,10 +166,50 @@ try{
   if(!live){
     await waitForReadBudget(8);
     const option=options.find(o=>o.currency==='PKR');
+    const pricing='admin/finxplor/pricing', writer={...admin,Origin:'http://localhost:3000'};
+    const manual={requestId:randomUUID(),currency:'PKR',source:'MANUAL',rate:'113.125',minutes:60,expectedRevision:0};
+    await call(pricing,401,agent,manual);await call(pricing,403,admin,manual);
+    assert.equal((await call(pricing,200,admin)).pairs.length,3);
+    await call(pricing,400,writer,{...manual,rate:'1e3'});
+    await call(pricing,400,writer,{...manual,rate:'1000000.1'});
+    const published=await call(pricing,200,writer,manual);
+    assert.equal(published.id,manual.requestId);assert.equal(published.rate,'113.125');
+    assert.equal((await call(pricing,200,writer,manual)).revision,1);
+    await call(pricing,409,writer,{...manual,rate:'115'});
+    await call(pricing,409,writer,{...manual,requestId:randomUUID()});
+    assert.equal((await call(mobile+'pricing',200,agent)).rates[0].id,published.id);
+    const sandbox='9bce915a-7c7c-4d12-b527-5536e4000001';
+    const {rows:[job]}=await fixturePool.query("INSERT INTO npay_app.finxplor_jobs(account_id,kind,subject) VALUES($1,'rate','USD/INR') RETURNING id",[sandbox]);
+    async function observe(code,expires){
+      const {rows:[e]}=await fixturePool.query(`INSERT INTO npay_app.finxplor_observations(account_id,job_id,lease,outcome,code,digest,details)
+        VALUES($1,$2,gen_random_uuid(),$3,$4,$5,'{}') RETURNING id`,[sandbox,job.id,code==='OBSERVED'?'OBSERVED':'ALERT',code,Buffer.alloc(32)]);
+      await fixturePool.query(`INSERT INTO npay_app.finxplor_rate_observations VALUES($1,$2,'USD/INR',83.125,83,84,1,
+        statement_timestamp()-interval '2 hours',$3::timestamptz)`,[e.id,sandbox,expires]);
+      return e.id;
+    }
+    const providerCommand=(observationId)=>({requestId:randomUUID(),source:'PROVIDER',observationId,currency:'INR',expectedRevision:0,minutes:60});
+    const unknown=await observe('RATE_EXPIRY_UNKNOWN',null);
+    await call(pricing,409,writer,providerCommand(unknown));
+    const expired=await observe('OBSERVED',new Date(Date.now()-60000));
+    await call(pricing,409,writer,providerCommand(expired));
+    const end=new Date(Date.now()+120000),fresh=await observe('OBSERVED',end);
+    await call(pricing,409,writer,providerCommand(unknown));
+    await call(pricing,400,writer,{...providerCommand(fresh),rate:'999'});
+    const publishedProvider=await call(pricing,200,writer,providerCommand(fresh));
+    assert.equal(publishedProvider.rate,'83.125');assert.ok(Date.parse(publishedProvider.expiresAt)<=end.valueOf());
+    assert.ok((await call(mobile+'pricing',200,agent)).rates.some(p=>p.id===publishedProvider.id&&p.source==='PROVIDER'));
+    console.log('PASS provider observation provenance, expiry, freshness and server-derived rate');
     const request={currency:'PKR',optionId:option.optionId,amountMinor:'200'};
     const headers={...agent,'Idempotency-Key':randomUUID()};
     const [first,second]=await Promise.all([call(mobile+'drafts',200,headers,request),call(mobile+'drafts',200,headers,request)]);
     assert.equal(first.id,second.id);
+    assert.equal(first.agentPrice.receive.amountMinor,'22625');
+    const withdraw={source:'WITHDRAWN',currency:'PKR',expectedRevision:1,requestId:randomUUID()};
+    await call(pricing,200,writer,withdraw);
+    assert.ok(!(await call(mobile+'pricing',200,agent)).rates.some(p=>p.currency==='PKR'));
+    assert.equal((await call(mobile+'drafts/'+first.id,200,agent)).agentPrice.rate,'113.125');
+    await call(mobile+'estimates',409,agent,{...request,agentRateId:published.id});
+    console.log('PASS admin publication, agent pricing, immutable draft price, replay, stale revision and withdrawal');
     assert.equal((await call(mobile+'drafts?currency=PKR',200,agent)).drafts.length,2);
     permittedCountries=['India'];
     await call(mobile+'drafts',409,{...agent,'Idempotency-Key':randomUUID()},request);

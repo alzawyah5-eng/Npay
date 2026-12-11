@@ -913,5 +913,19 @@ An earlier NukhbaPay sandbox test returned HTTP 400 with BUS_014 for AED/INR. Tr
 
 Do not silently replace an unsupported AED currency pair with USD or perform undocumented currency conversion.
 
+## Publishing indicative prices to agents
+
+In the master dashboard, open **Pricing & routes → Agent exchange rates → Manage rate**. Select a manual price or a current Finxplor observation, choose its lifetime, and select **Publish to agents**. One publication applies to all Npay sandbox agents for the selected USD/BDT, USD/INR or USD/PKR pair. Withdrawal and expiry end the publication for new estimates. Earlier revisions stay in the audit history and saved drafts retain their original price.
+
+| API | Contract |
+| --- | --- |
+| GET `/v1/admin/finxplor/pricing` | Admin session. Returns the latest revision, source, expiry and provider observation eligibility for each pair. |
+| POST `/v1/admin/finxplor/pricing` | Same-origin admin session. Supply `requestId` (UUID), `currency`, `expectedRevision` (initially zero) and `source`. MANUAL takes a decimal string `rate` and integer `minutes` (1–1440). PROVIDER takes an `observationId` and `minutes`. WITHDRAWN takes neither. |
+| GET `/v1/mobile/finxplor/pricing` | Agent session. Returns current publications. The transfer screen checks on entry, on refresh and at most 30 seconds between checks while displayed. |
+
+The database serializes publication per pair. Exact retries return the original revision. A stale revision, changed retry payload or ineligible provider observation returns HTTP 409. Provider prices come from the latest successful, currently valid observation only if the most recent inquiry itself succeeded. Their lifetime ends at the earliest of the requested expiry, the documented provider expiry and Npay's observation freshness deadline.
+
+Estimates and drafts accept `agentRateId` (UUID or explicit null) to bind what the agent saw. A changed selection returns HTTP 409. The optional `agentPrice` response includes the publication ID, rate source, revision, expiry and estimated receiving amount. For these two-decimal currencies, Npay multiplies USD minor units by the exact decimal rate and rounds half up to the nearest destination minor unit. Provider estimates remain recorded independently. Transfer submission requires independently qualified terms matching the bound rate, including the existing fee, debit, recipient and approval checks. Publishing a price creates no financial posting.
+
 ---
 

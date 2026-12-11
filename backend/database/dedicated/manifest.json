@@ -103,5 +103,138 @@
     "sha256": "04524f9b0d0f449001ac76abbbe42fcacf102095ccd6d6e738b0b51d55598e15",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 19,
+    "filename": "019_admin_workspace.sql",
+    "sha256": "62a7ce76e8bf57f4e2324cd58dd84afcef5bf1412e4cd7fa6c4ab74d9cd30d18",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 20,
+    "filename": "020_wallet_activity.sql",
+    "sha256": "95ea26ef4193534c023ec1fa03ef91bbf82363f62962fb7f9bad36f9c53e544c",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 21,
+    "filename": "021_dashboard_reviewer.sql",
+    "sha256": "881f92a1b71d38557f7b1c3e48f1852edea132a39cd3944fc8dc187e6e9399e6",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 22,
+    "filename": "022_topup_review.sql",
+    "sha256": "13bd2b23a536052b9122c937b211f404d09e6de42f4834904e20c984c2d4ddc7",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 23,
+    "filename": "023_dashboard_funding_evidence.sql",
+    "sha256": "bece1c45375cfceb822e8b45f2c679f0c006efbdac84788132c887057ac5f38f",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 24,
+    "filename": "024_agent_workspace.sql",
+    "sha256": "3fe930c41ec01b431bbc42567a3988f2058b6d446a971a97d505fbaa1c207290",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 25,
+    "filename": "025_mobile_case_review.sql",
+    "sha256": "61e5e331b5256e379d085cbf37623b3e16ea2cb18ac396d62ba5ac59e99fb04e",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 26,
+    "filename": "026_agent_beneficiaries.sql",
+    "sha256": "26f5f232ee52e9e4088c393458b1a374ec38eb30aff90b0953317d570696efbc",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 27,
+    "filename": "027_mobile_transfer_history.sql",
+    "sha256": "da8d44e5b353ccde21da7efd94a1542f89faf348da661e2bec47727e10def821",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 28,
+    "filename": "028_mobile_wallet_quote_review.sql",
+    "sha256": "a9d38f7003c72b5eb95641c79edd13d93dec7ec355328e2e68693c054874aea6",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 29,
+    "filename": "029_agent_topup_progress.sql",
+    "sha256": "6b92b3e879232821501fe93d4aa81aac90e4091a63eca845418b65047315ab44",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 30,
+    "filename": "030_registered_agent_wallets.sql",
+    "sha256": "7f5d2b745860a7120e798581a83ce3d59ba12314e9aaf4b05fe99c7abc4e1370",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 31,
+    "filename": "031_real_customer_onboarding.sql",
+    "sha256": "9c580a04e2b1269e40390a79d62dfb367d0906c96de9aac1ac316f0835f9ee2e",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 32,
+    "filename": "032_atomic_wallet_recovery.sql",
+    "sha256": "bd22f32b9ffb420799d41ca5f08793a501d2e14da27167dca1228c729ad303c2",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 33,
+    "filename": "033_customer_kyc_phone_pending.sql",
+    "sha256": "a3ee5b5c5b2d6930a23b2b6e0abbabe837c18aa6b62ac25db972a00faf2fcc17",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 34,
+    "filename": "034_recovery_requests.sql",
+    "sha256": "5afe79418054efc9f204522655ed0b5ef0235a7908c7594402c2ad85fcb8cd17",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 35,
+    "filename": "035_recovery_request_read_scope.sql",
+    "sha256": "6b9a02d403ed55acdf60cc0451e05d0cf692edefb586c75bcef2ee0f0e4e09ba",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 36,
+    "filename": "036_fix_mobile_kyc_access_audit.sql",
+    "sha256": "f54d8daca072ddeb297dcac17ddd86c89d98fd20fbeae05e467a6d42bf629b36",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 37,
+    "filename": "037_fix_kyc_evidence_variable_ambiguity.sql",
+    "sha256": "3c8f694354ae917b65339aac8359104e27370b7733d70e888b12d8829259dec0",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

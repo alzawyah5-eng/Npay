@@ -1,27 +1,26 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 class NpayApi {
   final http.Client client;
   final String base;
   String? token;
+  void Function()? onSessionExpired;
 
-  NpayApi({http.Client? client, this.base = localBase})
-    : client = client ?? http.Client();
+  NpayApi({http.Client? client, String? base})
+    : base = base ?? defaultBase,
+      client = client ?? http.Client();
 
   static const localBase = 'http://127.0.0.1:4100/v1';
-  static Future<String> deviceBase() async {
-    const configured = String.fromEnvironment('NPAY_API_URL');
-    if (configured.isNotEmpty) return configured;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      const channel = MethodChannel('npay/local_network');
-      if (await channel.invokeMethod<bool>('isAndroidEmulator') == true) {
-        return 'http://10.0.2.2:4100/v1';
-      }
-    }
+  static const configuredBase = String.fromEnvironment('NPAY_API_URL');
+  static String get defaultBase {
+    final mobilePlatform =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (mobilePlatform && configuredBase.isNotEmpty) return configuredBase;
     return localBase;
   }
 
@@ -46,21 +45,46 @@ class NpayApi {
     String? requestKey,
   ]) async {
     final uri = Uri.parse('$base/$path');
-    if (uri.scheme != 'http' ||
-        !['localhost', '10.0.2.2', '127.0.0.1'].contains(uri.host)) {
-      throw StateError('Set the Npay local API address.');
+    final configuredOrigin = configuredBase.isEmpty
+        ? null
+        : Uri.tryParse(configuredBase)?.origin;
+    final isConfiguredTls =
+        uri.scheme == 'https' && uri.origin == configuredOrigin;
+    // ngrok's free HTTPS domains return an HTML interstitial to API clients
+    // unless this header is present. Scope it to the explicitly configured
+    // Npay tunnel; never send it to other hosts.
+    final isConfiguredNgrokFreeTunnel =
+        isConfiguredTls && uri.host.endsWith('.ngrok-free.dev');
+    final isLocal =
+        uri.scheme == 'http' &&
+        ['localhost', '10.0.2.2', '127.0.0.1'].contains(uri.host);
+    if ((!isConfiguredTls && !isLocal) || uri.userInfo.isNotEmpty) {
+      throw StateError('Use the configured Npay API address.');
     }
-    final headers = {
-      if (body != null) 'Content-Type': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
-      'Idempotency-Key': ?requestKey,
-    };
-    final response =
-        await (body == null
-                ? client.get(uri, headers: headers)
-                : client.post(uri, headers: headers, body: jsonEncode(body)))
-            .timeout(const Duration(seconds: 15));
-    if (response.statusCode == 401) token = null;
+    final sentToken = token;
+    final request = http.Request(body == null ? 'GET' : 'POST', uri)
+      ..followRedirects = !isConfiguredTls
+      ..headers.addAll({
+        'Accept': 'application/json',
+        if (isConfiguredNgrokFreeTunnel) 'ngrok-skip-browser-warning': '1',
+        if (body != null) 'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+        'Idempotency-Key': ?requestKey,
+      });
+    if (body != null) request.body = jsonEncode(body);
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 15));
+    if (isConfiguredTls &&
+        response.statusCode >= 300 &&
+        response.statusCode < 400) {
+      throw StateError('The Npay API returned an unexpected redirect.');
+    }
+    if (response.statusCode == 401 && sentToken != null && token == sentToken) {
+      token = null;
+      onSessionExpired?.call();
+    }
     final data = jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError(
@@ -72,11 +96,16 @@ class NpayApi {
     return data;
   }
 
-  Future<Map<String, dynamic>> login(String email, String password) async {
+  Future<Map<String, dynamic>> login(
+    String email,
+    String password, [
+    String? code,
+  ]) async {
     token = null;
     final data = await request('mobile/login', {
       'email': email.trim(),
       'password': password,
+      'code': ?code,
     });
     final principal = data['principal'];
     if (principal is! Map ||

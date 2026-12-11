@@ -7,7 +7,7 @@ const keyPath=new URL('agent-onboarding-v1.key',privateDir);
 const keyId=key=>createHash('sha256').update(key).digest('hex');
 
 export async function onboardingKey(client){
-  const {rows}=await client.query('SELECT DISTINCT key_id FROM npay_app.agent_onboarding');
+  const {rows}=await client.query('SELECT key_id FROM npay_app.agent_onboarding UNION SELECT key_id FROM npay_app.top_up_receipts UNION SELECT key_id FROM npay_app.mobile_kyc_key');
   let key;
   try { key=await readFile(keyPath); }
   catch(error){
@@ -34,8 +34,8 @@ function expiry(input,key,label){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||Number.isNaN(date.valueOf())||date.toISOString().slice(0,10)!==value)throw invalid('Enter a valid '+label+'.');
   return value;
 }
-function document(encoded){
-  if(typeof encoded!=='string'||!encoded.length||encoded.length>2796204)throw invalid('Attach all four documents, up to 2 MiB each.');
+export function document(encoded){
+  if(typeof encoded!=='string'||!encoded.length||encoded.length>2796204)throw invalid('Attach a PDF, JPEG or PNG of up to 2 MiB.');
   const bytes=Buffer.from(encoded,'base64');
   if(!bytes.length||bytes.length>2097152||bytes.toString('base64')!==encoded)throw invalid('Invalid document encoding or size.');
   const mime=bytes.subarray(0,5).equals(Buffer.from('%PDF-'))?'application/pdf':
@@ -45,7 +45,7 @@ function document(encoded){
   return {bytes,mime};
 }
 
-function seal(key,bytes,context){
+export function seal(key,bytes,context){
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
   cipher.setAAD(Buffer.from(context));
   const data=Buffer.concat([cipher.update(bytes),cipher.final()]);
@@ -68,10 +68,10 @@ export async function createAgentAccount(pool,key,adminId,body){
   const types=documents.map(d=>d.mime),encrypted=documents.map(d=>seal(key,d.bytes,agentId+'/'+d.kind));
   // Every insert depends on the previous RETURNING row. Conflicts produce no partial records.
   const {rows:[agent]}=await pool.query(
-    "WITH account AS (INSERT INTO npay_app.accounts(id,name,email,password_hash,role) VALUES ($1,$2,$3,$4,'agent') ON CONFLICT DO NOTHING RETURNING id,name,email,role), "+
+    "WITH account AS (INSERT INTO npay_app.accounts(id,name,email,password_hash,role) VALUES ($1,$2,$3,$4,'agent') ON CONFLICT (email) DO NOTHING RETURNING id,name,email,role), "+
     "profile AS (INSERT INTO npay_app.agent_onboarding(account_id,created_by,profile_ciphertext,key_id) SELECT id,$5,$6,$7 FROM account RETURNING account_id), "+
     "docs AS (INSERT INTO npay_app.agent_documents(account_id,kind,mime_type,ciphertext) SELECT p.account_id,d.* FROM profile p CROSS JOIN unnest($8::text[],$9::text[],$10::bytea[]) d) SELECT * FROM account",
     [agentId,name,email,passwordHash,adminId,encryptedProfile,keyId(key),documentKinds,types,encrypted]);
-  if(!agent)throw Object.assign(Error('The agent already exists or this email is in use.'),{status:409});
+  if(!agent)throw Object.assign(Error('An account already uses this email address.'),{status:409});
   return agent;
 }

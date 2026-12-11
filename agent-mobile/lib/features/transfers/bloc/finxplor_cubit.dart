@@ -48,8 +48,9 @@ class FinxplorCubit extends Cubit<FinxplorState> {
     String optionId,
     String amountMinor,
     String sender,
-    String recipient,
-  ) async {
+    String recipient, {
+    String? agentRateId,
+  }) async {
     if (state.loading) return;
     final options = state.options;
     final matches = options.where((o) => o.id == optionId);
@@ -58,6 +59,7 @@ class FinxplorCubit extends Cubit<FinxplorState> {
       'currency': country.currency,
       'optionId': optionId,
       'amountMinor': amountMinor,
+      'agentRateId': agentRateId,
     };
     if (matches.single.estimateOnly) {
       update(FinxplorState(options: options, loading: true));

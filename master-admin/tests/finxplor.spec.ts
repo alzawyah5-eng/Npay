@@ -1,31 +1,17 @@
-import {expect,test} from '@playwright/test';
-import {createServer} from 'node:http';
-import {once} from 'node:events';
-import type {AddressInfo} from 'node:net';
-import next from 'next';
+import {expect} from '@playwright/test';
+import {test} from './admin-server';
 
-const app=next({dev:false,hostname:'127.0.0.1',dir:process.cwd()});
-const server=createServer(app.getRequestHandler());
-let origin:string;
-test.beforeAll(async()=>{
-  await app.prepare();
-  server.listen(0,'127.0.0.1');await once(server,'listening');
-  origin='http://127.0.0.1:'+(server.address() as AddressInfo).port;
-});
-test.afterAll(async()=>{
-  server.closeAllConnections();
-  if(server.listening)await new Promise<void>(resolve=>server.close(()=>resolve()));
-  await app.close();
-});
-
-test('administrator reviews an indicative Finxplor draft and sees the recorded decision',async({page})=>{
+test('administrator reviews an indicative Finxplor draft and independently reserves a qualified transfer',async({page,adminOrigin})=>{
   const draft={id:'test-reference',source:{currency:'USD',amountMinor:'100'},receive:{currency:'INR',amountMinor:'8362'},
     institution:'Test institution',branch:'',deliveryMethod:'UPI',exchangeRate:'83.6242',observedAt:'2026-12-07T10:00:00Z',review:null};
   let reviewed=false;
+  let approved=false;
+  const trial={state:'AWAITING_CHECKER',termsDigest:'synthetic-digest',currency:'INR',feeMinor:'10',debitMinor:'110',
+    maxDebitMinor:'115',receiveMinor:'8362',rate:'83.62',expiresAt:'2031-01-01T00:00:00Z',actual:null};
   await page.route('**/v1/admin/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/me'))return route.fulfill({json:{id:'admin',name:'Test admin',email:'admin@example.invalid',role:'admin'}});
-    if(path.endsWith('/agent'))return route.fulfill({json:{agent:null}});
+    if(path.endsWith('/agents'))return route.fulfill({json:{agents:[]}});
     if(path.endsWith('/alerts'))return route.fulfill({json:{alerts:[]}});
     if(path.endsWith('/drafts/monitoring')){
       const zero={currency:'USD',amountMinor:'0'};
@@ -39,24 +25,37 @@ test('administrator reviews an indicative Finxplor draft and sees the recorded d
       ]}});
     }
     if(path.endsWith('/drafts'))return route.fulfill({json:{drafts:[{...draft,review:reviewed?'REVIEWED':null}]}});
+    if(path.endsWith('/test-reference/trial')){
+      if(route.request().method()==='POST'){
+        expect(route.request().postDataJSON()).toEqual({decision:'APPROVE',termsDigest:trial.termsDigest});
+        approved=true;return route.fulfill({json:{...trial,state:'QUEUED'}});
+      }
+      return route.fulfill({json:{trial}});
+    }
     if(path.endsWith('/test-reference/review')){
       expect(route.request().postDataJSON()).toEqual({decision:'REVIEWED'});
       reviewed=true;return route.fulfill({json:{...draft,review:'REVIEWED'}});
     }
     return route.abort();
   });
-  await page.goto(origin);
+  await page.goto(adminOrigin+'/#reconciliation');
   await expect(page.getByText('USD -0.01',{exact:true})).toBeVisible();
   await expect(page.getByText('External transfers disabled.')).toBeVisible();
   await expect(page.getByRole('cell',{name:'RATE_EXPIRED'})).toBeVisible();
   await page.getByText('Provider transfer history (51)').click();
   await expect(page.getByText('TEST-PRIOR-PAGE',{exact:false})).toBeVisible();
   await expect(page.getByText('Conflicting provider statuses require review',{exact:false})).toBeVisible();
+  await page.getByRole('link',{name:'Transfers',exact:true}).click();
   const entry=page.locator('summary',{hasText:'INR 83.62'});
   await entry.click();
   await expect(page.getByText('1 USD = 83.6242 INR')).toBeVisible();
   await page.getByRole('button',{name:'Mark reviewed'}).click();
   await expect(entry).toContainText('reviewed');
+  await page.getByRole('button',{name:'Check transfer status'}).click();
+  await expect(page.getByText('AWAITING_CHECKER',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Approve and reserve'}).click();
+  await expect(page.getByText('QUEUED',{exact:true})).toBeVisible();
+  expect(approved).toBe(true);
   await page.getByRole('button',{name:'Refresh drafts'}).click();
   await expect(page.getByRole('button',{name:'Mark reviewed'})).toHaveCount(0);
   expect(reviewed).toBe(true);

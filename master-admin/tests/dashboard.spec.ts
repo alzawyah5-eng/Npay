@@ -1,34 +1,47 @@
-import {expect,test} from '@playwright/test';
+import {expect} from '@playwright/test';
+import {test} from './admin-server';
 import {loadEnvFile} from 'node:process';
 import path from 'node:path';
 
-loadEnvFile(path.resolve('../backend/.env'));
 
-test('seeded admin sees the agent dashboard and can sign out',async({page})=>{
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+
+test('seeded admin sees the agent dashboard and can sign out',async({page,loginOrigin})=>{
+  await page.goto(loginOrigin,{waitUntil:'domcontentloaded'});
+  loadEnvFile(path.resolve('../backend/.env'));
   await page.getByLabel('Email',{exact:true}).fill(process.env.NPAY_ADMIN_EMAIL!);
   await page.getByLabel('Password',{exact:true}).fill(process.env.NPAY_ADMIN_PASSWORD!);
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Your agent'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  const directory=page.waitForResponse(r=>new URL(r.url()).pathname==='/v1/admin/agents');
   await page.reload({waitUntil:'domcontentloaded'});
+  expect((await directory).status()).toBe(200);
+  await page.getByRole('link',{name:'Agents',exact:true}).click();
+  await page.getByRole('button',{name:'Add agent',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Add agent'})).toBeVisible();
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.getByRole('button',{name:'Sign out'}).click();
   await expect(page.getByRole('heading',{name:'Admin sign in'})).toBeVisible();
 });
 
-test('invalid credentials stay on the sign-in page',async({page})=>{
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+test('invalid credentials stay on the sign-in page',async({page,loginOrigin})=>{
+  await page.goto(loginOrigin,{waitUntil:'domcontentloaded'});
   await page.getByLabel('Email',{exact:true}).fill('missing@example.invalid');
   await page.getByLabel('Password',{exact:true}).fill('invalid');
   await page.getByRole('button',{name:'Sign in'}).click();
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('Invalid email or password.');
 });
 
-test('Add agent preserves each step and shows the saved agent',async({page})=>{
+test('Add agent opens in a populated directory and preserves both agents after a reload',async({page,adminOrigin})=>{
   const admin={id:'admin',name:'Test Admin',email:'admin@example.invalid',role:'admin'};
+  const existing={id:'existing',name:'Existing Agent',email:'existing@example.invalid',role:'agent'};
   let saved:{id:string;name:string;email:string;role:string}|null=null;
   let posts=0;
+  await page.route('**/v1/admin/agent-support',r=>r.fulfill({json:{items:[]}}));
+  await page.route('**/v1/admin/agent-access/recovery',r=>r.fulfill({json:{items:[]}}));
+  await page.route('**/v1/admin/finxplor/drafts/monitoring',r=>r.fulfill({json:{environment:'sandbox',executionEnabled:false,jobs:[],audit:[],transfers:[]}}));
   await page.route('**/v1/admin/me',route=>route.fulfill({json:admin}));
+  await page.route('**/v1/admin/agents',route=>route.fulfill({json:{agents:saved?[saved,existing]:[existing]}}));
   await page.route('**/v1/admin/agent',async route=>{
     if(route.request().method()==='POST'){
       posts++;
@@ -41,7 +54,8 @@ test('Add agent preserves each step and shows the saved agent',async({page})=>{
     }
     await route.fulfill({json:{agent:saved}});
   });
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto(adminOrigin+'/#agents',{waitUntil:'domcontentloaded'});
+  await expect(page.getByText(existing.email,{exact:true})).toBeVisible();
   const add=page.getByRole('button',{name:'Add agent',exact:true});
   await add.click();
   const dialog=page.getByRole('dialog',{name:'Add agent'});
@@ -77,6 +91,48 @@ test('Add agent preserves each step and shows the saved agent',async({page})=>{
   await expect(page.getByText('Test Agent',{exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.getByText('agent@example.invalid',{exact:true})).toBeVisible();
-  await expect(add).toHaveCount(0);
+  await expect(add).toBeVisible();
+  await page.getByRole('button',{name:existing.name,exact:true}).click();
+  await expect(page.getByRole('dialog')).toContainText(existing.email);
   expect(posts).toBe(1);
+});
+
+test('agent onboarding is available while provider monitoring is still loading', async ({page, adminOrigin}) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/v1/admin/me', route => route.fulfill({json:{id:'test-admin',name:'Test Admin',email:'admin@example.invalid',role:'admin'}}));
+  await page.route('**/v1/admin/agents', route => route.fulfill({json:{agents:[]}}));
+  await page.route('**/v1/admin/finxplor/drafts/monitoring', async route => {
+    await gate;
+    await route.fulfill({json:{environment:'sandbox',executionEnabled:false,jobs:[],transfers:[],audit:[]}});
+  });
+  try {
+    await page.goto(adminOrigin,{waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Add agent',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Add agent'})).toBeVisible();
+  } finally { release(); }
+});
+
+test('a direct top-up visit and workspace refresh load only the visible register', async ({page, adminOrigin}) => {
+  const paths: string[] = [];
+  let reads = 0;
+  await page.route('**/v1/admin/**', route => {
+    const path = new URL(route.request().url()).pathname.replace('/v1/admin/', '');
+    paths.push(path);
+    if (path === 'me') return route.fulfill({json:{id:'admin',role:'admin',name:'Admin',email:'admin@example.invalid'}});
+    if (path === 'workspace/topups') {
+      reads++;
+      return route.fulfill({json:{organization:'Test',nextCursor:null,items:[{
+        id:'example-request',agent:'Test agent',amountMinor:'5000',createdAt:'2026-12-08T08:00:00Z',
+        status:reads === 1 ? 'REQUESTED' : 'APPROVED',version:reads,availableActions:[]
+      }]}});
+    }
+    return route.fulfill({status:404,json:{}});
+  });
+  await page.goto(adminOrigin + '/#topups', {waitUntil:'domcontentloaded'});
+  const table = page.getByRole('region',{name:'Funding requests'});
+  await expect(table.getByText('REQUESTED',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Refresh workspace',exact:true}).click();
+  await expect(table.getByText('APPROVED',{exact:true})).toBeVisible();
+  expect(paths).toEqual(['me','workspace/topups','workspace/topups']);
 });

@@ -143,8 +143,26 @@ class _PracticePageState extends State<_PracticePage> {
                   'Recipient amount: ${practiceMoney(route.destination, quote.receive)}',
                 ),
                 if (state is PracticeReview) ...[
+                  if (cubit.walletDelivery) ...[
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: state.consent,
+                      onChanged: (v) => cubit.evidence(consent: v),
+                      title: const Text('Record sample sender consent'),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: state.payment,
+                      onChanged: (v) => cubit.evidence(payment: v),
+                      title: const Text('Attach sample payment evidence'),
+                    ),
+                  ],
                   FilledButton(
-                    onPressed: cubit.confirm,
+                    onPressed:
+                        !cubit.walletDelivery ||
+                            (state.consent && state.payment)
+                        ? cubit.confirm
+                        : null,
                     child: const Text('Confirm practice transfer'),
                   ),
                   TextButton(

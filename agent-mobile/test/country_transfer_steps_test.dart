@@ -41,11 +41,14 @@ void main() {
                     },
                   ],
                 };
+              } else if (req.url.path.endsWith('/pricing')) {
+                reply = {'rates': []};
               } else if (req.url.path.endsWith('/estimates')) {
                 expect(jsonDecode(req.body), {
                   'currency': route.destination,
                   'optionId': 'fixture',
                   'amountMinor': '100',
+                  'agentRateId': null,
                 });
                 reply = {
                   'source': {'currency': 'USD', 'amountMinor': '100'},
@@ -74,6 +77,13 @@ void main() {
             ),
           );
           Future<void> tap(String label) async {
+            if (find.text(label).evaluate().isEmpty) {
+              await tester.scrollUntilVisible(
+                find.text(label),
+                200,
+                scrollable: find.byType(Scrollable).first,
+              );
+            }
             final target = find.text(label).last;
             await tester.ensureVisible(target);
             await tester.pumpAndSettle();
@@ -81,8 +91,13 @@ void main() {
             await tester.pumpAndSettle();
           }
 
-          await tap(route.country);
-          if (route != PracticeRoute.philippines) {
+          await tap(
+            route == PracticeRoute.bkash ? 'Bangladesh · bKash' : route.country,
+          );
+          final walletRoute =
+              route == PracticeRoute.philippines ||
+              route == PracticeRoute.bkash;
+          if (!walletRoute) {
             expect(find.text('Estimate only'), findsOneWidget);
             await tap(
               '${providerMethod == 'BankAccount' ? 'Bank account' : providerMethod} · Fixture institution',
@@ -111,6 +126,10 @@ void main() {
           await tap('Edit details');
           expect(find.text('1.01'), findsOneWidget);
           await tap('Review practice transfer');
+          if (walletRoute) {
+            await tap('Record sample sender consent');
+            await tap('Attach sample payment evidence');
+          }
           await tap('Confirm practice transfer');
           expect(find.text('Practice receipt'), findsOneWidget);
           expect(
@@ -125,11 +144,29 @@ void main() {
             find.textContaining('Last practice receipt: DEMO-'),
             findsOneWidget,
           );
-          expect(calls.length, route == PracticeRoute.philippines ? 0 : 2);
+          expect(calls.length, walletRoute ? 0 : 3);
         },
       );
     }
   }
+  test('wallet practice requires both evidence and a current quote', () async {
+    final wallet = PracticeWallet();
+    var time = DateTime.utc(2026);
+    final cubit = PracticeTransferCubit(
+      PracticeRoute.bkash,
+      wallet,
+      now: () => time,
+    );
+    cubit.review('bKash', '1.00', PracticeRecipient.a);
+    cubit.confirm();
+    expect(wallet.last(PracticeRoute.bkash), isNull);
+    cubit.evidence(consent: true, payment: true);
+    time = time.add(const Duration(minutes: 2));
+    cubit.confirm();
+    expect(wallet.last(PracticeRoute.bkash), isNull);
+    expect((cubit.state as PracticeEntry).error, contains('expired'));
+    await cubit.close();
+  });
   test(
     'confirmation can debit once and practice wallets belong to a single agent session',
     () async {

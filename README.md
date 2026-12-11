@@ -14,7 +14,7 @@ Configure `backend/.env`:
 
 ```dotenv
 NPAY_ENV=local
-N_PAY_DB_URL=postgresql://npay_accounts:<URL-encoded-local-password>@127.0.0.1:5433/npay_local
+N_PAY_DB_URL=postgresql://npay_accounts:REPLACE_ME@127.0.0.1:5433/npay_local
 NPAY_ADMIN_NAME=Your name
 NPAY_ADMIN_EMAIL=admin@example.com
 NPAY_ADMIN_PASSWORD=choose-a-password-at-least-8-characters
@@ -33,7 +33,7 @@ Backend startup creates the application schema, applies pending SQL files from `
 
 ## Current flow
 
-The admin signs in on web or mobile and creates one agent. Required onboarding details are full name, email, mobile number, nationality, Emirates ID number and expiry, address, company/shop name, trade license number and expiry, and business address. Upload Emirates ID front and back, trade license, and signed agent agreement (PDF, JPEG or PNG, up to 2 MiB each). The admin sets the agent password and shares the credentials directly.
+The master admin can add multiple agents from **Agents → Add agent** in the web dashboard. Required onboarding details are full name, email, mobile number, nationality, Emirates ID number and expiry, address, company/shop name, trade license number and expiry, and business address. Upload Emirates ID front and back, trade license, and signed agent agreement (PDF, JPEG or PNG, up to 2 MiB each). The admin sets the agent password and shares the credentials directly.
 
 The agent signs in on mobile only. In **Send money**, Bangladesh, Pakistan and India use Finxplor sandbox transfer options. Choose an institution and delivery method, enter a USD source amount, and save the provider estimate. The agent can reopen saved drafts and check submission requirements. The master admin can review or decline them. The Philippines retains its existing GCash draft. Wallet top-up records a pending request.
 

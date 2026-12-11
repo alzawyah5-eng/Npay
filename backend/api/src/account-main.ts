@@ -1,27 +1,45 @@
 import 'reflect-metadata';
-import {Module} from '@nestjs/common';
+import {HttpException,Module} from '@nestjs/common';
+import type {Request,Response,NextFunction} from 'express';
 import {NestFactory} from '@nestjs/core';
 import type {NestExpressApplication} from '@nestjs/platform-express';
-import {AccountsController,AccountHealthController,PayoutVerificationController} from './modules/accounts.controller.js';
+import {AgentAccessController,AdminAgentAccessController} from './modules/agent-access.controller.js';
+import {AgentRequestsController,AdminAgentSupportController} from './modules/agent-requests.controller.js';
+import {AgentWorkspaceController} from './modules/agent-workspace.controller.js';
+import {AdminWorkspaceController} from './modules/admin-workspace.controller.js';
+import {AccountsController,AccountHealthController,PayoutVerificationController,authenticatedAccount} from './modules/accounts.controller.js';
 import {accountPool,bootstrapAccounts} from '../../database/accounts.mjs';
 import {localRequestLimit} from '../../packages/security/request-limit.mjs';
 import {registerNotificationHandler} from '../../packages/provider-photonpay/notification-handler.mjs';
-import {AgentFinxplorController,AdminFinxplorController} from './modules/finxplor.controller.js';
+import {AgentFinxplorController,AdminFinxplorController,AdminRateController} from './modules/finxplor.controller.js';
 import {FinxplorService,sandboxReadClient} from './modules/finxplor.service.js';
+import {createTrialWorkflow} from '../../integrations/finxplorconnect/trial.mjs';
 const pool=accountPool(process.env);
-@Module({controllers:[AccountsController,AccountHealthController,PayoutVerificationController,AgentFinxplorController,AdminFinxplorController],
-  providers:[{provide:'NPAY_ACCOUNT_POOL',useValue:pool},{provide:'FINXPLOR_SANDBOX_READS',useFactory:sandboxReadClient,inject:['NPAY_ACCOUNT_POOL']},FinxplorService]})
+@Module({controllers:[AgentAccessController,AdminAgentAccessController,AgentRequestsController,AdminAgentSupportController,AgentWorkspaceController,AdminWorkspaceController,AccountsController,AccountHealthController,PayoutVerificationController,AgentFinxplorController,AdminFinxplorController,AdminRateController],
+  providers:[{provide:'NPAY_ACCOUNT_POOL',useValue:pool},{provide:'FINXPLOR_SANDBOX_READS',useFactory:sandboxReadClient,inject:['NPAY_ACCOUNT_POOL']},
+    {provide:'FINXPLOR_TRIAL',useFactory:()=>createTrialWorkflow(pool,process.env)},FinxplorService]})
 class AccountModule { async onApplicationShutdown(){await pool.end();} }
 export async function start(port=4100){
   const result=await bootstrapAccounts(pool,process.env);
   console.log('npay_local ready. Migrations applied: '+result.applied+'. Admin '+(result.adminSeeded?'seeded.':'present.'));
   const app=await NestFactory.create<NestExpressApplication>(AccountModule,{logger:['warn','error'],bodyParser:false,abortOnError:false});
   app.enableShutdownHooks();
+  app.enableCors({
+    origin:['http://localhost:4300','http://127.0.0.1:4300','http://localhost:5000','http://127.0.0.1:5000'],
+    methods:['GET','POST','OPTIONS'],
+    allowedHeaders:['Content-Type','Authorization','Idempotency-Key'],
+  });
   const express=app.getHttpAdapter().getInstance();
   express.use('/v1',localRequestLimit());
   registerNotificationHandler(express,pool,process.env);
   const {json}=await import('express');
   express.post(['/v1/admin/agent','/v1/mobile/agent'],json({limit:'12mb',strict:true,inflate:false}));
+  express.post(['/v1/mobile/top-ups','/v1/mobile/top-ups/:id/receipt'],
+    async (req:Request,res:Response,next:NextFunction)=>{
+      try {await authenticatedAccount(pool,req,'agent');next();}
+      catch(e){res.status(e instanceof HttpException?e.getStatus():503).json({message:e instanceof HttpException?e.message:'Sign-in service unavailable.'});}
+    },json({limit:'2800kb',strict:true,inflate:false}));
+  express.post('/v1/mobile/workspace/customers',json({limit:'9mb',strict:true,inflate:false}));
   app.useBodyParser('json',{limit:'12kb',strict:true,inflate:false});
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   app.use((_req:unknown,res:{setHeader(k:string,v:string):void},next:()=>void)=>{res.setHeader('Cache-Control','no-store');next();});

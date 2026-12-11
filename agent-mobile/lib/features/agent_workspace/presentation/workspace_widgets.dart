@@ -1,0 +1,229 @@
+import 'package:material_ui/material_ui.dart';
+import '../../../shared/npay_loader.dart';
+import '../../../core/agent_theme.dart';
+import '../data/agent_workspace_repository.dart';
+import '../../accounts/bloc/session_bloc.dart';
+import '../../transfers/data/finxplor_repository.dart';
+
+String tr(BuildContext c, String en, String ar) =>
+    Localizations.localeOf(c).languageCode == 'ar' ? ar : en;
+String titleCase(dynamic value) => (value ?? '')
+    .toString()
+    .toLowerCase()
+    .split('_')
+    .map(
+      (word) => word.isEmpty ? '' : word[0].toUpperCase() + word.substring(1),
+    )
+    .join(' ');
+String money(dynamic amount, [String currency = 'AED']) => amount == null
+    ? '—'
+    : displayMoney({'amountMinor': amount, 'currency': currency});
+String stamp(dynamic value) {
+  final t = DateTime.tryParse(
+    value?.toString() ?? '',
+  )?.toUtc().add(const Duration(hours: 4));
+  if (t == null) return '—';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.year}-${two(t.month)}-${two(t.day)} · ${two(t.hour)}:${two(t.minute)} Dubai';
+}
+
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.title, {super.key, this.action});
+  final String title;
+  final Widget? action;
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.only(top: 12, bottom: 8),
+    child: Row(
+      children: [
+        Expanded(child: Text(title, style: Theme.of(c).textTheme.titleLarge)),
+        ?action,
+      ],
+    ),
+  );
+}
+
+class RecordPanel extends StatelessWidget {
+  const RecordPanel({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? action;
+  @override
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        leading: CircleAvatar(
+          backgroundColor: leaf,
+          foregroundColor: green,
+          child: Icon(icon, size: 21),
+        ),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle!),
+        trailing: action == null ? null : const Icon(Icons.chevron_right),
+        onTap: action,
+      ),
+    ),
+  );
+}
+
+Future<void> details(
+  BuildContext c,
+  String title,
+  Map<String, String> rows, {
+  Widget? action,
+}) => showModalBottomSheet<void>(
+  context: c,
+  showDragHandle: true,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (ctx) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        for (final e in rows.entries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.key, style: Theme.of(ctx).textTheme.labelMedium),
+                SelectableText(e.value),
+              ],
+            ),
+          ),
+        ?action,
+      ],
+    ),
+  ),
+);
+
+class RecordList extends StatefulWidget {
+  const RecordList(
+    this.repo,
+    this.section,
+    this.builder, {
+    super.key,
+    required this.empty,
+    this.search = false,
+    this.filters = const {},
+    this.previewLimit,
+  });
+  final AgentWorkspaceRepository repo;
+  final String section, empty;
+  final bool search;
+  final Map<String, String> filters;
+  final int? previewLimit;
+  final Widget Function(BuildContext, WorkspaceRow) builder;
+  @override
+  State<RecordList> createState() => _RecordListState();
+}
+
+class _RecordListState extends State<RecordList> {
+  final List<WorkspaceRow> rows = [];
+  Map? next;
+  String query = '';
+  String? error;
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load({bool append = false}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final page = await widget.repo.records(
+        widget.section,
+        append ? next : null,
+        widget.filters,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!append) rows.clear();
+        rows.addAll(page.items);
+        next = page.next;
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = rows
+        .where(
+          (row) => row.values.any(
+            (v) => v.toString().toLowerCase().contains(query.toLowerCase()),
+          ),
+        )
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.search)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: TextField(
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: tr(
+                  context,
+                  'Search loaded records',
+                  'بحث في السجلات المحملة',
+                ),
+              ),
+              onChanged: (s) => setState(() => query = s.trim()),
+            ),
+          ),
+        if (busy) const NpayLoader(),
+        if (error != null) Text(error!, semanticsLabel: error),
+        if (!busy && error == null && visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              query.isEmpty
+                  ? widget.empty
+                  : tr(context, 'No matching records.', 'لا توجد نتائج.'),
+            ),
+          ),
+        for (final row in visible.take(widget.previewLimit ?? visible.length))
+          widget.builder(context, row),
+        Wrap(
+          spacing: 12,
+          children: [
+            TextButton.icon(
+              onPressed: busy ? null : load,
+              icon: const Icon(Icons.refresh),
+              label: Text(tr(context, 'Refresh', 'تحديث')),
+            ),
+            if (next != null && widget.previewLimit == null)
+              TextButton(
+                onPressed: busy ? null : () => load(append: true),
+                child: Text(tr(context, 'Load more', 'عرض المزيد')),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

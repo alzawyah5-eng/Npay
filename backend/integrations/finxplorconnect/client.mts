@@ -30,7 +30,7 @@ function takeReadSlot(keyHash: string) {
   recentByKey.set(keyHash, times);
 }
 
-async function readEnvelope(response: Response) {
+export async function readEnvelope(response: Response) {
   if (response.status === 404 && /^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
     await response.body?.cancel().catch(() => {});
     throw new FinxplorError(404, 'HTML_NOT_FOUND');

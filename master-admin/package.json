@@ -3,22 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname localhost",
+    "predev": "node scripts/prepare-pdf-assets.mjs",
+    "dev": "next dev --hostname 127.0.0.1",
+    "prebuild": "node scripts/prepare-pdf-assets.mjs",
     "build": "next build",
-    "start": "next start --hostname localhost",
+    "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "lint": "oxlint --react-plugin --nextjs-plugin --deny-warnings src tests"
   },
   "dependencies": {
     "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.2.2",
-    "@types/react-dom": "19.2.2",
     "@playwright/test": "1.65.1",
     "@types/node": "24.10.1",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "oxlint": "1.26.0",
+    "prettier": "3.6.2",
     "typescript": "5.9.3"
   }
 }

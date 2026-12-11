@@ -4,11 +4,16 @@ import '../data/account_repository.dart';
 sealed class SessionEvent {}
 
 class SignIn extends SessionEvent {
-  SignIn(this.email, this.password);
+  SignIn(this.email, this.password, [this.code]);
+  final String? code;
   final String email, password;
 }
 
 class SignOut extends SessionEvent {}
+
+class SessionExpired extends SessionEvent {}
+
+class CredentialsUpdated extends SessionEvent {}
 
 class SessionState {
   const SessionState({this.account, this.busy = false, this.error});
@@ -22,14 +27,36 @@ String errorText(Object e) => e is StateError
     : 'Could not reach Npay. Check your connection and try again.';
 
 class SessionBloc extends Bloc<SessionEvent, SessionState> {
-  SessionBloc(AccountRepository repository) : super(const SessionState()) {
+  final AccountRepository repository;
+  @override
+  Future<void> close() {
+    repository.api.onSessionExpired = null;
+    return super.close();
+  }
+
+  SessionBloc(this.repository) : super(const SessionState()) {
+    repository.api.onSessionExpired = () {
+      if (!isClosed) add(SessionExpired());
+    };
+    on<SessionExpired>(
+      (event, emit) => emit(
+        const SessionState(error: 'Your session expired. Sign in again.'),
+      ),
+    );
+    on<CredentialsUpdated>((event, emit) {
+      if (!state.busy && state.account == null) emit(const SessionState());
+    });
     on<SignIn>((event, emit) async {
       if (state.busy || state.account != null) return;
       emit(const SessionState(busy: true));
       try {
         emit(
           SessionState(
-            account: await repository.login(event.email, event.password),
+            account: await repository.login(
+              event.email,
+              event.password,
+              event.code,
+            ),
           ),
         );
       } catch (e) {

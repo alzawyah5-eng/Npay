@@ -1,4 +1,4 @@
-import {Body,Controller,Get,HttpCode,Inject,Param,Post,Query,Req} from '@nestjs/common';
+import {Body,Controller,Get,HttpCode,ForbiddenException,Inject,Param,Post,Query,Req} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
 import {authenticatedAccount} from './accounts.controller.js';
@@ -12,10 +12,15 @@ export class AgentFinxplorController {
     await authenticatedAccount(this.pool,req,'agent');
     return {environment:'sandbox',...await this.transfers.routes()};
   }
+  @Get('pricing')
+  async pricing(@Req() req:Request) {
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    return this.transfers.pricing(actor.id);
+  }
   @Post('estimates') @HttpCode(200)
   async estimate(@Req() req:Request,@Body() body:unknown) {
-    await authenticatedAccount(this.pool,req,'agent');
-    return this.transfers.estimate(body);
+    const agent=await authenticatedAccount(this.pool,req,'agent');
+    return this.transfers.estimate(agent.id,body);
   }
   @Post('drafts') @HttpCode(200)
   async create(@Req() req:Request,@Body() body:unknown) {
@@ -32,10 +37,10 @@ export class AgentFinxplorController {
     const agent=await authenticatedAccount(this.pool,req,'agent');
     return this.transfers.find(id,agent.id);
   }
-  @Post('drafts/:id/submit')
-  async submit(@Req() req:Request,@Param('id') id:string) {
+  @Post('drafts/:id/submit') @HttpCode(200)
+  async submit(@Req() req:Request,@Param('id') id:string,@Body() body:unknown) {
     const agent=await authenticatedAccount(this.pool,req,'agent');
-    return this.transfers.submit(id,agent.id);
+    return this.transfers.submit(id,agent.id,body,req.get('Idempotency-Key'));
   }
   @Get('drafts/:id/readiness')
   async readiness(@Req() req:Request,@Param('id') id:string) {
@@ -44,13 +49,30 @@ export class AgentFinxplorController {
   }
 }
 
+@Controller('v1/admin/finxplor/pricing')
+export class AdminRateController {
+  constructor(@Inject('NPAY_ACCOUNT_POOL') private readonly pool:Pool,private readonly transfers:FinxplorService) {}
+  @Get()
+  async prices(@Req() req:Request){
+    const actor=await authenticatedAccount(this.pool,req,'admin');
+    return this.transfers.pricing(actor.id,true);
+  }
+  @Post() @HttpCode(200)
+  async publish(@Req() req:Request,@Body() body:unknown){
+    const actor=await authenticatedAccount(this.pool,req,'admin');
+    if(!req.is('application/json')||!['http://localhost:3000','http://127.0.0.1:3000'].includes(req.get('Origin')??''))
+      throw new ForbiddenException('Use the registered Npay dashboard origin.');
+    return this.transfers.publish(actor.id,body);
+  }
+}
+
 @Controller('v1/admin/finxplor/drafts')
 export class AdminFinxplorController {
   constructor(@Inject('NPAY_ACCOUNT_POOL') private readonly pool:Pool,private readonly transfers:FinxplorService) {}
   @Get('monitoring')
   async monitoring(@Req() req:Request){
-    await authenticatedAccount(this.pool,req,'admin');
-    return this.transfers.monitoring();
+    const admin=await authenticatedAccount(this.pool,req,'admin');
+    return this.transfers.monitoring(admin.id);
   }
   @Get()
   async list(@Req() req:Request) {
@@ -61,5 +83,20 @@ export class AdminFinxplorController {
   async review(@Req() req:Request,@Param('id') id:string,@Body() body:unknown) {
     const admin=await authenticatedAccount(this.pool,req,'admin');
     return this.transfers.review(id,admin.id,body);
+  }
+  @Get(':id/trial')
+  async trial(@Req() req:Request,@Param('id') id:string){
+    const admin=await authenticatedAccount(this.pool,req,'admin');
+    return this.transfers.trialStatus(id,admin.id);
+  }
+  @Get(':id/binding')
+  async binding(@Req() req:Request,@Param('id') id:string){
+    const admin=await authenticatedAccount(this.pool,req,'admin');
+    return this.transfers.trialBinding(id,admin.id);
+  }
+  @Post(':id/trial') @HttpCode(200)
+  async decide(@Req() req:Request,@Param('id') id:string,@Body() body:unknown){
+    const admin=await authenticatedAccount(this.pool,req,'admin');
+    return this.transfers.trialDecision(id,admin.id,body);
   }
 }

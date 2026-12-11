@@ -1,0 +1,8 @@
+<!-- From Uiverse.io by Nawsome - https://uiverse.io/Nawsome/blue-dragon-70
+     MIT License, Copyright (c) Nawsome -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="160dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:name="npay_mark" android:fillColor="#F5F3E8"
+        android:pathData="M208,368 L368,248 V536 L656,248 H816 V656 L656,776 V488 L368,776 H208 Z" />
+</vector>

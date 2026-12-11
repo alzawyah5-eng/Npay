@@ -1,0 +1,244 @@
+/*
+From Uiverse.io by Nawsome - https://uiverse.io/Nawsome/blue-dragon-70
+MIT License, Copyright (c) Nawsome
+*/
+
+/* The N monogram is the loader. Its nine pieces move and reassemble. */
+.npay-n-status {
+  --npay-n-ink: #174e3d;
+  --npay-n-size: 160px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  min-height: 240px;
+  padding: 32px 20px;
+  color: var(--npay-n-ink);
+  font-family: inherit;
+}
+
+.npay-n-status--startup {
+  --npay-n-ink: #f5f3e8;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: #174e3d;
+}
+
+.npay-n-loader {
+  display: block;
+  flex: none;
+  width: var(--npay-n-size, 160px);
+  height: var(--npay-n-size, 160px);
+  overflow: visible;
+  fill: currentColor;
+}
+
+.npay-n-loader__piece {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.npay-n-loader__whole {
+  opacity: 1;
+  animation: npay-n-whole 4s steps(1, end) infinite;
+}
+
+/* An uncut copy closes anti-alias seams during the assembled hold. */
+@keyframes npay-n-whole {
+  0%, 16% { opacity: 1; }
+  16.0001%, 87.9999% { opacity: 0; }
+  88%, 100% { opacity: 1; }
+}
+
+@keyframes npay-n-piece-1 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(-176px, 0px); }
+  29.090909% { transform: translate(0px, 0px); }
+  35.636364% { transform: translate(0px, 0px); }
+  42.181818% { transform: translate(176px, 0px); }
+  48.727273% { transform: translate(176px, 176px); }
+  55.272727% { transform: translate(176px, 176px); }
+  61.818182% { transform: translate(176px, 176px); }
+  68.363636% { transform: translate(176px, 0px); }
+  74.909091% { transform: translate(0px, 0px); }
+  81.454545% { transform: translate(-176px, 0px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--1 {
+  animation: npay-n-piece-1 4s ease infinite;
+}
+
+@keyframes npay-n-piece-2 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(0px, 0px); }
+  29.090909% { transform: translate(176px, 0px); }
+  35.636364% { transform: translate(0px, 0px); }
+  42.181818% { transform: translate(176px, 0px); }
+  48.727273% { transform: translate(176px, 176px); }
+  55.272727% { transform: translate(176px, 176px); }
+  61.818182% { transform: translate(176px, 176px); }
+  68.363636% { transform: translate(176px, 176px); }
+  74.909091% { transform: translate(0px, 176px); }
+  81.454545% { transform: translate(0px, 176px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--2 {
+  animation: npay-n-piece-2 4s ease infinite;
+}
+
+@keyframes npay-n-piece-3 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(-176px, 0px); }
+  29.090909% { transform: translate(-176px, 0px); }
+  35.636364% { transform: translate(0px, 0px); }
+  42.181818% { transform: translate(-176px, 0px); }
+  48.727273% { transform: translate(-176px, 0px); }
+  55.272727% { transform: translate(-176px, 0px); }
+  61.818182% { transform: translate(-176px, 0px); }
+  68.363636% { transform: translate(-176px, 0px); }
+  74.909091% { transform: translate(-176px, -176px); }
+  81.454545% { transform: translate(0px, -176px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--3 {
+  animation: npay-n-piece-3 4s ease infinite;
+}
+
+@keyframes npay-n-piece-4 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(-176px, 0px); }
+  29.090909% { transform: translate(-176px, 0px); }
+  35.636364% { transform: translate(-176px, -176px); }
+  42.181818% { transform: translate(0px, -176px); }
+  48.727273% { transform: translate(0px, 0px); }
+  55.272727% { transform: translate(0px, -176px); }
+  61.818182% { transform: translate(0px, -176px); }
+  68.363636% { transform: translate(0px, -176px); }
+  74.909091% { transform: translate(-176px, -176px); }
+  81.454545% { transform: translate(-176px, 0px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--4 {
+  animation: npay-n-piece-4 4s ease infinite;
+}
+
+@keyframes npay-n-piece-5 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(0px, 0px); }
+  29.090909% { transform: translate(0px, 0px); }
+  35.636364% { transform: translate(0px, 0px); }
+  42.181818% { transform: translate(176px, 0px); }
+  48.727273% { transform: translate(176px, 0px); }
+  55.272727% { transform: translate(176px, 0px); }
+  61.818182% { transform: translate(176px, 0px); }
+  68.363636% { transform: translate(176px, 0px); }
+  74.909091% { transform: translate(176px, -176px); }
+  81.454545% { transform: translate(0px, -176px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--5 {
+  animation: npay-n-piece-5 4s ease infinite;
+}
+
+@keyframes npay-n-piece-6 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(0px, 0px); }
+  29.090909% { transform: translate(-176px, 0px); }
+  35.636364% { transform: translate(-176px, 0px); }
+  42.181818% { transform: translate(0px, 0px); }
+  48.727273% { transform: translate(0px, 0px); }
+  55.272727% { transform: translate(0px, 0px); }
+  61.818182% { transform: translate(0px, 0px); }
+  68.363636% { transform: translate(0px, 176px); }
+  74.909091% { transform: translate(-176px, 176px); }
+  81.454545% { transform: translate(-176px, 0px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--6 {
+  animation: npay-n-piece-6 4s ease infinite;
+}
+
+@keyframes npay-n-piece-7 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(176px, 0px); }
+  29.090909% { transform: translate(176px, 0px); }
+  35.636364% { transform: translate(176px, 0px); }
+  42.181818% { transform: translate(0px, 0px); }
+  48.727273% { transform: translate(0px, -176px); }
+  55.272727% { transform: translate(176px, -176px); }
+  61.818182% { transform: translate(0px, -176px); }
+  68.363636% { transform: translate(0px, -176px); }
+  74.909091% { transform: translate(0px, 0px); }
+  81.454545% { transform: translate(176px, 0px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--7 {
+  animation: npay-n-piece-7 4s ease infinite;
+}
+
+@keyframes npay-n-piece-8 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(0px, 0px); }
+  29.090909% { transform: translate(-176px, 0px); }
+  35.636364% { transform: translate(-176px, -176px); }
+  42.181818% { transform: translate(0px, -176px); }
+  48.727273% { transform: translate(0px, -176px); }
+  55.272727% { transform: translate(0px, -176px); }
+  61.818182% { transform: translate(0px, -176px); }
+  68.363636% { transform: translate(0px, -176px); }
+  74.909091% { transform: translate(176px, -176px); }
+  81.454545% { transform: translate(176px, 0px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--8 {
+  animation: npay-n-piece-8 4s ease infinite;
+}
+
+@keyframes npay-n-piece-9 {
+  0%, 16% { transform: translate(0px, 0px); }
+  22.545455% { transform: translate(-176px, 0px); }
+  29.090909% { transform: translate(-176px, 0px); }
+  35.636364% { transform: translate(0px, 0px); }
+  42.181818% { transform: translate(-176px, 0px); }
+  48.727273% { transform: translate(0px, 0px); }
+  55.272727% { transform: translate(0px, 0px); }
+  61.818182% { transform: translate(-176px, 0px); }
+  68.363636% { transform: translate(-176px, 0px); }
+  74.909091% { transform: translate(-352px, 0px); }
+  81.454545% { transform: translate(-176px, 0px); }
+  88.000000% { transform: translate(0px, 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+.npay-n-loader__piece--9 {
+  animation: npay-n-piece-9 4s ease infinite;
+}
+
+.npay-n-status__label {
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npay-n-loader .npay-n-loader__piece {
+    animation: none;
+    display: none;
+  }
+  .npay-n-loader .npay-n-loader__whole {
+    animation: none;
+    opacity: 1;
+  }
+}

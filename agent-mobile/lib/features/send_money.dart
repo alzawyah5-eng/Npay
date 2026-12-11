@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
+import '../shared/npay_loader.dart';
 import '../core/api.dart';
 
 class SendMoney extends StatefulWidget {
@@ -63,7 +64,7 @@ class _SendMoneyState extends State<SendMoney> {
         if (mounted) setState(() { message = 'Transfer ${result['id']} · ${result['status']}. Refresh History for the authoritative result.'; quote = null; consent = false; });
       }), child: const Text('Confirm and reserve transfer')),
     ],
-    if (busy) const LinearProgressIndicator(),
+    if (busy) const NpayLoader(),
     if (message.isNotEmpty) Semantics(liveRegion: true, child: SelectableText(message)),
   ]);
 }

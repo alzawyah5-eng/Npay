@@ -3,11 +3,13 @@ import type {Request,Response} from 'express';
 import {randomBytes} from 'node:crypto';
 import type {Pool} from 'pg';
 import {createAgentAccount,onboardingKey} from '../../../database/onboarding.mjs';
+import {verifyAgentFactor} from './agent-access.controller.js';
 import {digest,hashPassword,matchesPassword} from '../../../database/accounts.mjs';
 import {pollingSettings} from '../../../packages/provider-photonpay/production.mjs';
 import {trackExistingOrder,administratorAlerts} from '../../../packages/provider-photonpay/reconciliation.mjs';
 import {PhotonPayError} from '../../../packages/provider-photonpay/protocol.mjs';
 import {payoutWalletKey} from '../../../database/payout-wallet-key.mjs';
+import {attachTopUpReceipt,createTopUp,downloadTopUpReceipt,missingTopUpReceipts} from './top-up-receipts.js';
 
 const publicFields='id,role,name,email';
 const cookie='npay_admin_session';
@@ -15,9 +17,11 @@ const cookieOptions={httpOnly:true,sameSite:'strict' as const,path:'/v1/admin',s
 const invalid=(text:string,status=400)=>new HttpException(text,status);
 const isWeb=(req:Request)=>req.path.startsWith('/v1/admin/');
 const channel=(req:Request)=>isWeb(req)?'admin':'mobile';
-function channelGuard(req:Request){
+export function channelGuard(req:Request){
   const origin=req.get('Origin');
-  if(origin&&(!isWeb(req)||!['http://localhost:3000','http://127.0.0.1:3000'].includes(origin)))throw invalid('Origin denied.',403);
+  if (!origin) return;
+  const port = isWeb(req) ? 3000 : 4300;
+  if (origin !== `http://localhost:${port}` && origin !== `http://127.0.0.1:${port}`) throw invalid('Origin denied.',403);
 }
 function sessionToken(req:Request){
   const value=isWeb(req)?req.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1)
@@ -26,7 +30,7 @@ function sessionToken(req:Request){
   return digest(value);
 }
 
-export async function authenticatedAccount(pool:Pool,req:Request,role?:string){
+export async function authenticatedAccount(pool:Pick<Pool,'query'>,req:Request,role?:string){
   channelGuard(req);
   const {rows:[a]}=await pool.query(`SELECT a.id,a.name,a.email,a.role FROM npay_app.sessions s JOIN npay_app.accounts a ON a.id=s.account_id
     WHERE s.token_digest=$1 AND s.channel=$2 AND s.expires_at>clock_timestamp()`,[sessionToken(req),channel(req)]);
@@ -81,7 +85,15 @@ export class AccountsController implements OnModuleInit {
     const matches=await matchesPassword(password,row?.password_hash??this.dummy);
     if(!row||!matches||(isWeb(req)&&row.role!=='admin'))throw invalid('Invalid email or password.',401);
     const token=randomBytes(32).toString('base64url');
-    await this.pool.query("INSERT INTO npay_app.sessions(token_digest,account_id,channel,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')",[digest(token),row.id,channel(req)]);
+    const db=await this.pool.connect();
+    try{
+      await db.query('BEGIN');
+      const locked=await db.query('SELECT id FROM npay_app.accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE',[row.id,row.password_hash]);
+      if(!locked.rowCount)throw invalid('Sign in again.',401);
+      if(row.role==='agent')await verifyAgentFactor(db,row.id,this.encryptionKey,req.body?.code);
+      await db.query("INSERT INTO npay_app.sessions(token_digest,account_id,channel,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')",[digest(token),row.id,channel(req)]);
+      await db.query('COMMIT');
+    }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
     const principal={id:row.id,name:row.name,email:row.email,role:row.role};
     if(isWeb(req)){res.cookie(cookie,token,{...cookieOptions,maxAge:8*3600000});return {principal};}
     return {principal,token};
@@ -97,7 +109,14 @@ export class AccountsController implements OnModuleInit {
   @Get('agent')
   async agent(@Req() req:Request){
     await this.actor(req,'admin');
-    return {agent:(await this.pool.query("SELECT "+publicFields+" FROM npay_app.accounts WHERE role='agent'")).rows[0]??null};
+    // Older mobile admin clients expect the original enrolled account.
+    return {agent:(await this.pool.query("SELECT "+publicFields+" FROM npay_app.accounts WHERE role='agent' ORDER BY created_at,id LIMIT 1")).rows[0]??null};
+  }
+  @Get('agents')
+  async agents(@Req() req:Request){
+    await this.actor(req,'admin');
+    const {rows}=await this.pool.query("SELECT "+publicFields+" FROM npay_app.accounts WHERE role='agent' ORDER BY created_at DESC,id DESC");
+    return {agents:rows};
   }
   @Post('agent') @HttpCode(201)
   async createAgent(@Req() req:Request){
@@ -110,11 +129,31 @@ export class AccountsController implements OnModuleInit {
     const agent=await this.actor(req,'agent');
     const amount=req.body?.amountMinor,key=req.get('Idempotency-Key');
     if(typeof amount!=='string'||!/^[1-9][0-9]{0,11}$/.test(amount)||!key||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key))throw invalid('Enter a positive AED amount.');
-    const {rows:[topUp]}=await this.pool.query(`INSERT INTO npay_app.top_up_requests(account_id,request_key,amount_minor) VALUES($1,$2,$3)
-      ON CONFLICT(account_id,request_key) DO UPDATE SET request_key=excluded.request_key
-      WHERE npay_app.top_up_requests.amount_minor=excluded.amount_minor RETURNING id,status,currency,amount_minor::text AS "amountMinor"`,[agent.id,key,amount]);
-    if(!topUp)throw invalid('Request already used for a different amount.',409);
-    return topUp;
+    return createTopUp(this.pool,agent.id,amount,key,req.body?.document,this.encryptionKey);
+  }
+  @Get('top-ups/missing-receipts')
+  async missingReceipts(@Req() req:Request){
+    return missingTopUpReceipts(this.pool,(await this.actor(req,'agent')).id);
+  }
+  @Post('top-ups/:id/receipt') @HttpCode(200)
+  async attachReceipt(@Req() req:Request){
+    const agent=await this.actor(req,'agent');
+    return attachTopUpReceipt(this.pool,agent.id,this.requestId(req),req.body?.document,this.encryptionKey);
+  }
+  @Get('workspace/topups/:id/receipt')
+  async downloadReceipt(@Req() req:Request,@Res() res:Response){
+    if(!isWeb(req))throw invalid('Use the admin dashboard.',403);
+    const admin=await this.actor(req,'admin'),id=this.requestId(req);
+    const file=await downloadTopUpReceipt(this.pool,admin.id,id,this.encryptionKey);
+    const extension=file.mime==='application/pdf'?'pdf':file.mime==='image/png'?'png':'jpg';
+    res.set({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",
+      'Content-Type':file.mime,'Content-Disposition':'attachment; filename="top-up-'+id+'.'+extension+'"',
+      'X-Receipt-SHA256':file.hash}).send(file.bytes);
+  }
+  private requestId(req:Request){
+    const id=req.params.id;
+    if(typeof id!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))throw invalid('Invalid request reference.');
+    return id.toLowerCase();
   }
 }
 @Controller('v1')

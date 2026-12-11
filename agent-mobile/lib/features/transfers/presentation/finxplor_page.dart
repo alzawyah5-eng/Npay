@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/npay_loader.dart';
 import '../../../core/api.dart';
 import '../../../shared/form_body.dart';
 import '../bloc/finxplor_cubit.dart';
+import '../bloc/agent_rate_cubit.dart';
 import '../data/finxplor_repository.dart';
 import '../bloc/practice_transfer_cubit.dart';
 import 'practice_transfer_page.dart';
@@ -19,8 +22,17 @@ class _FinxplorPageState extends State<FinxplorPage> {
       sender = TextEditingController(),
       recipient = TextEditingController();
   String? selected, problem;
+  late final AgentRateCubit rates;
+  @override
+  void initState() {
+    super.initState();
+    final cubit = context.read<FinxplorCubit>();
+    rates = AgentRateCubit(cubit.repo, cubit.country);
+  }
+
   @override
   void dispose() {
+    rates.close();
     amount.dispose();
     sender.dispose();
     recipient.dispose();
@@ -43,7 +55,19 @@ class _FinxplorPageState extends State<FinxplorPage> {
           ? 'Enter both TEST- references or leave both blank.'
           : null,
     );
-    if (problem == null) cubit.price(selected!, minor!, s, r);
+    if (problem != null) return;
+    final current = rates.state;
+    if (!current.ready ||
+        (current.rate != null &&
+            !current.rate!.expiresAt.isAfter(DateTime.now()))) {
+      setState(
+        () =>
+            problem = 'Refresh the agent rate and review it before continuing.',
+      );
+      rates.refresh();
+      return;
+    }
+    cubit.price(selected!, minor!, s, r, agentRateId: current.rate?.id);
   }
 
   @override
@@ -75,7 +99,9 @@ class _FinxplorPageState extends State<FinxplorPage> {
             return FormBody(
               children: [
                 Text(
-                  'Finxplor estimate',
+                  estimate.publishedSource == null
+                      ? 'Finxplor estimate'
+                      : 'Published agent estimate',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 Text(
@@ -105,6 +131,34 @@ class _FinxplorPageState extends State<FinxplorPage> {
                   state.options.every((o) => o.estimateOnly));
           return FormBody(
             children: [
+              BlocBuilder<AgentRateCubit, AgentRateState>(
+                bloc: rates,
+                builder: (context, pricing) {
+                  final rate = pricing.rate;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      rate == null
+                          ? (pricing.failed
+                                ? 'Agent pricing unavailable'
+                                : pricing.ready
+                                ? 'No published agent rate'
+                                : 'Loading agent rate…')
+                          : '1 USD = ${rate.rate} ${cubit.country.currency}',
+                    ),
+                    // subtitle: rate == null
+                    //     ? null
+                    //     : Text(
+                    //         'Published ${rate.source == "MANUAL" ? "manual" : "provider"} rate · indicative',
+                    //       ),
+                    // trailing: IconButton(
+                    //   tooltip: 'Refresh agent rate',
+                    //   icon: const Icon(Icons.refresh),
+                    //   onPressed: rates.refresh,
+                    // ),
+                  );
+                },
+              ),
               Text(
                 'Delivery option',
                 style: Theme.of(context).textTheme.titleLarge,
@@ -128,7 +182,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
                           problem = null;
                         }),
                 ),
-              if (state.loading) const LinearProgressIndicator(),
+              if (state.loading) const NpayLoader(),
               if (state.options.isEmpty && !state.loading) ...[
                 Text(
                   state.error ??
@@ -216,17 +270,21 @@ class DraftSummary extends StatelessWidget {
       Text(draft.receive, style: Theme.of(context).textTheme.headlineMedium),
       Text('${draft.source} · ${draft.method} · ${draft.institution}'),
       Text('1 USD = ${draft.rate} ${draft.currency}'),
+      if (draft.publishedSource != null)
+        Text(
+          'Published ${draft.publishedSource == "MANUAL" ? "manual" : "provider"} rate at draft creation',
+        ),
       Text('Quoted ${draft.observedAt}'),
       const Divider(),
       Text(
         draft.review == 'DECLINED'
             ? 'Draft declined'
             : draft.review == 'REVIEWED'
-            ? 'Reviewed · awaiting firm pricing'
-            : 'Draft saved · awaiting firm pricing',
+            ? 'Reviewed estimate'
+            : 'Draft saved',
       ),
       const Text(
-        'Finxplor has not supplied the fee or final debit. No transfer has been sent.',
+        'This estimate excludes the fee. Check the transfer below for its terms and status.',
       ),
       SelectableText('Npay reference ${draft.id}'),
     ],
@@ -241,18 +299,112 @@ class ReadinessButton extends StatefulWidget {
   State<ReadinessButton> createState() => _ReadinessButtonState();
 }
 
-class _ReadinessButtonState extends State<ReadinessButton> {
+class _ReadinessButtonState extends State<ReadinessButton>
+    with WidgetsBindingObserver {
+  Timer? polling;
+  int attempts = 0;
+  bool foreground = true;
+  bool get tracking => const {
+    'SUBMITTING',
+    'PROVIDER_PENDING',
+    'PROCESSING',
+    'OUTCOME_UNKNOWN',
+    'RECONCILIATION_REQUIRED',
+    'RESERVED',
+    'QUEUED',
+  }.contains(order?['state']);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    polling?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    foreground = state == AppLifecycleState.resumed;
+    polling?.cancel();
+    if (foreground) {
+      attempts = 0;
+      schedule();
+    }
+  }
+
+  void schedule() {
+    polling?.cancel();
+    if (!mounted || !tracking || !foreground || attempts >= 4) return;
+    polling = Timer(Duration(seconds: 5 * (1 << attempts)), () {
+      if (!mounted || !foreground || ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      attempts++;
+      if (!busy) check();
+    });
+  }
+
   bool busy = false;
   List<String> reasons = [];
+  Map? terms, order;
+  Future<void> submit() async {
+    if (busy || terms == null) return;
+    setState(() => busy = true);
+    try {
+      final result = await widget.repo.submit(
+        widget.draft.id,
+        terms!['digest'],
+      );
+      if (mounted) {
+        setState(() {
+          order = result;
+          terms = null;
+          reasons = [];
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          terms = null;
+          reasons = ['Refresh this transfer to check its recorded status.'];
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+        schedule();
+      }
+    }
+  }
+
   Future<void> check() async {
+    if (busy) return;
     setState(() => busy = true);
     try {
       final result = await widget.repo.readiness(widget.draft.id);
-      if (mounted) setState(() => reasons = result);
+      if (mounted) {
+        setState(() {
+          reasons = result.blockers;
+          terms = result.terms;
+          order = result.order;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => reasons = ['Readiness check unavailable.']);
+      if (mounted) {
+        setState(() {
+          terms = null;
+          reasons = ['Readiness check unavailable.'];
+        });
+      }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        schedule();
+      }
     }
   }
 
@@ -262,9 +414,49 @@ class _ReadinessButtonState extends State<ReadinessButton> {
     children: [
       OutlinedButton(
         onPressed: busy ? null : check,
-        child: const Text('Check submission requirements'),
+        child: Text(
+          order == null
+              ? 'Check submission requirements'
+              : 'Refresh transfer status',
+        ),
       ),
+      if (busy) const NpayLoader(),
       for (final reason in reasons) Text(reason),
+      if (order?['state'] == 'OUTCOME_UNKNOWN' ||
+          order?['state'] == 'RECONCILIATION_REQUIRED')
+        const Text('We are checking this transfer. Do not send it again.'),
+      if ((order ?? terms) case final Map values) ...[
+        if (values['state'] != null)
+          Text('Transfer status · ${values['state']}'),
+        Text(
+          'Fee · ${displayMoney({'currency': 'USD', 'amountMinor': values['feeMinor']})}',
+        ),
+        Text(
+          'Total debit · ${displayMoney({'currency': 'USD', 'amountMinor': values['debitMinor']})}',
+        ),
+        Text(
+          'Recipient gets · ${displayMoney({'currency': values['currency'], 'amountMinor': values['receiveMinor']})}',
+        ),
+        if (values['expiresAt'] != null)
+          Text(
+            'Terms valid until ${DateTime.parse(values['expiresAt']).toLocal()}',
+          ),
+        if (values['providerReference'] != null)
+          SelectableText('Finxplor reference ${values['providerReference']}'),
+        if (values['lastCode'] != null)
+          Text('Latest check · ${values['lastCode']}'),
+        if (values['actual'] case final Map actual) ...[
+          Text('Reported fee · ${displayMoney(actual['fee'])}'),
+          Text('Transfer total · ${displayMoney(actual['totalDebit'])}'),
+          Text('Wallet debit · ${displayMoney(actual['walletDebit'])}'),
+          Text('Reported receipt · ${displayMoney(actual['receive'])}'),
+        ],
+      ],
+      if (terms != null && order == null)
+        FilledButton(
+          onPressed: busy ? null : submit,
+          child: const Text('Submit for checker approval'),
+        ),
     ],
   );
 }
@@ -287,8 +479,12 @@ class _DraftHistoryState extends State<DraftHistory> {
         IconButton(
           tooltip: 'Refresh drafts',
           icon: const Icon(Icons.refresh),
-          onPressed: () =>
-              setState(() => rows = widget.repo.history(widget.country)),
+          onPressed: () {
+            final request = widget.repo.history(widget.country);
+            setState(() {
+              rows = request;
+            });
+          },
         ),
       ],
     ),
@@ -297,7 +493,7 @@ class _DraftHistoryState extends State<DraftHistory> {
       builder: (_, snapshot) => FormBody(
         children: [
           if (snapshot.connectionState != ConnectionState.done)
-            const LinearProgressIndicator()
+            const NpayLoader()
           else if (snapshot.hasError)
             const Text('Could not load saved drafts.')
           else if (snapshot.data!.isEmpty)

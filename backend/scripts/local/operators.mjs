@@ -1,4 +1,5 @@
 import {verifyContainer} from './dedicated-container.mjs';
+import {accountPool} from '../../database/accounts.mjs';
 import {rolePool,checkIdentity} from '../../database/target.mjs';
 import {ready} from '../../database/migrations.mjs';
 import {operatorKey,saveInvitation,readInvitation} from './operator-keystore.mjs';
@@ -12,7 +13,7 @@ async function memberships(c){
     CASE WHEN NOT p.active OR (p.role='agent' AND a.status<>'ACTIVE') THEN 'INACTIVE'
          WHEN k.enrolled_at IS NOT NULL THEN 'ENROLLED' WHEN k.invite_until>clock_timestamp() THEN 'INVITED' ELSE 'UNENROLLED' END AS enrollment
     FROM npay.principals p LEFT JOIN npay.agents a ON a.id=p.agent_id LEFT JOIN npay_private.local_operator_keys k ON k.principal_id=p.id AND k.revoked_at IS NULL
-    WHERE p.role IN ('maker','checker','agent') ORDER BY p.role,p.id`)).rows;
+    WHERE p.role IN ('maker','checker','agent','compliance') ORDER BY p.role,p.id`)).rows;
 }
 async function run(){
   process.loadEnvFile(new URL('../../.env',import.meta.url));
@@ -29,10 +30,11 @@ async function run(){
     if(action==='revoke'&&args.length!==1)throw Error('Provide the principal UUID to revoke.');
   }else if(args.length)throw Error('Unexpected arguments.');
   verifyContainer();
-  const {pool,settings}=rolePool(action==='serve'?'api':'migrator');
+  const workstationIssuer=action==='serve' && Boolean(process.env.N_PAY_DB_URL);
+  const {pool,settings}=workstationIssuer?{pool:accountPool(process.env)}:rolePool(action==='serve'?'api':'migrator');
   try{
     if(action==='serve'){
-      const c=await pool.connect();try{await ready(c,settings);}finally{c.release();}
+      if(!workstationIssuer){const c=await pool.connect();try{await ready(c,settings);}finally{c.release();}}
       const secret=await operatorKey();
       // A mismatched issuer key fails at startup, before accepting enrollments.
       await pool.query('SELECT * FROM npay_private.local_passkey_invite($1,$2)',[secret,hash(opaque())]);
@@ -81,7 +83,7 @@ async function run(){
         console.table(await memberships(c));
       }else{
         const {rows:[p]}=await c.query(`SELECT p.*,a.status AS agent_status FROM npay.principals p LEFT JOIN npay.agents a ON p.agent_id=a.id
-          WHERE p.id=$1 AND p.role IN ('maker','checker','agent') FOR UPDATE OF p`,[args[0]]);
+          WHERE p.id=$1 AND p.role IN ('maker','checker','agent','compliance') FOR UPDATE OF p`,[args[0]]);
         if(!p)throw Error('Membership is unavailable.');
         if(action==='revoke'){
           const result=await c.query('UPDATE npay_private.local_operator_keys SET revoked_at=clock_timestamp() WHERE principal_id=$1 AND revoked_at IS NULL',[p.id]);

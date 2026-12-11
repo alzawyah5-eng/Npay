@@ -1,34 +1,70 @@
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'core/api.dart';
+import 'core/agent_theme.dart';
 import 'features/accounts/bloc/session_bloc.dart';
 import 'features/accounts/data/account_repository.dart';
 import 'features/accounts/presentation/account_home.dart';
+import 'features/agent_workspace/bloc/workspace_cubit.dart';
+import 'shared/npay_loader.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(NpayApp(apiBase: await NpayApi.deviceBase()));
+  // Image.asset uses this cached manifest to resolve the sign-in branding.
+  final startup = AssetManifest.loadFromAssetBundle(rootBundle);
+  runApp(NpayApp(startup: startup));
 }
 
-class NpayApp extends StatelessWidget {
-  const NpayApp({super.key, this.api, this.apiBase = NpayApi.localBase});
+class NpayApp extends StatefulWidget {
+  const NpayApp({super.key, this.api, this.apiBase, this.startup});
   final NpayApi? api;
-  final String apiBase;
+  final String? apiBase;
+  final Future<void>? startup;
+  @override
+  State<NpayApp> createState() => _NpayAppState();
+}
+
+class _NpayAppState extends State<NpayApp> {
+  final nav = GlobalKey<NavigatorState>();
   @override
   Widget build(BuildContext context) => RepositoryProvider(
-    create: (_) => AccountRepository(api ?? NpayApi(base: apiBase)),
-    dispose: (repository) {
-      if (api == null) repository.api.close();
+    create: (_) =>
+        AccountRepository(widget.api ?? NpayApi(base: widget.apiBase)),
+    dispose: (repo) {
+      if (widget.api == null) repo.api.close();
     },
-    child: BlocProvider(
-      create: (context) => SessionBloc(context.read<AccountRepository>()),
-      child: MaterialApp(
-        title: 'Npay',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff13624f)),
-          useMaterial3: true,
+    child: MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (c) => SessionBloc(c.read<AccountRepository>())),
+        BlocProvider(create: (_) => LanguageCubit()),
+      ],
+      child: BlocListener<SessionBloc, SessionState>(
+        listenWhen: (old, next) => old.account != null && next.account == null,
+        listener: (c, s) {
+          nav.currentState?.popUntil((route) => route.isFirst);
+          c.read<LanguageCubit>().select('en');
+        },
+        child: BlocBuilder<LanguageCubit, String>(
+          builder: (c, lang) => MaterialApp(
+            navigatorKey: nav,
+            title: 'Npay',
+            debugShowCheckedModeBanner: false,
+            theme: agentTheme(),
+            locale: Locale(lang),
+            supportedLocales: const [Locale('en'), Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: widget.startup == null
+                ? const AccountHome()
+                : FutureBuilder<void>(
+                    future: widget.startup,
+                    builder: (context, snapshot) =>
+                        snapshot.connectionState == ConnectionState.waiting
+                        ? const NpayLoader.startup()
+                        : const AccountHome(),
+                  ),
+          ),
         ),
-        home: const AccountHome(),
       ),
     ),
   );

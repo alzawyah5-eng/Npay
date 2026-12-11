@@ -6,6 +6,7 @@ enum PracticeRoute {
   bangladesh('Bangladesh', 'USD', 'BDT', 100, ['Cash pickup (COTC)']),
   pakistan('Pakistan', 'USD', 'PKR', 200, ['Bank account']),
   india('India', 'USD', 'INR', 80, ['Bank account', 'UPI']),
+  bkash('Bangladesh', 'AED', 'BDT', 32, ['bKash']),
   philippines('Philippines', 'AED', 'PHP', 15, ['GCash']);
 
   const PracticeRoute(
@@ -76,8 +77,15 @@ class PracticeEntry extends PracticeState {
 }
 
 class PracticeReview extends PracticeState {
-  PracticeReview(this.quote);
+  PracticeReview(
+    this.quote,
+    this.expiresAt, {
+    this.consent = false,
+    this.payment = false,
+  });
   final PracticeQuote quote;
+  final DateTime expiresAt;
+  final bool consent, payment;
 }
 
 class PracticeComplete extends PracticeState {
@@ -86,7 +94,12 @@ class PracticeComplete extends PracticeState {
 }
 
 class PracticeTransferCubit extends Cubit<PracticeState> {
-  PracticeTransferCubit(this.route, this.wallet) : super(PracticeEntry());
+  PracticeTransferCubit(this.route, this.wallet, {DateTime Function()? now})
+    : now = now ?? DateTime.now,
+      super(PracticeEntry());
+  final DateTime Function() now;
+  bool get walletDelivery =>
+      route == PracticeRoute.bkash || route == PracticeRoute.philippines;
   final PracticeRoute route;
   final PracticeWallet wallet;
   void review(String method, String amount, PracticeRecipient beneficiary) {
@@ -108,15 +121,36 @@ class PracticeTransferCubit extends Cubit<PracticeState> {
       emit(PracticeEntry('The amount and fee exceed your practice balance.'));
       return;
     }
-    emit(PracticeReview(quote));
+    emit(PracticeReview(quote, now().add(const Duration(minutes: 2))));
   }
 
   void edit() {
     if (state is PracticeReview) emit(PracticeEntry());
   }
 
+  void evidence({bool? consent, bool? payment}) {
+    if (state case final PracticeReview review) {
+      emit(
+        PracticeReview(
+          review.quote,
+          review.expiresAt,
+          consent: consent ?? review.consent,
+          payment: payment ?? review.payment,
+        ),
+      );
+    }
+  }
+
   void confirm() {
-    if (state case PracticeReview(:final quote)) {
+    if (state case final PracticeReview review) {
+      if (!now().isBefore(review.expiresAt)) {
+        emit(
+          PracticeEntry('This practice quote expired. Review a fresh quote.'),
+        );
+        return;
+      }
+      if (walletDelivery && !(review.consent && review.payment)) return;
+      final quote = review.quote;
       try {
         emit(PracticeComplete(wallet._post(quote)));
       } on StateError catch (e) {

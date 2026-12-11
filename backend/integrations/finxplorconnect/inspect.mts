@@ -12,12 +12,13 @@ async function run(){
   if(!command||command==='--help'){console.log(usage);return;}
   const settings=readSettings(process.env),pool=accountPool(process.env);
   try{
-    if(command==='diagnostics'&&!args.length)return await overview(pool);
+    const executionEnabled=settings.enabled&&process.env.FINXPLOR_EXECUTION_ENABLED==='true';
+    if(command==='diagnostics'&&!args.length)return {...await overview(pool),executionEnabled};
     const client=configuredReads(process.env,pool);
     switch(command){
       case 'sandbox-connection':
         if(args.length)break;
-        await client.currencies();return {provider:'Finxplor',environment:'sandbox',authenticated:true,executionEnabled:false};
+        await client.currencies();return {provider:'Finxplor',environment:'sandbox',authenticated:true,executionEnabled};
       case 'currencies':if(!args.length)return await client.currencies();break;
       case 'wallet':if(!args.length)return await client.wallet();break;
       case 'payout-routes':case 'routes':if(!args.length)return await client.payoutRoutes();break;

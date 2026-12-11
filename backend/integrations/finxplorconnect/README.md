@@ -4,6 +4,8 @@ Npay uses FinxplorConnect for money transfers only. The agent app and account AP
 
 ## Agent and administrator workflow
 
+The guarded sandbox worker accepts an independently approved, funded instruction from the mobile and master admin flows. See the [trial runbook](../../docs/providers/finxplor/sandbox-trial.md) for the signed evidence format, endpoint contracts, recovery and end-to-end test command.
+
 1. Set `FINXPLOR_SANDBOX_API_KEY` in the existing protected backend environment. Start the account API and master admin normally. Account migration `005_finxplor_transfer_drafts.sql` is additive. The account API needs its original onboarding key to start.
 2. Sign in to the agent app, open **Send money**, choose a country and select a provider-listed delivery option. Institution, branch and method come from the sandbox catalogue. Enter a USD source amount. **Get estimate and save draft** records the server-observed quote against the signed-in agent. The same request key reopens the same estimate. The quote records its observation time.
 3. The agent can open **Saved drafts** and **Check submission requirements**. **Sandbox transfer drafts** in master admin supports an independent review or decline. Review and quote rows are immutable. The list shows the 50 most recent drafts. Reviewing a draft leaves pricing, transfer authorization and settlement outstanding.
@@ -27,7 +29,7 @@ npm.cmd run test:finxplor -- --sandbox-reads
 
 On 7 December 2026, the catalogue and all four selected method quotes succeeded. The actual quote method fields were `deliveryMethod`, `exchangeRate` and `destinationAmount`. USD 1 returned BDT 119.50, PKR 275.14 or INR 83.62 for the applicable methods. No firm price, fee or debit limit was supplied. No worker job or financial journal is created from these indicative drafts.
 
-The compiled feature rehearsal passed 76 HTTP checks with five authenticated reads. Its test sessions use synthetic principals. The separate full account startup check stopped at the existing onboarding-key fingerprint mismatch. Restore the matching original key through the protected recovery process before starting a fresh full API. The sandbox create contract executes immediately and supplies no documented rate lock, expiry or maximum-debit field. Npay has no confirmed Finxplor beneficiary instructions for these methods. Actual transfer execution stays disabled.
+Earlier authenticated rehearsals verified discovery and quotes. After onboarding key recovery the full account backend starts on loopback against `npay_local`. The sandbox create contract executes immediately and supplies no documented rate lock, expiry or maximum-debit field. Npay still needs approved beneficiary instructions and enforceable terms for a provider trial.
 
 Authenticated reads use `https://sandbox.finxplorconnect.com` with the `x-api-key` header and redirects disabled. The authenticated sandbox route catalogue and USD/BDT quote succeeded on this origin on 5 December 2026.
 
@@ -51,7 +53,7 @@ npm.cmd --prefix backend run typecheck
 | `POST /api/v1/transfers/quote` | Prices a **source** amount across the offered delivery methods. Returns exact destination minor units and the exchange rate. The example supplies no pre-execution fee, total debit, quote ID or expiry. |
 | `GET /api/v1/transfers/:transactionId` | Looks up a known ID, verifies that the response refers to the same transaction and reports its provider status. A status alone cannot authorize a ledger posting. |
 | `GET /api/v1/transfers` | Reads one page with the documented filters and pagination. Returns only available transaction IDs and statuses. The specification supplies no filter or documented row field for the original idempotency key. |
-| `POST /api/v1/transfers` | `prepareCreateRequest` encodes the documented sender/beneficiary fields, source amount, method, purpose and original idempotency key offline. `decodeCreateResponse` checks the two IDs and the post-execution arithmetic. No transport in this integration sends this money-moving request. |
+| `POST /api/v1/transfers` | `prepareCreateRequest` encodes the exact qualified payload and original idempotency key. The fenced sandbox worker owns the single dispatch attempt. It reconciles acknowledged amounts against an independent status read and checked wallet movement. |
 
 Set `FINXPLOR_SANDBOX_API_KEY` in Npay’s Git-ignored `backend/.env` to the key issued for the Finxplor sandbox account. The following commands run from the Npay root. Transfer options uses two reads. The quote example prices USD 1.00 using **source minor units**.
 
