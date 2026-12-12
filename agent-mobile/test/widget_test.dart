@@ -83,7 +83,7 @@ void main() {
         expect(find.widgetWithText(FilledButton, 'Add agent'), findsOneWidget);
         expect(find.text('Send money'), findsNothing);
       } else {
-        expect(find.text('Wallet top-up'), findsOneWidget);
+        expect(find.text('Request top-up'), findsOneWidget);
         await tester.tap(find.text('Send money'));
         await tester.pumpAndSettle();
         expect(find.text('Bangladesh'), findsOneWidget);

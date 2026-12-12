@@ -39,9 +39,14 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       if (!isClosed) add(SessionExpired());
     };
     on<SessionExpired>(
-      (event, emit) => emit(
-        const SessionState(error: 'Your session expired. Sign in again.'),
-      ),
+      (event, emit) {
+        if (state.account != null) {
+          emit(SessionState(
+            account: state.account,
+            error: 'Your server session expired. Sign out and sign in again.',
+          ));
+        }
+      },
     );
     on<CredentialsUpdated>((event, emit) {
       if (!state.busy && state.account == null) emit(const SessionState());
@@ -70,6 +75,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         await repository.logout();
         emit(const SessionState());
       } catch (e) {
+        // Explicit sign-out always clears the local session, even offline.
+        repository.api.token = null;
         emit(SessionState(error: errorText(e)));
       }
     });

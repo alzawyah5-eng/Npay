@@ -5,6 +5,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
+import '../../../shared/date_wheel_picker.dart';
 import '../../accounts/bloc/session_bloc.dart' show errorText;
 import '../data/agent_workspace_repository.dart';
 import 'emirates_id_scan.dart';
@@ -12,11 +13,12 @@ import 'workspace_widgets.dart';
 
 String? normalizeMobileNumber(String input) {
   final value = input.trim().replaceAll(RegExp(r'[\s()-]'), '');
-  if (RegExp(r'^05\d{8}$').hasMatch(value)) return '+971' + value.substring(1);
-  if (RegExp(r'^5\d{8}$').hasMatch(value)) return '+971' + value;
-  if (RegExp(r'^00971[1-9]\d{8}$').hasMatch(value))
-    return '+' + value.substring(2);
-  if (RegExp(r'^971[1-9]\d{8}$').hasMatch(value)) return '+' + value;
+  if (RegExp(r'^05\d{8}$').hasMatch(value)) return '+971${value.substring(1)}';
+  if (RegExp(r'^5\d{8}$').hasMatch(value)) return '+971$value';
+  if (RegExp(r'^00971[1-9]\d{8}$').hasMatch(value)) {
+    return '+${value.substring(2)}';
+  }
+  if (RegExp(r'^971[1-9]\d{8}$').hasMatch(value)) return '+$value';
   if (RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(value)) return value;
   return null;
 }
@@ -80,10 +82,12 @@ class CustomerRegistration extends StatefulWidget {
     this.repo, {
     super.key,
     this.revision,
+    this.revisionData,
     this.datePicker,
   });
   final AgentWorkspaceRepository repo;
   final String? revision;
+  final WorkspaceRow? revisionData;
   final Future<DateTime?> Function(BuildContext, DateTime, DateTime, DateTime)?
   datePicker;
   @override
@@ -116,6 +120,9 @@ class _RegistrationState extends State<CustomerRegistration> {
   String? caseId, smsMessageId;
   String scanMessage = '';
   final Set<String> scanSuggestedKeys = <String>{};
+  final Set<String> correctionFields = <String>{};
+  final Set<String> correctionDocumentSides = <String>{};
+  final Map<String, String> correctionReasons = <String, String>{};
 
   DateTime? _isoDate(String key) {
     final value = values[key]!.trim();
@@ -140,16 +147,19 @@ class _RegistrationState extends State<CustomerRegistration> {
     if (issued.isAfter(today) || !issued.isBefore(expiry)) {
       return 'ID issue date must be today or earlier and before the expiry date.';
     }
-    if (expiry.isBefore(today))
+    if (expiry.isBefore(today)) {
       return 'Emirates ID has expired. Check the expiry date.';
+    }
     return null;
   }
 
   String? _identityIssue() {
-    if (values['name']!.trim().isEmpty)
+    if (values['name']!.trim().isEmpty) {
       return 'Enter the customer’s legal name.';
-    if (values['name']!.trim().length > 160)
+    }
+    if (values['name']!.trim().length > 160) {
       return 'The legal name must be 160 characters or fewer.';
+    }
     if (!RegExp(
       r'^784\d{12}$',
     ).hasMatch(values['emiratesId']!.replaceAll(RegExp(r'[ -]'), ''))) {
@@ -170,20 +180,25 @@ class _RegistrationState extends State<CustomerRegistration> {
     if (_countryCode(values['residence']!) == null) {
       return 'Use a 2-letter residence code (for example, AE for the UAE).';
     }
-    if (values['address']!.trim().isEmpty)
+    if (values['address']!.trim().isEmpty) {
       return 'Enter the residential address.';
-    if (values['address']!.trim().length > 500)
+    }
+    if (values['address']!.trim().length > 500) {
       return 'The residential address must be 500 characters or fewer.';
-    if (values['occupation']!.trim().isEmpty)
+    }
+    if (values['occupation']!.trim().isEmpty) {
       return 'Enter the customer’s occupation.';
-    if (values['occupation']!.trim().length > 120)
+    }
+    if (values['occupation']!.trim().length > 120) {
       return 'The occupation must be 120 characters or fewer.';
+    }
     return null;
   }
 
   String? _stepIssue() {
-    if (step == 0)
+    if (step == 0) {
       return consent ? null : 'Record the customer’s consent to continue.';
+    }
     if (step == 1) {
       return normalizeMobileNumber(values['phone']!) == null
           ? 'Enter a valid customer mobile number, such as +971501234567.'
@@ -196,29 +211,38 @@ class _RegistrationState extends State<CustomerRegistration> {
     }
     if (step == identityStep) return _identityIssue();
     if (step == addressStep) {
-      if (_countryCode(values['residence']!) == null)
+      if (_countryCode(values['residence']!) == null) {
         return 'Use a 2-letter residence code (for example, AE for the UAE).';
-      if (values['address']!.trim().isEmpty)
+      }
+      if (values['address']!.trim().isEmpty) {
         return 'Enter the residential address.';
-      if (values['address']!.trim().length > 500)
+      }
+      if (values['address']!.trim().length > 500) {
         return 'The residential address must be 500 characters or fewer.';
-      if (values['occupation']!.trim().isEmpty)
+      }
+      if (values['occupation']!.trim().isEmpty) {
         return 'Enter the customer’s occupation.';
-      if (values['occupation']!.trim().length > 120)
+      }
+      if (values['occupation']!.trim().length > 120) {
         return 'The occupation must be 120 characters or fewer.';
+      }
       return null;
     }
-    if (step == frontStep && !docs.containsKey('front'))
+    if (step == frontStep && !docs.containsKey('front')) {
       return 'Attach the front of the Emirates ID.';
-    if (step == backStep && !docs.containsKey('back'))
+    }
+    if (step == backStep && !docs.containsKey('back')) {
       return 'Attach the back of the Emirates ID.';
+    }
     if (step == reviewStep) {
       if (!consent) return 'Record the customer’s consent before submitting.';
-      if (phoneVerificationRequired && !phoneVerified)
+      if (phoneVerificationRequired && !phoneVerified) {
         return 'Verify the customer’s mobile number before submitting.';
+      }
       if (_profileIssue() != null) return _profileIssue();
-      if (!docs.containsKey('front') || !docs.containsKey('back'))
+      if (!docs.containsKey('front') || !docs.containsKey('back')) {
         return 'Attach both sides of the Emirates ID.';
+      }
     }
     return null;
   }
@@ -232,10 +256,12 @@ class _RegistrationState extends State<CustomerRegistration> {
     setState(() {
       error = '';
       if (step == 1) values['phone'] = normalizeMobileNumber(values['phone']!)!;
-      if (step == identityStep)
+      if (step == identityStep) {
         values['nationality'] = _countryCode(values['nationality']!)!;
-      if (step == addressStep)
+      }
+      if (step == addressStep) {
         values['residence'] = _countryCode(values['residence']!)!;
+      }
       step++;
     });
   }
@@ -260,11 +286,13 @@ class _RegistrationState extends State<CustomerRegistration> {
         : initial;
     final boundedLast = last.isBefore(first) ? first : last;
     final picked = widget.datePicker == null
-        ? await showDatePicker(
-            context: context,
+        ? await showNpayDateWheel(
+            context,
             initialDate: boundedInitial,
             firstDate: first,
             lastDate: boundedLast,
+            cancelLabel: tr(context, 'Cancel', 'إلغاء'),
+            doneLabel: tr(context, 'Done', 'تم'),
           )
         : await widget.datePicker!(context, boundedInitial, first, boundedLast);
     if (picked == null || !mounted) return;
@@ -289,7 +317,52 @@ class _RegistrationState extends State<CustomerRegistration> {
     for (final e in fields.entries) {
       controllers[e.key] = TextEditingController(text: values[e.key]);
     }
+    if (widget.revisionData != null) _applyRevision(widget.revisionData!);
     loadConfiguration();
+  }
+
+  void _applyRevision(WorkspaceRow data) {
+    final profile = data['profile'];
+    final documents = data['documents'];
+    final correctionItems = data['corrections'];
+    final fullRevision = data['fullRevision'] == true;
+    if (fullRevision) {
+      correctionFields.addAll(fields.keys);
+      correctionDocumentSides.addAll(['front', 'back']);
+    }
+    if (profile is Map) {
+      for (final key in fields.keys) {
+        final value = profile[key];
+        if (value is String) {
+          values[key] = value;
+          controllers[key]?.text = value;
+        }
+      }
+    }
+    if (documents is Map) {
+      for (final side in ['front', 'back']) {
+        final item = documents[side];
+        if (item is Map && item['image'] is String) {
+          docs[side] = item['image'] as String;
+        }
+      }
+    }
+    if (correctionItems is List) {
+      for (final item in correctionItems.whereType<Map>()) {
+        if (item['type'] == 'PROFILE_FIELD' && item['key'] is String) {
+          correctionFields.add(item['key'] as String);
+        }
+        if (item['type'] == 'DOCUMENT_SIDE' && item['key'] is String) {
+          correctionDocumentSides.add(item['key'] as String);
+        }
+        if (item['type'] is String &&
+            item['key'] is String &&
+            item['reason'] is String) {
+          correctionReasons['${item['type']}:${item['key']}'] =
+              item['reason'] as String;
+        }
+      }
+    }
   }
 
   Future<void> loadConfiguration() async {
@@ -344,7 +417,7 @@ class _RegistrationState extends State<CustomerRegistration> {
     });
     try {
       final result = await widget.repo.sendCustomerPhoneCode(requestId, phone);
-      if (mounted)
+      if (mounted) {
         setState(() {
           codeSent = true;
           smsMessageId = result['messageId']?.toString();
@@ -353,6 +426,7 @@ class _RegistrationState extends State<CustomerRegistration> {
             result['errorCode'],
           );
         });
+      }
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -384,13 +458,14 @@ class _RegistrationState extends State<CustomerRegistration> {
     });
     try {
       final result = await widget.repo.customerPhoneCodeStatus(requestId);
-      if (mounted)
+      if (mounted) {
         setState(
           () => smsInfo = _smsStatusMessage(
             result['status']?.toString() ?? 'unknown',
             result['errorCode'],
           ),
         );
+      }
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -419,11 +494,12 @@ class _RegistrationState extends State<CustomerRegistration> {
         phone,
         phoneCode.trim(),
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           phoneVerified = true;
           step++;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -531,8 +607,9 @@ class _RegistrationState extends State<CustomerRegistration> {
                     bytes[0] == 0xff &&
                     bytes[1] == 0xd8 &&
                     bytes[2] == 0xff);
-            if (!validImage)
+            if (!validImage) {
               throw StateError('Capture a clear JPG or PNG image.');
+            }
 
             final recognized = await recognizer.processImage(
               InputImage.fromFilePath(file.path),
@@ -552,8 +629,9 @@ class _RegistrationState extends State<CustomerRegistration> {
                 .map((line) => line.text)
                 .join('\n');
             final sideSuggestions = emiratesIdSuggestions(readableText);
-            if (emiratesIdBirthYearConflict(readableText))
+            if (emiratesIdBirthYearConflict(readableText)) {
               birthYearConflict = true;
+            }
             for (final entry in sideSuggestions.entries) {
               extracted
                   .putIfAbsent(entry.key, () => <String>{})
@@ -696,6 +774,9 @@ class _RegistrationState extends State<CustomerRegistration> {
     final customerPhone =
         normalizeMobileNumber(values['phone']!) ?? values['phone'];
     final documentSide = step == frontStep ? 'front' : 'back';
+    final canReplaceSide =
+        widget.revision == null ||
+        correctionDocumentSides.contains(documentSide);
     return Scaffold(
       appBar: AppBar(
         title: Text(tr(c, 'Customer registration', 'تسجيل العميل')),
@@ -750,6 +831,46 @@ class _RegistrationState extends State<CustomerRegistration> {
               else
                 LinearProgressIndicator(value: (step + 1) / titles.length),
               SectionHeading(tr(c, titles[step], titles[step])),
+              if (widget.revision != null && widget.revisionData != null) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Correction requested',
+                          style: Theme.of(c).textTheme.titleSmall,
+                        ),
+                        if (widget.revisionData!['fullRevision'] == true)
+                          const Text(
+                            'This older request did not list individual items. Review all customer details and replace any information or ID image that the compliance note asks you to correct.',
+                          ),
+                        if ((widget.revisionData!['correctionReason'] ?? '')
+                            .toString()
+                            .isNotEmpty)
+                          Text(
+                            widget.revisionData!['correctionReason'].toString(),
+                          ),
+                        if (correctionFields.isNotEmpty)
+                          Text(
+                            'Update fields: ${correctionFields.map((key) => fields[key] ?? key).join(', ')}',
+                          ),
+                        if (correctionDocumentSides.isNotEmpty)
+                          Text(
+                            'Replace ID image: ${correctionDocumentSides.join(', ')}',
+                          ),
+                        for (final entry in correctionReasons.entries)
+                          if (entry.value.trim().isNotEmpty)
+                            Text(
+                              '${entry.key.split(':').last}: ${entry.value}',
+                            ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               Text(
                 tr(
                   c,
@@ -794,17 +915,22 @@ class _RegistrationState extends State<CustomerRegistration> {
                       key: ValueKey('kyc-${e.key}'),
                       controller: controllers[e.key],
                       maxLines: e.key == 'name' ? 2 : 1,
-                      readOnly: [
-                        'dateOfBirth',
-                        'issueDate',
-                        'expiryDate',
-                      ].contains(e.key),
-                      onTap:
+                      readOnly:
                           [
                             'dateOfBirth',
                             'issueDate',
                             'expiryDate',
-                          ].contains(e.key)
+                          ].contains(e.key) ||
+                          (widget.revision != null &&
+                              !correctionFields.contains(e.key)),
+                      onTap:
+                          [
+                                'dateOfBirth',
+                                'issueDate',
+                                'expiryDate',
+                              ].contains(e.key) &&
+                              (widget.revision == null ||
+                                  correctionFields.contains(e.key))
                           ? () => _pickDate(e.key)
                           : null,
                       keyboardType: e.key == 'phone'
@@ -820,7 +946,9 @@ class _RegistrationState extends State<CustomerRegistration> {
                             : e.key == 'residence'
                             ? 'Country of residence (2-letter code or country name)'
                             : e.value,
-                        helperText: scanSuggestedKeys.contains(e.key)
+                        helperText: correctionFields.contains(e.key)
+                            ? 'Compliance requested a correction to this field.'
+                            : scanSuggestedKeys.contains(e.key)
                             ? 'Scan result: verify against the ID'
                             : e.key == 'nationality'
                             ? 'For example: India or IN'
@@ -940,9 +1068,15 @@ class _RegistrationState extends State<CustomerRegistration> {
                       ? 'Front of Emirates ID'
                       : 'Back of Emirates ID',
                   subtitle: docs.containsKey(documentSide)
-                      ? 'Image captured. Tap the preview to inspect it.'
+                      ? correctionDocumentSides.contains(documentSide)
+                            ? 'Correction requested. Replace this image, then preview it.'
+                            : 'Image loaded. Tap the preview to inspect it or replace it.'
+                      : correctionDocumentSides.contains(documentSide)
+                      ? 'Compliance requested a clearer image of this side.'
                       : 'Capture this side with the camera or choose an image.',
-                  action: busy ? null : () => captureDocument(documentSide),
+                  action: busy || !canReplaceSide
+                      ? null
+                      : () => captureDocument(documentSide),
                 ),
                 const SizedBox(height: 12),
                 if (docs.containsKey(documentSide)) ...[
@@ -969,7 +1103,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                   runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: busy
+                      onPressed: busy || !canReplaceSide
                           ? null
                           : () => captureDocument(documentSide),
                       icon: const Icon(Icons.camera_alt_outlined),
@@ -980,7 +1114,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                       ),
                     ),
                     OutlinedButton.icon(
-                      onPressed: busy
+                      onPressed: busy || !canReplaceSide
                           ? null
                           : () => chooseDocument(documentSide),
                       icon: const Icon(Icons.photo_library_outlined),

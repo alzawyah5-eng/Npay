@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,7 +10,10 @@ import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/features/practice/presentation/agent_guide.dart';
 import 'package:npay_agent/features/support/presentation/support_page.dart';
 import 'package:npay_agent/features/transfers/presentation/customer_wallet_transfer.dart';
+import 'package:npay_agent/features/transfers/presentation/country_page.dart';
+import 'package:npay_agent/features/transfers/bloc/transfer_cubit.dart';
 import 'package:npay_agent/features/agent_workspace/data/agent_workspace_repository.dart';
+import 'package:npay_agent/features/accounts/data/account_repository.dart';
 
 class _LoadedGuide extends CachingAssetBundle {
   _LoadedGuide(this.manifest);
@@ -100,6 +104,131 @@ void main() {
     },
   );
   testWidgets(
+    'country picker shows flags and currency-specific delivery methods',
+    (tester) async {
+      final api = NpayApi(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/workspace/customers')) {
+            return http.Response(
+              jsonEncode({
+                'items': [
+                  {
+                    'id': 'registered-customer',
+                    'uinSuffix': '1234abcd',
+                    'status': 'APPROVED',
+                    'phoneVerified': false,
+                    'transferPhoneVerificationRequired': false,
+                    'hasConsent': true,
+                  },
+                ],
+                'next': null,
+              }),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/beneficiaries')) {
+            expect(request.method, 'POST');
+            expect(jsonDecode(request.body)['purpose'], 'Family support');
+            return http.Response(
+              jsonEncode({'id': 'bd-beneficiary', 'version': 1}),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/mobile/finxplor/routes')) {
+            return http.Response(
+              jsonEncode({
+                'options': [
+                  {
+                    'optionId': 'a' * 64,
+                    'currency': 'BDT',
+                    'deliveryMethod': 'COTC',
+                    'label': 'Cash pickup',
+                    'branch': '',
+                  },
+                  {
+                    'optionId': 'b' * 64,
+                    'currency': 'PKR',
+                    'deliveryMethod': 'BankAccount',
+                    'label': 'Test bank',
+                    'branch': '',
+                  },
+                ],
+                'estimateOptions': [],
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: agentTheme(),
+          home: RepositoryProvider<AccountRepository>.value(
+            value: AccountRepository(api),
+            child: BlocProvider(
+              create: (_) => TransferCubit(),
+              child: const CountryPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final country in [
+        'Bangladesh',
+        'Pakistan',
+        'India',
+        'Philippines',
+      ]) {
+        expect(find.text(country), findsOneWidget);
+      }
+      expect(find.text('Send for a registered customer'), findsNothing);
+      expect(find.text('GCash'), findsNothing);
+      await tester.tap(find.text('Pakistan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bank account'), findsOneWidget);
+      expect(find.text('PKR · Test bank'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bangladesh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send for a registered customer'), findsOneWidget);
+      expect(find.text('COTC'), findsOneWidget);
+      expect(find.text('bKash · BDT'), findsOneWidget);
+      await tester.tap(find.text('Send for a registered customer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('1234abcd'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recipient details'), findsOneWidget);
+      final fields = find.byType(TextField);
+      for (final (index, value) in [
+        'Test recipient',
+        '01700000000',
+        'Family',
+        'Family support',
+      ].indexed) {
+        await tester.enterText(fields.at(index), value);
+      }
+      final next = find.text('Continue to amount');
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.text('Local practice code: 123456'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.enterText(fields.last, '123456');
+      final confirm = find.text('Confirm practice code');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.text('Amount & quote'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'selected customer opens transfer readiness and blocks pending KYC',
     (tester) async {
       final paths = <String>[];
@@ -150,13 +279,16 @@ void main() {
       expect(paths, ['/v1/mobile/workspace/customers/case']);
     },
   );
-  testWidgets('approved selected customer continues directly to recipients', (
+  testWidgets('approved customer details continue to recipient selection', (
     tester,
   ) async {
     String? requested;
     final api = NpayApi(
       client: MockClient((request) async {
         requested = request.url.path;
+        if (request.url.path.endsWith('/workspace/customers/case')) {
+          return http.Response(jsonEncode({'status': 'APPROVED'}), 200);
+        }
         expect(
           request.url.path,
           endsWith('/workspace/customers/customer-ref/beneficiaries'),
@@ -193,6 +325,9 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Customer details'), findsOneWidget);
+    await tester.tap(find.text('Send money'));
     await tester.pumpAndSettle();
     expect(find.text('Select recipient'), findsOneWidget);
     expect(find.textContaining('bKash'), findsOneWidget);

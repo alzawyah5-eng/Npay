@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/date_wheel_picker.dart';
 import 'workspace_widgets.dart';
 
 class TransferFilters extends StatefulWidget {
@@ -37,14 +38,18 @@ class _FiltersState extends State<TransferFilters> {
               'RETURNED',
               'REFUNDED',
             ],
-            'currency': ['BDT', 'PHP', 'INR', 'PKR'],
+            'currency': ['BDT', 'PHP', 'PKR', 'INR'],
           }.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: DropdownButtonFormField<String>(
                 initialValue: fields[group.key] ?? '',
                 isExpanded: true,
-                decoration: InputDecoration(labelText: titleCase(group.key)),
+                decoration: InputDecoration(
+                  labelText: group.key == 'currency'
+                      ? tr(c, 'Destination route', 'مسار الوجهة')
+                      : titleCase(group.key),
+                ),
                 items: [
                   DropdownMenuItem(
                     value: '',
@@ -53,7 +58,39 @@ class _FiltersState extends State<TransferFilters> {
                   for (final v in group.value)
                     DropdownMenuItem(
                       value: v,
-                      child: Text(group.key == 'status' ? titleCase(v) : v),
+                      child: Text(
+                        group.key == 'status'
+                            ? v == 'OUTCOME_UNKNOWN'
+                                  ? tr(
+                                      c,
+                                      'Status uncertain',
+                                      'الحالة غير مؤكدة',
+                                    )
+                                  : titleCase(v)
+                            : switch (v) {
+                                'BDT' => tr(
+                                  c,
+                                  'Bangladesh · bKash',
+                                  'بنغلاديش · bKash',
+                                ),
+                                'PHP' => tr(
+                                  c,
+                                  'Philippines · GCash',
+                                  'الفلبين · GCash',
+                                ),
+                                'PKR' => tr(
+                                  c,
+                                  'Pakistan · Bank transfer',
+                                  'باكستان · تحويل بنكي',
+                                ),
+                                'INR' => tr(
+                                  c,
+                                  'India · Bank transfer / UPI',
+                                  'الهند · تحويل بنكي / UPI',
+                                ),
+                                _ => v,
+                              },
+                      ),
                     ),
                 ],
                 onChanged: (v) => set(group.key, v ?? ''),
@@ -74,11 +111,13 @@ class _FiltersState extends State<TransferFilters> {
                   tr(c, 'From date (UTC)', 'من تاريخ (UTC)'),
             ),
             onPressed: () async {
-              final date = await showDatePicker(
-                context: c,
+              final date = await showNpayDateWheel(
+                c,
                 firstDate: DateTime(2000),
                 lastDate: DateTime.now(),
                 initialDate: DateTime.now(),
+                cancelLabel: tr(c, 'Cancel', 'إلغاء'),
+                doneLabel: tr(c, 'Done', 'تم'),
               );
               if (date != null && mounted) {
                 set(

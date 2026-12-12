@@ -4,6 +4,7 @@ import { downloadCsv, type Transfer } from "../workspace/model";
 import { TransferTable } from "../workspace/overview";
 import { useLanguage } from "../workspace/language";
 import { Icon, Empty } from "../workspace/ui";
+import { DateWheelField } from "../workspace/date-wheel-field";
 export function Reports({
   rows,
   sample,
@@ -71,20 +72,11 @@ export function Reports({
       <div className="report-filters">
         <label>
           {t("From", "من")}
-          <input
-            type="date"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
+          <DateWheelField value={start} onChange={setStart} ariaLabel={t("From", "Ù…Ù†")} />
         </label>
         <label>
           {t("Through", "إلى")}
-          <input
-            type="date"
-            min={start}
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
+          <DateWheelField value={end} min={start || undefined} onChange={setEnd} ariaLabel={t("Through", "Ø¥Ù„Ù‰")} />
         </label>
         <label>
           {t("Corridor", "المسار")}

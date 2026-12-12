@@ -15,8 +15,16 @@ class AgentWorkspaceRepository {
   AgentWorkspaceRepository(this.api);
   // Scope unfinished entries to this signed-in workspace. Document bytes are never cached.
   final registrationDrafts = <String, WorkspaceRow>{};
-  Future<WorkspaceRow> customerOnboardingConfig() async =>
-      WorkspaceRow.from(await api.request('mobile/workspace/customer-onboarding/config'));
+  Future<WorkspaceRow> customerOnboardingConfig() async => WorkspaceRow.from(
+    await api.request('mobile/workspace/customer-onboarding/config'),
+  );
+  Future<WorkspaceRow> customerRevision(String caseId) async =>
+      WorkspaceRow.from(
+        await api.request('mobile/workspace/customers/$caseId/revision'),
+      );
+  Future<WorkspaceRow> customerDetail(String caseId) async => WorkspaceRow.from(
+    await api.request('mobile/workspace/customers/$caseId'),
+  );
   Future<WorkspaceRow> home() async =>
       WorkspaceRow.from(await api.request('mobile/workspace/home'));
   Future<WorkspacePage> records(
@@ -45,6 +53,28 @@ class AgentWorkspaceRepository {
         'phone': phone,
       }, requestId),
     );
+  }
+
+  Future<WorkspaceRow> sendExistingCustomerPhoneCode(
+    String customerId,
+    String requestId,
+  ) async => WorkspaceRow.from(
+    await api.request('mobile/workspace/customers/phone-code', {
+      'requestId': requestId,
+      'customerId': customerId,
+    }, requestId),
+  );
+
+  Future<void> verifyExistingCustomerPhoneCode(
+    String customerId,
+    String requestId,
+    String code,
+  ) async {
+    await api.request('mobile/workspace/customers/phone-code/verify', {
+      'requestId': requestId,
+      'customerId': customerId,
+      'code': code,
+    }, requestId);
   }
 
   Future<void> verifyCustomerPhoneCode(

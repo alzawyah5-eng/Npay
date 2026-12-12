@@ -46,6 +46,13 @@ try {
       const settings=connectionSettings('migrator',process.env,'npay_local');
       const corePool=new pg.Pool({...settings,max:1});
       try{
+        // Account-owned storage and its narrow grants must exist before a
+        // dedicated SECURITY DEFINER migration can safely reference it.
+        if(action==='migrate'){
+          const accountDb=accountPool(process.env);
+          try{const result=await bootstrapAccounts(accountDb,process.env);console.log('Account schema applied',result.applied);}
+          finally{await accountDb.end();}
+        }
         const changes=await migrate(corePool,settings,action==='migrate');
         console.log('Dedicated schema '+(action==='migrate'?'applied':'pending'),changes.length,changes.join(', '));
         if(action==='verify'&&changes.length)throw Error('Pending dedicated schema migrations.');
@@ -55,7 +62,7 @@ try {
       try{
         const {rows:[target]}=await accountDb.query('SELECT current_database() AS database,current_user AS role,version() AS version');
         console.log('Account schema target',target);
-        if(action==='migrate'){const result=await bootstrapAccounts(accountDb,process.env);console.log('Account schema applied',result.applied);}
+        if(action==='migrate'){const pending=await accountMigrationPlan(accountDb);console.log('Account schema pending',pending.length);}
         else{const pending=await accountMigrationPlan(accountDb);console.log('Account schema pending',pending.length,pending.map(p=>p.file).join(', '));if(action==='verify'&&pending.length)throw Error('Pending account schema migrations.');}
       }finally{await accountDb.end();}
     }else{

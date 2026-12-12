@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { createServer } from 'node:net';
 import { connectionSettings, verifyLocalMode } from '../../database/target.mjs';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -29,11 +30,45 @@ function loadAndValidateLocalConfiguration(env = process.env) {
   return connectionSettings('migrator', env, 'npay_local');
 }
 
-export function runStartupSequence(runScript) {
-  return runScript('db:migrate').then((migrationExitCode) => {
-    if (migrationExitCode !== 0) return migrationExitCode;
-    return runScript('dev:api');
+export async function isNpayApiReady(port) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/v1/health`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) return false;
+    const health = await response.json();
+    return health.status === 'ready' && health.application === 'npay-accounts';
+  } catch {
+    return false;
+  }
+}
+
+export function isLoopbackPortAvailable(port) {
+  return new Promise((resolvePromise) => {
+    const server = createServer();
+    server.once('error', () => resolvePromise(false));
+    server.listen(port, '127.0.0.1', () => {
+      server.close((error) => resolvePromise(!error));
+    });
   });
+}
+
+export async function runStartupSequence(runScript, {
+  apiAlreadyReady = async () => false,
+  apiPortAvailable = async () => true,
+  onAlreadyReady = () => {},
+} = {}) {
+  const migrationExitCode = await runScript('db:migrate');
+  if (migrationExitCode !== 0) return migrationExitCode;
+
+  if (await apiAlreadyReady()) {
+    onAlreadyReady();
+    return 0;
+  }
+  if (!await apiPortAvailable()) {
+    throw new Error('The local API port is occupied by a process that did not identify as a ready Npay API. No process was stopped.');
+  }
+  return runScript('dev:api');
 }
 
 function runNpmScript(scriptName) {
@@ -62,7 +97,15 @@ function runNpmScript(scriptName) {
 async function main() {
   try {
     loadAndValidateLocalConfiguration();
-    const exitCode = await runStartupSequence(runNpmScript);
+    const configuredPort = Number(process.env.NPAY_PORT || 4100);
+    if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
+      throw new Error('NPAY_PORT must be a valid TCP port number.');
+    }
+    const exitCode = await runStartupSequence(runNpmScript, {
+      apiAlreadyReady: () => isNpayApiReady(configuredPort),
+      apiPortAvailable: () => isLoopbackPortAvailable(configuredPort),
+      onAlreadyReady: () => console.log(`Npay API is already healthy on 127.0.0.1:${configuredPort}; leaving the existing process running.`),
+    });
     if (exitCode !== 0) process.exitCode = exitCode;
   } catch (error) {
     // Only validation messages are emitted; never print environment values.

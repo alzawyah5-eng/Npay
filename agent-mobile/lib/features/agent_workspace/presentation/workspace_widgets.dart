@@ -49,11 +49,13 @@ class RecordPanel extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.subtitleColor,
     this.action,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
+  final Color? subtitleColor;
   final VoidCallback? action;
   @override
   Widget build(BuildContext c) => Padding(
@@ -67,7 +69,9 @@ class RecordPanel extends StatelessWidget {
           child: Icon(icon, size: 21),
         ),
         title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle!),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle!, style: TextStyle(color: subtitleColor)),
         trailing: action == null ? null : const Icon(Icons.chevron_right),
         onTap: action,
       ),
@@ -120,12 +124,16 @@ class RecordList extends StatefulWidget {
     this.search = false,
     this.filters = const {},
     this.previewLimit,
+    this.searchHint,
+    this.searchHeader,
   });
   final AgentWorkspaceRepository repo;
   final String section, empty;
   final bool search;
   final Map<String, String> filters;
   final int? previewLimit;
+  final String? searchHint;
+  final Widget? searchHeader;
   final Widget Function(BuildContext, WorkspaceRow) builder;
   @override
   State<RecordList> createState() => _RecordListState();
@@ -188,13 +196,14 @@ class _RecordListState extends State<RecordList> {
                 prefixIcon: const Icon(Icons.search),
                 hintText: tr(
                   context,
-                  'Search loaded records',
+                  widget.searchHint ?? 'Search loaded records',
                   'بحث في السجلات المحملة',
                 ),
               ),
               onChanged: (s) => setState(() => query = s.trim()),
             ),
           ),
+        ?widget.searchHeader,
         if (busy) const NpayLoader(),
         if (error != null) Text(error!, semanticsLabel: error),
         if (!busy && error == null && visible.isEmpty)
@@ -208,21 +217,14 @@ class _RecordListState extends State<RecordList> {
           ),
         for (final row in visible.take(widget.previewLimit ?? visible.length))
           widget.builder(context, row),
-        Wrap(
-          spacing: 12,
-          children: [
-            TextButton.icon(
-              onPressed: busy ? null : load,
-              icon: const Icon(Icons.refresh),
-              label: Text(tr(context, 'Refresh', 'تحديث')),
+        if (next != null && widget.previewLimit == null)
+          Align(
+            alignment: Alignment.center,
+            child: TextButton(
+              onPressed: busy ? null : () => load(append: true),
+              child: Text(tr(context, 'Load more', 'المزيد')),
             ),
-            if (next != null && widget.previewLimit == null)
-              TextButton(
-                onPressed: busy ? null : () => load(append: true),
-                child: Text(tr(context, 'Load more', 'عرض المزيد')),
-              ),
-          ],
-        ),
+          ),
       ],
     );
   }

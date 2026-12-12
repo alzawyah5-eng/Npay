@@ -9,8 +9,12 @@ export const databaseRoles = Object.freeze({
 });
 
 export function verifyLocalMode(env=process.env) {
-  const expected={NPAY_ENV:'local',NPAY_PROVIDER_MODE:'mock',NPAY_ID_VERIFICATION_MODE:'mock',NPAY_LIVE_PAYOUTS_ENABLED:'false',NPAY_REAL_CUSTOMER_DATA_ENABLED:'false',NPAY_AGENT_CASH_COLLECTION_ENABLED:'false'};
+  // Real identity records may be enabled explicitly for local onboarding. Keep
+  // provider/identity integrations mocked, live payouts off, and the DB target
+  // restricted to npay_local; never infer permission from an unset flag.
+  const expected={NPAY_ENV:'local',NPAY_PROVIDER_MODE:'mock',NPAY_ID_VERIFICATION_MODE:'mock',NPAY_LIVE_PAYOUTS_ENABLED:'false',NPAY_AGENT_CASH_COLLECTION_ENABLED:'false'};
   for(const [key,value] of Object.entries(expected)) if(env[key]!==value) throw new Error('Refusing unsafe or missing '+key);
+  if(!['true','false'].includes(env.NPAY_REAL_CUSTOMER_DATA_ENABLED)) throw new Error('Set NPAY_REAL_CUSTOMER_DATA_ENABLED explicitly for local onboarding.');
   if(env.NPAY_PHOTONPAY_SECRET_REFERENCE || env.NPAY_IDP_ISSUER) throw new Error('External integrations are disabled in the local database configuration');
 }
 

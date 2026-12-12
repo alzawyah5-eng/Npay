@@ -285,16 +285,7 @@ export function Workspace({
                     )} />
                   : t("Npay master administration", "إدارة Npay الرئيسية")}
             </span>
-            {!sample && (
-              <button
-                className="textlink"
-                disabled={data.busy}
-                onClick={data.refresh}
-              >
-                <Icon name="reconciliation" size={14} />
-                {t("Refresh workspace", "تحديث البيانات")}
-              </button>
-            )}
+
           </footer>
         </main>
       </div>

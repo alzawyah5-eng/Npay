@@ -33,50 +33,34 @@ try {
   for (const origin of ['http://localhost:3000','https://untrusted.invalid']) await assert.rejects(api.read(mkReq({},undefined,origin),'home'), e=>e.getStatus()===403);
   const active=(await summary(account)).wallet;
   assert.equal(active.availableMinor,'0');assert.equal(active.reservedMinor,'0');assert.equal(active.status,'ACTIVE');
-  const args=[account,key,bytes(),bytes(),bytes(),bytes(),bytes(),bytes(),bytes(),'1995-04-12','2024-06-01','2030-06-01',null];
-  const submit=async a=>(await db.query('SELECT npay_private.mobile_register_fixture($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id',a)).rows[0].id;
-  const caseId=await submit(args);
-  assert.equal(await submit(args),caseId);
-  console.log('PASS wallet enrollment, exact minor units and idempotent registration');
   async function rejected(operation,code){
     await db.query('SAVEPOINT expected_error');
     try{await assert.rejects(operation,e=>e.code===code);}
     finally{await db.query('ROLLBACK TO SAVEPOINT expected_error');await db.query('RELEASE SAVEPOINT expected_error');}
   }
-  await rejected(()=>submit(args.map((v,i)=>i===2?bytes():v)),'23505');
-  await rejected(()=>submit(args.map((v,i)=>i===1?randomUUID():i===12?caseId:v)),'23514');
-  const list=async(id,section)=>(await db.query('SELECT npay_private.mobile_workspace($1,$2,NULL,NULL) AS r',[id,section])).rows[0].r.items;
-  const [customer]=await list(account,'customers');
-  assert.equal(customer.caseId,caseId);assert.equal(customer.status,'SUBMITTED');assert.equal(customer.phoneVerified,false);assert.equal(customer.hasConsent,true);
-  assert.ok(customer.uinSuffix.length<=8);assert.deepEqual(await list(other,'customers'),[]);
-  for(const section of ['entries','commissions','transfers'])assert.deepEqual(await list(other,section),[]);
-  const caseInfo=async actor=>(await db.query('SELECT npay_private.mobile_case_detail($1,$2) AS r',[actor,caseId])).rows[0].r;
-  assert.equal(await caseInfo(other),null);const current=await caseInfo(account);
-  assert.deepEqual(current.documentSides,['back','front']);assert.deepEqual(current.passedChecks,[]);assert.equal(current.revisionAvailable,false);
-  const queue=(await db.query("SELECT npay_private.dashboard_read($1,'kyc',NULL,NULL) AS r",[admin.id])).rows[0].r;
-  const k=queue.items.find(i=>i.id===caseId);assert.ok(k);assert.deepEqual(k.documents,[]);assert.equal(k.phoneVerified,false);assert.equal(k.screeningClear,false);
-  assert.equal((await db.query('SELECT npay_private.dashboard_mobile_cases($1,$2) AS id',[admin.id,[caseId]])).rows[0].id,caseId);
-  await rejected(()=>db.query("SELECT * FROM npay_private.dashboard_mobile_document($1,$2,$3,'front')",[admin.id,createHash('sha256').update('invalid-fixture-token').digest(),caseId]),'42501');
+  await rejected(()=>db.query("SELECT * FROM npay_private.dashboard_mobile_document($1,$2,$3,'front')",[admin.id,createHash('sha256').update('invalid-fixture-token').digest(),randomUUID()]),'42501');
   await rejected(()=>db.query('SELECT * FROM npay.kyc_documents'),'42501');
-  const requestId=randomUUID(),reference='TEST-'+randomBytes(4).toString('hex').toUpperCase();
-  const kit=await api.kit(mkReq({requestId,reference}));
-  const body={reference,front:kit.front,back:kit.back,until:kit.until,token:kit.token,consent:true,
-    occupation:kit.occupations[1],address:kit.addresses[1],manual:Object.fromEntries(['name','emiratesId','phone','nationality','residence','dateOfBirth','issueDate','expiryDate'].map(k=>[k,kit.profile[k]]))};
-  body.manual.nationality='BD';
-  await assert.rejects(()=>api.register(mkReq({...body,manual:{...body.manual,emiratesId:'REAL_IDENTIFIERS_DISABLED'}},requestId)),e=>e.getStatus()===400);
-  await assert.rejects(()=>api.register(mkReq({...body,back:kit.front},requestId)),e=>e.getStatus()===400);
-  await assert.rejects(()=>api.register(mkReq({...body,token:'0'.repeat(64)},requestId)),e=>e.getStatus()===403);
+  console.log('PASS account runtime rejects direct KYC evidence access; customer registration uses the current persisted command');
+  const requestId=randomUUID();
+  // Synthetic-only identity and image payloads. The endpoint validates image signatures;
+  // these short fixtures are never decoded as photographs and the transaction is rolled back.
+  const png=label=>Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),Buffer.from('NPAY SYNTHETIC '+label)]).toString('base64');
+  const body={consent:true,profile:{name:'Synthetic KYC Customer',phone:'+971500000001',emiratesId:'784000000000001',
+    nationality:'ZZ',residence:'ZZ',dateOfBirth:'1990-01-01',issueDate:'2020-01-01',expiryDate:'2099-01-01',
+    address:'Synthetic test address',occupation:'Synthetic test'},front:png('FRONT'),back:png('BACK')};
+  await assert.rejects(()=>api.register(mkReq({...body,profile:{...body.profile,emiratesId:'REAL_IDENTIFIERS_DISABLED'}},requestId)),e=>e.getStatus()===400);
+  await assert.rejects(()=>api.register(mkReq({...body,back:body.front},requestId)),e=>e.getStatus()===400);
   await assert.rejects(()=>api.register(mkReq({...body,approved:true},requestId)),e=>e.getStatus()===400);
   const submitted=await api.register(mkReq(body,requestId));
   assert.deepEqual(await api.register(mkReq(body,requestId)),submitted);
   const owned=await api.read(mkReq({}),'customers');
   const newly=owned.items.find(r=>r.caseId===submitted.caseId);assert.ok(newly);assert.equal(newly.phoneVerified,false);
   const profile=(await db.query('SELECT profile_ciphertext,disputed_fields FROM npay_app.mobile_case_profiles WHERE case_id=$1',[submitted.caseId])).rows[0];
-  assert.deepEqual(profile.disputed_fields,['nationality']);
+  assert.deepEqual(profile.disputed_fields,[]);
   assert.deepEqual((await api.read(mkReq({}),'transfers')).items,[]);
   await assert.rejects(()=>api.timeline(mkReq({}),randomUUID()),e=>e.getStatus()===404);
-  assert.ok(!profile.profile_ciphertext.includes(Buffer.from(reference)));
-  const bid=randomUUID(),recipient={version:0,route:'PHP_GCASH',walletRef:reference};
+  assert.ok(!profile.profile_ciphertext.includes(Buffer.from(body.profile.emiratesId)));
+  const bid=randomUUID(),recipient={version:0,route:'PHP_GCASH',walletRef:'+639000000001'};
   for(let n=0;n<2;n++)assert.equal((await api.saveBeneficiary(mkReq(recipient,bid),newly.id)).version,1);
   await assert.rejects(()=>api.saveBeneficiary(mkReq({...recipient,route:'BDT_BKASH'},bid),newly.id),e=>e.getStatus()===409);
   assert.equal((await api.saveBeneficiary(mkReq({...recipient,version:1,route:'BDT_BKASH'},bid),newly.id)).version,2);

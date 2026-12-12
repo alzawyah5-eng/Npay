@@ -11,8 +11,13 @@ import '../bloc/practice_transfer_cubit.dart';
 import 'practice_transfer_page.dart';
 
 class FinxplorPage extends StatefulWidget {
-  const FinxplorPage({super.key, required this.practiceWallet});
+  const FinxplorPage({
+    super.key,
+    required this.practiceWallet,
+    this.initialOptionId,
+  });
   final PracticeWallet practiceWallet;
+  final String? initialOptionId;
   @override
   State<FinxplorPage> createState() => _FinxplorPageState();
 }
@@ -28,6 +33,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
     super.initState();
     final cubit = context.read<FinxplorCubit>();
     rates = AgentRateCubit(cubit.repo, cubit.country);
+    selected = widget.initialOptionId;
   }
 
   @override
@@ -340,7 +346,9 @@ class _ReadinessButtonState extends State<ReadinessButton>
     polling?.cancel();
     if (!mounted || !tracking || !foreground || attempts >= 4) return;
     polling = Timer(Duration(seconds: 5 * (1 << attempts)), () {
-      if (!mounted || !foreground || ModalRoute.of(context)?.isCurrent != true) {
+      if (!mounted ||
+          !foreground ||
+          ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
       attempts++;

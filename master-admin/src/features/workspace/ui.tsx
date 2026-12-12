@@ -93,10 +93,12 @@ export function Modal({
   title,
   close,
   children,
+  className,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     { t } = useLanguage();
@@ -108,7 +110,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="detail-dialog"
+      className={className ? `detail-dialog ${className}` : "detail-dialog"}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -224,6 +226,7 @@ export function Grid({
     [status, setStatus] = useState(""),
     [page, setPage] = useState(0),
     [oldest, setOldest] = useState(false);
+  const searchEditIntent = useRef(false);
   useEffect(() => {
     if (!filter) return;
     const args = new URLSearchParams(location.hash.split("?")[1]);
@@ -267,11 +270,32 @@ export function Grid({
           <label className="searchbox">
             <Icon name="search" />
             <input
+              type="search"
+              name={`npay-search-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              data-1p-ignore="true"
+              data-lpignore="true"
+              data-bwignore="true"
               aria-label={t("Search records", "البحث في السجلات")}
               placeholder={t("Search records…", "ابحث في السجلات…")}
               value={search}
+              onKeyDown={(e) => {
+                if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") {
+                  searchEditIntent.current = true;
+                }
+              }}
+              onPaste={() => { searchEditIntent.current = true; }}
+              onDrop={() => { searchEditIntent.current = true; }}
               onChange={(e) => {
-                setSearch(e.target.value);
+                const next = e.currentTarget.value;
+                if (next.includes("@") && !searchEditIntent.current) {
+                  e.currentTarget.value = search;
+                  return;
+                }
+                searchEditIntent.current = false;
+                setSearch(next);
                 setPage(0);
               }}
             />

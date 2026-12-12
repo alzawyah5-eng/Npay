@@ -35,7 +35,7 @@ void main() {
         MaterialApp(
           home: CustomerRegistration(
             AgentWorkspaceRepository(api),
-            datePicker: (_, __, ___, ____) async => dates[dateIndex++],
+            datePicker: (_, _, _, _) async => dates[dateIndex++],
           ),
         ),
       );

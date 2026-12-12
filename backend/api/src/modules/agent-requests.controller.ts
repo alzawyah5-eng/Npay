@@ -10,9 +10,11 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import type { Pool } from "pg";
+import type { PoolClient } from "pg";
 import { createHmac, createDecipheriv } from "node:crypto";
 import { authenticatedAccount } from "./accounts.controller.js";
 import { onboardingKey, seal } from "../../../database/onboarding.mjs";
+import { localUnverifiedPhoneTransferAllowed } from "./phone-policy.js";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function ref(x: unknown): string {
@@ -31,23 +33,39 @@ function amount(x: unknown): string {
 
 @Controller("v1/mobile/agent-requests")
 export class AgentRequestsController {
-  constructor(@Inject("NPAY_ACCOUNT_POOL") private readonly db: Pool) {}
+  constructor(@Inject("NPAY_ACCOUNT_POOL") private readonly db: Pool) {
+    localUnverifiedPhoneTransferAllowed();
+  }
+  private async withPhonePolicy<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",
+        [localUnverifiedPhoneTransferAllowed() ? "true" : "false"],
+      );
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   @Post("quote-review")
   @HttpCode(200)
   async quote(@Req() req: Request) {
     const actor = await authenticatedAccount(this.db, req, "agent"),
       b = req.body ?? {};
-    const {
-      rows: [r],
-    } = await this.db.query(
-      "SELECT npay_private.mobile_wallet_quote($1,$2,$3,$4) AS item",
-      [
-        actor.id,
-        ref(b.customerId),
-        ref(b.beneficiaryId),
-        amount(b.amountMinor),
-      ],
-    );
+    const r = await this.withPhonePolicy(async (client) => {
+      const { rows: [row] } = await client.query(
+        "SELECT npay_private.mobile_wallet_quote($1,$2,$3,$4) AS item",
+        [actor.id, ref(b.customerId), ref(b.beneficiaryId), amount(b.amountMinor)],
+      );
+      return row;
+    });
     if (!r.item)
       throw new HttpException("Selected recipient unavailable.", 404);
     return r.item;
@@ -77,7 +95,7 @@ export class AgentRequestsController {
       b.revision > 2147483647
     )
       throw new HttpException("Refresh the recipient revision.", 400);
-    const result = await this.db.query(
+    const result = await this.withPhonePolicy((client) => client.query(
       `WITH snapshot AS (SELECT npay_private.mobile_wallet_quote($1,$2,$3,$4) AS v)
       INSERT INTO npay_app.mobile_wallet_drafts AS d(id,account_id,customer_id,beneficiary_id,amount_minor,beneficiary_version,route)
       SELECT $5,$1,$2,$3,$4,$6,v->>'route' FROM snapshot WHERE v->>'customerEligible'='true' AND v->>'restricted'='false' AND (v->>'revision')::integer=$6
@@ -85,7 +103,7 @@ export class AgentRequestsController {
       (excluded.account_id,excluded.customer_id,excluded.beneficiary_id,excluded.amount_minor,excluded.beneficiary_version)
       RETURNING id`,
       [actor.id, customer, beneficiary, minor, key, b.revision],
-    );
+    ));
     if (!result.rowCount)
       throw new HttpException(
         "Check customer eligibility, account access and the current recipient revision before saving.",

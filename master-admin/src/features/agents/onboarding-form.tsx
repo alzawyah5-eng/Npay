@@ -3,6 +3,7 @@ import { NpayLoader } from "../workspace/npay-loader";
 import { translated } from "../workspace/labels";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Account, adminRequest } from "../accounts/api";
+import { DateWheelField } from "../workspace/date-wheel-field";
 
 const steps = [
   "Personal information",
@@ -37,6 +38,8 @@ export function OnboardingForm({ onCreated, onDismiss }: Props) {
     [busy, setBusy] = useState(false);
   const [email, setEmail] = useState(""),
     [error, setError] = useState("");
+  const [idExpiry, setIdExpiry] = useState("");
+  const [licenseExpiry, setLicenseExpiry] = useState("");
   const saving = useRef(false);
   const last = step === steps.length - 1;
 
@@ -59,6 +62,9 @@ export function OnboardingForm({ onCreated, onDismiss }: Props) {
     )) {
       const value = input.value.trim();
       input.setCustomValidity("");
+      if (input.dataset.dateWheel === "true" && !input.value.trim()) {
+        input.setCustomValidity("Choose a date from the date picker.");
+      }
       if (
         input.name === "emiratesId" &&
         value &&
@@ -179,7 +185,7 @@ export function OnboardingForm({ onCreated, onDismiss }: Props) {
           </label>
           <label>
             {labelFor("Emirates ID expiry date")}
-            <input name="idExpiry" type="date" required />
+            <DateWheelField name="idExpiry" value={idExpiry} onChange={setIdExpiry} required ariaLabel={labelFor("Emirates ID expiry date")} />
           </label>
           <label>
             {labelFor("Address")}
@@ -197,7 +203,7 @@ export function OnboardingForm({ onCreated, onDismiss }: Props) {
           </label>
           <label>
             {labelFor("Trade license expiry date")}
-            <input name="licenseExpiry" type="date" required />
+            <DateWheelField name="licenseExpiry" value={licenseExpiry} onChange={setLicenseExpiry} required ariaLabel={labelFor("Trade license expiry date")} />
           </label>
           <label>
             {labelFor("Business address")}

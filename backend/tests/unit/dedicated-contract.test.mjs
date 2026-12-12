@@ -36,7 +36,10 @@ test('serialization retries start fresh transactions, ambiguous commit failures 
   }
   const work=c=>c.query('local operation');
   await Persistence.prototype.withConnection.call({pool:fixture('40001',false)},work);
-  assert.deepEqual(traces,[['BEGIN','local operation','COMMIT','ROLLBACK'],['BEGIN','local operation','COMMIT']]);
+  assert.deepEqual(traces,[
+    ['BEGIN',"SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",'local operation','COMMIT','ROLLBACK'],
+    ['BEGIN',"SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",'local operation','COMMIT']
+  ]);
   assert.deepEqual(released,[false,false]);
   await assert.rejects(Persistence.prototype.withConnection.call({pool:fixture('08006',true)},work),{code:'08006'});
   assert.equal(traces.length,3);assert.equal(released.at(-1),true);

@@ -85,18 +85,38 @@ export class AccountsController implements OnModuleInit {
     const matches=await matchesPassword(password,row?.password_hash??this.dummy);
     if(!row||!matches||(isWeb(req)&&row.role!=='admin'))throw invalid('Invalid email or password.',401);
     const token=randomBytes(32).toString('base64url');
+    const refreshToken=!isWeb(req)&&row.role==='agent'&&req.body?.refreshSession===true
+      ?randomBytes(32).toString('base64url'):undefined;
     const db=await this.pool.connect();
     try{
       await db.query('BEGIN');
       const locked=await db.query('SELECT id FROM npay_app.accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE',[row.id,row.password_hash]);
       if(!locked.rowCount)throw invalid('Sign in again.',401);
       if(row.role==='agent')await verifyAgentFactor(db,row.id,this.encryptionKey,req.body?.code);
-      await db.query("INSERT INTO npay_app.sessions(token_digest,account_id,channel,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')",[digest(token),row.id,channel(req)]);
+      await db.query(`INSERT INTO npay_app.sessions(token_digest,account_id,channel,expires_at,refresh_digest,refresh_until)
+        VALUES ($1,$2,$3,now()+CASE WHEN $4::bytea IS NULL THEN interval '8 hours' ELSE interval '15 minutes' END,
+          $4,CASE WHEN $4::bytea IS NOT NULL THEN now()+interval '30 days' END)`,
+        [digest(token),row.id,channel(req),refreshToken?digest(refreshToken):null]);
       await db.query('COMMIT');
     }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
     const principal={id:row.id,name:row.name,email:row.email,role:row.role};
     if(isWeb(req)){res.cookie(cookie,token,{...cookieOptions,maxAge:8*3600000});return {principal};}
-    return {principal,token};
+    res.set('Cache-Control','no-store');
+    return {principal,token,refreshToken};
+  }
+  @Post('refresh') @HttpCode(200)
+  async refresh(@Req() req:Request,@Res({passthrough:true}) res:Response){
+    channelGuard(req);
+    const presented=req.body?.refreshToken;
+    if(isWeb(req)||typeof presented!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(presented))throw invalid('Sign in again.',401);
+    const token=randomBytes(32).toString('base64url'),refreshToken=randomBytes(32).toString('base64url');
+    const result=await this.pool.query(`UPDATE npay_app.sessions s
+      SET token_digest=$2,refresh_digest=$3,expires_at=least(refresh_until,now()+interval '15 minutes')
+      FROM npay_app.accounts a WHERE s.account_id=a.id AND a.role='agent' AND s.channel='mobile'
+      AND refresh_digest=$1 AND refresh_until>clock_timestamp()`,[digest(presented),digest(token),digest(refreshToken)]);
+    if(!result.rowCount)throw invalid('Sign in again.',401);
+    res.set('Cache-Control','no-store');
+    return {token,refreshToken};
   }
   @Get('me') me(@Req() req:Request){return this.actor(req);}
   @Post('logout') @HttpCode(200)

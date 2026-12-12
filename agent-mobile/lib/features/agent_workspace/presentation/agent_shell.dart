@@ -15,8 +15,6 @@ import '../../wallet/bloc/top_up_cubit.dart';
 import '../../wallet/presentation/top_up_page.dart';
 import '../../transfers/bloc/transfer_cubit.dart';
 import '../../transfers/presentation/country_page.dart';
-import '../../transfers/data/finxplor_repository.dart';
-import '../../transfers/presentation/finxplor_page.dart';
 import '../data/agent_workspace_repository.dart';
 import '../bloc/workspace_cubit.dart';
 import 'workspace_widgets.dart';
@@ -36,13 +34,6 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
   late final repo = AgentWorkspaceRepository(accounts.api);
   late final workspace = WorkspaceCubit(repo);
   late final transfers = TransferCubit();
-  Future<dynamic>? walletDrafts;
-  late final fx = FinxplorRepository(accounts.api);
-  late Future<List<SandboxDraft>> drafts = loadDrafts();
-  Future<List<SandboxDraft>> loadDrafts() async {
-    final data = await accounts.api.request('mobile/finxplor/drafts');
-    return [for (final r in data['drafts'] ?? []) SandboxDraft(r)];
-  }
 
   @override
   void initState() {
@@ -67,8 +58,6 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
   Future<void> refresh() async {
     setState(() {
       generation++;
-      walletDrafts = null;
-      drafts = loadDrafts()..ignore();
     });
     await workspace.refresh();
   }
@@ -105,7 +94,6 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
     t('Customers', 'العملاء'),
     t('Transfers', 'التحويلات'),
     t('Wallet', 'المحفظة'),
-    t('Profile', 'الملف'),
   ][i];
   @override
   Widget build(
@@ -140,416 +128,463 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
               Icons.people_outline,
               Icons.swap_horiz,
               Icons.account_balance_wallet_outlined,
-              Icons.person_outline,
             ].indexed)
               NavigationDestination(icon: Icon(icon), label: label(i)),
           ],
         ),
-        body: tab == 4
-            ? _Profile(widget.account, repo, embedded: true)
-            : SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: RefreshIndicator.noSpinner(
-                      onRefresh: refresh,
-                      child: ListView(
-                        key: PageStorageKey(tab),
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                        children: [
-                          Text(
-                            tab == 0 ? widget.account.name : label(tab),
-                            style: Theme.of(c).textTheme.headlineMedium,
-                          ),
-                          if (s.error != null)
-                            RecordPanel(
-                              icon: Icons.cloud_off,
-                              title: t(
-                                'Workspace could not refresh',
-                                'تعذر تحديث مساحة العمل',
-                              ),
-                              subtitle: s.error,
-                              action: refresh,
-                            ),
-                          if (s.loading) const NpayLoader(),
-                          if (tab == 0 || tab == 3) ...[
-                            const SizedBox(height: 12),
-                            _Balance(
-                              wallet,
-                              s.summary?['asOf'],
-                              s.error != null,
-                            ),
-                            if (s.current && wallet == null)
-                              Text(
-                                t(
-                                  'Ask your administrator for a private activation reference to open your AED wallet.',
-                                  'اطلب من المسؤول مرجع التفعيل الخاص لفتح محفظتك بالدرهم.',
-                                ),
-                              ),
-                            if (wallet?['restricted'] == true)
-                              Text(
-                                t(
-                                  'Your wallet is restricted. Contact your administrator.',
-                                  'محفظتك مقيدة. تواصل مع مسؤولك.',
-                                ),
-                              ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                FilledButton.icon(
-                                  onPressed: current ? send : null,
-                                  icon: const Icon(Icons.north_east),
-                                  label: Text(t('Send money', 'إرسال أموال')),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed:
-                                      s.current && wallet?['restricted'] != true
-                                      ? topup
-                                      : null,
-                                  icon: const Icon(Icons.add),
-                                  label: Text(t('Wallet top-up', 'طلب تعبئة')),
-                                ),
-                              ],
-                            ),
-                          ],
-                          if (tab == 0) ...[
-                            SectionHeading(t('Pending work', 'قيد المتابعة')),
-                            RecordPanel(
-                              icon: Icons.badge_outlined,
-                              title: t('Customer reviews', 'مراجعات العملاء'),
-                              subtitle:
-                                  wallet?['pendingCustomers']?.toString() ??
-                                  '—',
-                              action: () => setState(() => tab = 1),
-                            ),
-                            RecordPanel(
-                              icon: Icons.account_balance_wallet_outlined,
-                              title: t('Top-up requests', 'طلبات التعبئة'),
-                              subtitle:
-                                  s.summary?['pendingTopups']?.toString() ??
-                                  '—',
-                              action: () => setState(() => tab = 3),
-                            ),
-                            if (current)
-                              OutlinedButton.icon(
-                                onPressed: register,
-                                icon: const Icon(Icons.person_add_alt),
-                                label: Text(
-                                  repo.registrationDrafts.containsKey('new')
-                                      ? t(
-                                          'Resume customer draft',
-                                          'متابعة مسودة العميل',
-                                        )
-                                      : t('New customer', 'عميل جديد'),
-                                ),
-                              ),
-                            SectionHeading(
-                              t('Recent transfer drafts', 'آخر مسودات التحويل'),
-                            ),
-                            draftList(3),
-                            SectionHeading(
-                              t('Recent transfers', 'أحدث التحويلات'),
-                            ),
-                            RecordList(
-                              repo,
-                              'transfers',
-                              transferTile,
-                              key: ValueKey('recent-$generation'),
-                              empty: t(
-                                'No recorded transfers yet.',
-                                'لا توجد تحويلات مسجلة.',
-                              ),
-                              previewLimit: 3,
-                            ),
-                          ],
-                          if (tab == 1) ...[
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: current ? register : null,
-                              icon: const Icon(Icons.person_add_alt),
-                              label: Text(
-                                repo.registrationDrafts.containsKey('new')
-                                    ? t(
-                                        'Resume customer draft',
-                                        'متابعة مسودة العميل',
-                                      )
-                                    : t('New customer', 'عميل جديد'),
-                              ),
-                            ),
-                            SectionHeading(
-                              t('Customer directory', 'دليل العملاء'),
-                            ),
-                            RecordList(
-                              repo,
-                              'customers',
-                              customerTile,
-                              key: ValueKey('customers-$generation'),
-                              empty: t(
-                                'No customers registered yet.',
-                                'لم يسجل أي عميل بعد.',
-                              ),
-                              search: true,
-                            ),
-                          ],
-                          if (tab == 2) ...[
-                            FilledButton.icon(
-                              onPressed: current
-                                  ? () => open(CustomerWalletTransfer(repo))
-                                  : null,
-                              icon: const Icon(Icons.person_outline),
-                              label: Text(
-                                t('Transfer for a customer', 'تحويل لعميل'),
-                              ),
-                            ),
-                            SectionHeading(
-                              t(
-                                'Customer wallet drafts',
-                                'مسودات محافظ العملاء',
-                              ),
-                            ),
-                            FutureBuilder(
-                              future: walletDrafts ??= repo.api.request(
-                                'mobile/agent-requests/drafts',
-                              ),
-                              builder: (c, s) {
-                                if (s.hasError) {
-                                  return TextButton(
-                                    onPressed: refresh,
-                                    child: Text(
-                                      t(
-                                        'Retry wallet drafts',
-                                        'إعادة تحميل المسودات',
-                                      ),
-                                    ),
-                                  );
-                                }
-                                if (!s.hasData) {
-                                  return const NpayLoader();
-                                }
-                                final list = List<WorkspaceRow>.from(
-                                  s.data['items'] ?? [],
-                                );
-                                if (list.isEmpty) {
-                                  return Text(
-                                    t(
-                                      'No saved customer wallet drafts.',
-                                      'لا توجد مسودات محفوظة.',
-                                    ),
-                                  );
-                                }
-                                return Column(
-                                  children: [
-                                    for (final d in list)
-                                      RecordPanel(
-                                        icon: Icons.edit_note,
-                                        title: money(d['amountMinor']),
-                                        subtitle:
-                                            '${d['route']} · ${stamp(d['createdAt'])}',
-                                        action: () => open(
-                                          CustomerWalletTransfer(
-                                            repo,
-                                            saved: d,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                            SectionHeading(
-                              t('Sandbox requests', 'طلبات الاختبار'),
-                            ),
-                            draftList(50),
-                            SectionHeading(
-                              t(
-                                'Recorded transfers & receipts',
-                                'التحويلات والإيصالات',
-                              ),
-                            ),
-                            TextButton.icon(
-                              icon: const Icon(Icons.tune),
-                              label: Text(
-                                '${t('Filters', 'عوامل التصفية')} (${filters.length})',
-                              ),
-                              onPressed: () async {
-                                final selected =
-                                    await showDialog<Map<String, String>>(
-                                      context: c,
-                                      builder: (_) => TransferFilters(filters),
-                                    );
-                                if (mounted && selected != null) {
-                                  setState(() => filters = selected);
-                                }
-                              },
-                            ),
-                            RecordList(
-                              repo,
-                              'transfers',
-                              transferTile,
-                              filters: filters,
-                              key: ValueKey(
-                                'transfers-$generation-${filters.toString()}',
-                              ),
-                              empty: t(
-                                'No recorded transfers yet.',
-                                'لا توجد تحويلات مسجلة.',
-                              ),
-                              search: true,
-                            ),
-                          ],
-                          if (tab == 3) ...[
-                            SectionHeading(t('Top-up history', 'سجل التعبئة')),
-                            RecordList(
-                              repo,
-                              'topups',
-                              topupTile,
-                              key: ValueKey('topups-$generation'),
-                              empty: t(
-                                'No top-up requests.',
-                                'لا توجد طلبات تعبئة.',
-                              ),
-                            ),
-                            SectionHeading(t('Ledger entries', 'قيود المحفظة')),
-                            RecordList(
-                              repo,
-                              'entries',
-                              entryTile,
-                              key: ValueKey('entries-$generation'),
-                              empty: t(
-                                'No posted wallet entries.',
-                                'لا توجد قيود مرحلة.',
-                              ),
-                            ),
-                            SectionHeading(
-                              t('Commission accruals', 'العمولات المستحقة'),
-                            ),
-                            RecordList(
-                              repo,
-                              'commissions',
-                              commissionTile,
-                              key: ValueKey('commissions-$generation'),
-                              empty: t(
-                                'No commission accruals.',
-                                'لا توجد عمولات مستحقة.',
-                              ),
-                            ),
-                          ],
-                        ],
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: RefreshIndicator(
+                color: green,
+                backgroundColor: Colors.white,
+                onRefresh: refresh,
+                child: ListView(
+                  key: PageStorageKey(tab),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  children: [
+                    if (tab == 0)
+                      _HomeGreeting(name: widget.account.name)
+                    else ...[
+                      Text(
+                        label(tab),
+                        style: Theme.of(c).textTheme.headlineMedium,
                       ),
+                      if (tab == 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            t(
+                              'Assigned customers only',
+                              'العملاء المعيّنون فقط',
+                            ),
+                          ),
+                        ),
+                      if (tab == 2)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            t(
+                              'Your assigned transfer history',
+                              'سجل التحويلات المعيّنة لك',
+                            ),
+                          ),
+                        ),
+                      if (tab == 3)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            t(
+                              'Your allocated spending capacity',
+                              'سعة الإنفاق المخصصة لك',
+                            ),
+                          ),
+                        ),
+                    ],
+                    if (s.error != null)
+                      RecordPanel(
+                        icon: Icons.cloud_off,
+                        title: t(
+                          'Workspace could not refresh',
+                          'تعذر تحديث مساحة العمل',
+                        ),
+                        subtitle: s.error,
+                        action: refresh,
+                      ),
+                    if (s.loading) const NpayLoader(),
+                    if (tab == 0 || tab == 3) ...[
+                      const SizedBox(height: 12),
+                      _Balance(wallet, s.summary?['asOf'], s.error != null),
+                      if (s.current && wallet == null)
+                        Text(
+                          t(
+                            'Ask your administrator for a private activation reference to open your AED wallet.',
+                            'اطلب من المسؤول مرجع التفعيل الخاص لفتح محفظتك بالدرهم.',
+                          ),
+                        ),
+                      if (wallet?['restricted'] == true)
+                        Text(
+                          t(
+                            'Your wallet is restricted. Contact your administrator.',
+                            'محفظتك مقيدة. تواصل مع مسؤولك.',
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      if (tab == 0) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: current ? send : null,
+                            icon: const Icon(Icons.swap_horiz),
+                            label: Text(t('Send money', 'إرسال أموال')),
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: current ? register : null,
+                            icon: const Icon(Icons.person_add_alt_1),
+                            label: Text(
+                              repo.registrationDrafts.containsKey('new')
+                                  ? t(
+                                      'Continue customer registration',
+                                      'متابعة تسجيل العميل',
+                                    )
+                                  : t('New customer', 'عميل جديد'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        _WorkspaceAction(
+                          icon: Icons.add_circle_outline,
+                          title: t('Request top-up', 'طلب تعبئة'),
+                          subtitle: t(
+                            'Request additional wallet capacity.',
+                            'اطلب سعة إضافية للمحفظة.',
+                          ),
+                          onTap: s.current && wallet?['restricted'] != true
+                              ? topup
+                              : null,
+                        ),
+                      ] else
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed:
+                                s.current && wallet?['restricted'] != true
+                                ? topup
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline),
+                            label: Text(t('Request top-up', 'طلب تعبئة')),
+                          ),
+                        ),
+                    ],
+                    if (tab == 0) ...[
+                      if ((wallet?['pendingCustomers'] ?? 0) != 0 ||
+                          (s.summary?['pendingTopups'] ?? 0) != 0) ...[
+                        SectionHeading(t('Pending work', 'قيد المتابعة')),
+                        if ((wallet?['pendingCustomers'] ?? 0) != 0)
+                          _WorkspaceAction(
+                            icon: Icons.schedule_outlined,
+                            title: t(
+                              'KYC review pending',
+                              'مراجعة الهوية معلّقة',
+                            ),
+                            subtitle:
+                                '${wallet?['pendingCustomers']} ${t('customer(s) awaiting review', 'عميل بانتظار المراجعة')}',
+                            onTap: () => setState(() => tab = 1),
+                          ),
+                        if ((s.summary?['pendingTopups'] ?? 0) != 0)
+                          _WorkspaceAction(
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: t('Top-up requests', 'طلبات التعبئة'),
+                            subtitle:
+                                '${s.summary?['pendingTopups']} ${t('request(s)', 'طلبات')}',
+                            onTap: () => setState(() => tab = 3),
+                          ),
+                      ],
+                    ],
+                    if (tab == 1) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: current ? register : null,
+                        icon: const Icon(Icons.person_add_alt),
+                        label: Text(
+                          repo.registrationDrafts.containsKey('new')
+                              ? t(
+                                  'Resume customer draft',
+                                  'متابعة مسودة العميل',
+                                )
+                              : t('New customer', 'عميل جديد'),
+                        ),
+                      ),
+                      SectionHeading(t('Customer directory', 'دليل العملاء')),
+                      RecordList(
+                        repo,
+                        'customers',
+                        customerTile,
+                        key: ValueKey('customers-$generation'),
+                        empty: t(
+                          'No customers registered yet.',
+                          'لم يسجل أي عميل بعد.',
+                        ),
+                        search: true,
+                      ),
+                    ],
+                    if (tab == 2) ...[
+                      const SizedBox(height: 10),
+                      RecordList(
+                        repo,
+                        'transfers',
+                        transferTile,
+                        filters: filters,
+                        key: ValueKey(
+                          'transfers-$generation-${filters.toString()}',
+                        ),
+                        empty: t(
+                          'No recorded transfers yet.',
+                          'Ù„Ø§ ØªÙˆØ¬Ø¯ ØªØ­ÙˆÙŠÙ„Ø§Øª Ù…Ø³Ø¬Ù„Ø©.',
+                        ),
+                        search: true,
+                        searchHint: t('Search reference', 'ابحث عن المرجع'),
+                        searchHeader: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Card(
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor: leaf,
+                                    foregroundColor: green,
+                                    child: const Icon(Icons.filter_list),
+                                  ),
+                                  title: Text(t('Filters', 'عوامل التصفية')),
+                                  subtitle: Text(
+                                    filters.isEmpty
+                                        ? t(
+                                            'Date, status, customer and route',
+                                            'التاريخ والحالة والعميل والمسار',
+                                          )
+                                        : t(
+                                            '${filters.length} filters applied',
+                                            'تم تطبيق ${filters.length} عوامل تصفية',
+                                          ),
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () async {
+                                    final selected =
+                                        await showDialog<Map<String, String>>(
+                                          context: c,
+                                          builder: (_) =>
+                                              TransferFilters(filters),
+                                        );
+                                    if (mounted && selected != null) {
+                                      setState(() => filters = selected);
+                                    }
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton(
+                                  onPressed: current
+                                      ? () => open(CustomerWalletTransfer(repo))
+                                      : null,
+                                  child: Text(t('New transfer', 'تحويل جديد')),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SectionHeading(
+                                t('Recent transfer', 'أحدث التحويلات'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (tab == 3) ...[
+                      SectionHeading(t('Top-up requests', 'طلبات التعبئة')),
+                      RecordList(
+                        repo,
+                        'topups',
+                        topupTile,
+                        key: ValueKey('topups-$generation'),
+                        empty: t('No top-up requests.', 'لا توجد طلبات تعبئة.'),
+                      ),
+                      SectionHeading(
+                        t('Recent ledger activity', 'أحدث حركات المحفظة'),
+                      ),
+                      RecordList(
+                        repo,
+                        'entries',
+                        entryTile,
+                        key: ValueKey('wallet-activity-$generation'),
+                        empty: t(
+                          'No recent wallet activity.',
+                          'لا توجد حركات حديثة للمحفظة.',
+                        ),
+                        previewLimit: 5,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+  Widget customerTile(BuildContext c, RowData r) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+        leading: const CircleAvatar(
+          backgroundColor: leaf,
+          foregroundColor: green,
+          child: Icon(Icons.people_outline),
+        ),
+        title: Text(
+          r['displayName'] is String && (r['displayName'] as String).isNotEmpty
+              ? r['displayName'] as String
+              : 'UIN ending ${r['uinSuffix'] ?? '—'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(titleCase(r['status'] ?? 'DRAFT')),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          if (r['status'] == 'CHANGES_REQUIRED' && r['caseId'] is String) {
+            try {
+              final revision = await repo.customerRevision(
+                r['caseId'] as String,
+              );
+              if (!c.mounted) return;
+              await open(
+                CustomerRegistration(
+                  repo,
+                  revision: r['caseId'] as String,
+                  revisionData: revision,
+                ),
+              );
+            } catch (e) {
+              if (c.mounted) {
+                ScaffoldMessenger.of(
+                  c,
+                ).showSnackBar(SnackBar(content: Text(errorText(e))));
+              }
+            }
+            return;
+          }
+          if (r['status'] == 'REJECTED') {
+            try {
+              final detail = await repo.customerDetail(r['caseId'] as String);
+              if (!c.mounted) return;
+              await showDialog<void>(
+                context: c,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Customer onboarding status'),
+                  content: Text(
+                    '${titleCase((detail['status'] ?? r['status'] ?? 'PENDING').toString())}'
+                    '${(detail['decisionReason'] ?? '').toString().trim().isEmpty ? '' : '\n\n${detail['decisionReason']}'}'
+                    '${detail['status'] == 'REJECTED' ? '\n\nThis case is closed. Contact compliance before creating another application.' : '\n\nTransfers are available after compliance approves the customer.'}',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Close'),
                     ),
-                  ),
+                  ],
                 ),
-              ),
-      );
-    },
-  );
-  Widget draftList(int limit) => FutureBuilder<List<SandboxDraft>>(
-    future: drafts,
-    builder: (c, s) {
-      if (s.hasError) {
-        return RecordPanel(
-          icon: Icons.refresh,
-          title: t('Reload transfer drafts', 'إعادة تحميل المسودات'),
-          action: refresh,
-        );
-      }
-      if (!s.hasData) return const NpayLoader();
-      if (s.data!.isEmpty) {
-        return Text(t('No saved sandbox drafts.', 'لا توجد مسودات محفوظة.'));
-      }
-      return Column(
-        children: [
-          for (final d in s.data!.take(limit))
-            RecordPanel(
-              icon: Icons.swap_horiz,
-              title: d.receive,
-              subtitle: '${d.method} · ${titleCase(d.review ?? 'DRAFT')}',
-              action: () => open(
-                Scaffold(
-                  appBar: AppBar(
-                    title: Text(t('Transfer details', 'تفاصيل التحويل')),
-                  ),
-                  body: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [DraftSummary(d), ReadinessButton(fx, d)],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    },
-  );
-  Widget customerTile(BuildContext c, RowData r) => RecordPanel(
-    icon: Icons.person_outline,
-    title: 'UIN ending ${r['uinSuffix']}',
-    subtitle: titleCase(r['status'] ?? 'DRAFT'),
-    action: () => open(CustomerWalletTransfer(repo, customer: r)),
-  );
-  Widget transferTile(BuildContext c, RowData r) => RecordPanel(
-    icon: Icons.receipt_long,
-    title: money(r['receiveMinor'], r['currency']),
-    subtitle: '${titleCase(r['status'])} · ${stamp(r['createdAt'])}',
-    action: () async {
-      Map timeline;
-      try {
-        timeline = await accounts.api.request(
-          'mobile/workspace/transfers/${r['id']}/timeline',
-        );
-      } catch (e) {
-        if (c.mounted) {
-          ScaffoldMessenger.of(
-            c,
-          ).showSnackBar(SnackBar(content: Text(errorText(e))));
-        }
-        return;
-      }
-      if (!c.mounted) return;
-      await details(
-        c,
-        t('Transfer details', 'تفاصيل التحويل'),
-        {
-          'Reference': r['id'],
-          'Status': titleCase(r['status']),
-          'Quoted debit': money(r['debitMinor']),
-          'Service fee': money(r['feeMinor']),
-          if (r['receiptId'] != null) ...{
-            'Receipt': r['receiptId'],
-            'Recorded amount': money(r['receiptMinor'], r['receiptCurrency']),
-            'Journal': r['journalId'],
-          },
-          for (final event in timeline['events'] ?? [])
-            '${event['version']} · ${titleCase(event['state'])}': stamp(
-              event['at'],
-            ),
+              );
+            } catch (e) {
+              if (c.mounted) {
+                ScaffoldMessenger.of(
+                  c,
+                ).showSnackBar(SnackBar(content: Text(errorText(e))));
+              }
+            }
+            return;
+          }
+          await open(CustomerWalletTransfer(repo, customer: r));
         },
-        action: r['receiptId'] == null
-            ? OutlinedButton.icon(
-                icon: const Icon(Icons.support_agent),
-                label: Text(
-                  t('Ask about this transfer', 'استفسر عن هذا التحويل'),
-                ),
-                onPressed: () {
-                  Navigator.pop(c);
-                  open(SupportPage(accounts.api, reference: r['id']));
-                },
-              )
-            : OutlinedButton.icon(
-                icon: const Icon(Icons.ios_share_outlined),
-                label: Text(
-                  t('Preview and share receipt', 'معاينة ومشاركة الإيصال'),
-                ),
-                onPressed: () {
-                  Navigator.pop(c);
-                  open(ReceiptPreview(r));
-                },
-              ),
-      );
-    },
+      ),
+    ),
   );
+  Widget transferTile(BuildContext c, RowData r) {
+    final status = (r['status'] ?? '').toString();
+    final uncertain = status == 'OUTCOME_UNKNOWN';
+    final country = switch (r['currency']) {
+      'BDT' => 'Bangladesh',
+      'PHP' => 'Philippines',
+      'PKR' => 'Pakistan',
+      'INR' => 'India',
+      _ => 'International',
+    };
+    final method = switch (r['currency']) {
+      'BDT' => 'bKash',
+      'PHP' => 'GCash',
+      'PKR' => 'Bank transfer',
+      'INR' => 'Bank transfer / UPI',
+      _ => 'Transfer',
+    };
+    final stateLabel = uncertain
+        ? t(
+            'Status uncertain · Checking outcome',
+            'الحالة غير مؤكدة · جارٍ التحقق',
+          )
+        : titleCase(status);
+    return RecordPanel(
+      icon: uncertain ? Icons.warning_amber_rounded : Icons.swap_horiz,
+      title: '$country · $method',
+      subtitle: '${r['id']} · ${money(r['debitMinor'])}\n$stateLabel',
+      subtitleColor: uncertain ? const Color(0xff8a5a00) : null,
+      action: () async {
+        Map timeline;
+        try {
+          timeline = await accounts.api.request(
+            'mobile/workspace/transfers/${r['id']}/timeline',
+          );
+        } catch (e) {
+          if (c.mounted) {
+            ScaffoldMessenger.of(
+              c,
+            ).showSnackBar(SnackBar(content: Text(errorText(e))));
+          }
+          return;
+        }
+        if (!c.mounted) return;
+        await details(
+          c,
+          t('Transfer details', 'تفاصيل التحويل'),
+          {
+            'Reference': r['id'],
+            'Status': titleCase(r['status']),
+            'Quoted debit': money(r['debitMinor']),
+            'Service fee': money(r['feeMinor']),
+            if (r['receiptId'] != null) ...{
+              'Receipt': r['receiptId'],
+              'Recorded amount': money(r['receiptMinor'], r['receiptCurrency']),
+              'Journal': r['journalId'],
+            },
+            for (final event in timeline['events'] ?? [])
+              '${event['version']} · ${titleCase(event['state'])}': stamp(
+                event['at'],
+              ),
+          },
+          action: r['receiptId'] == null
+              ? OutlinedButton.icon(
+                  icon: const Icon(Icons.support_agent),
+                  label: Text(
+                    t('Ask about this transfer', 'استفسر عن هذا التحويل'),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    open(SupportPage(accounts.api, reference: r['id']));
+                  },
+                )
+              : OutlinedButton.icon(
+                  icon: const Icon(Icons.ios_share_outlined),
+                  label: Text(
+                    t('Preview and share receipt', 'معاينة ومشاركة الإيصال'),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    open(ReceiptPreview(r));
+                  },
+                ),
+        );
+      },
+    );
+  }
+
   Widget topupTile(BuildContext c, RowData r) => RecordPanel(
     icon: Icons.add_card_outlined,
     title: money(r['amountMinor']),
@@ -564,30 +599,85 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
     }),
   );
   Widget entryTile(BuildContext c, RowData r) => RecordPanel(
-    icon: Icons.book_outlined,
-    title: money(r['amountMinor']),
-    subtitle: titleCase(r['code']),
-    action: () => details(c, t('Ledger entry', 'قيد المحفظة'), {
-      'Entry': r['id'],
+    icon: Icons.account_balance_wallet_outlined,
+    title: switch (r['code']) {
+      'AGENT_AVAILABLE' =>
+        (r['amountMinor']?.toString().startsWith('-') ?? false)
+            ? t('Capacity recovered', 'تم استرداد السعة')
+            : t('Allocation posted', 'تم ترحيل التخصيص'),
+      'AGENT_RESERVED' => t('Transfer reserved', 'تم حجز التحويل'),
+      'CAPACITY_CONSUMED' => t('Transfer settled', 'تم تسوية التحويل'),
+      _ => titleCase(r['code']),
+    },
+    subtitle: '${money(r['amountMinor'])} · ${stamp(r['createdAt'])}',
+    action: () => details(c, t('Wallet activity', 'حركة المحفظة'), {
       'Journal': r['journalId'],
-      'Posted': stamp(r['createdAt']),
+      'Account': titleCase(r['code']),
+      'Date': stamp(r['createdAt']),
       'Amount': money(r['amountMinor']),
-    }),
-  );
-  Widget commissionTile(BuildContext c, RowData r) => RecordPanel(
-    icon: Icons.percent,
-    title: money(r['amountMinor']),
-    subtitle: stamp(r['createdAt']),
-    action: () => details(c, t('Commission accrual', 'عمولة مستحقة'), {
-      'Reference': r['id'],
-      'Transfer': r['transferId'],
-      'Accrued': money(r['amountMinor']),
-      'Reversed': money(r['reversedMinor']),
     }),
   );
 }
 
 typedef RowData = Map<String, dynamic>;
+
+class _HomeGreeting extends StatelessWidget {
+  const _HomeGreeting({required this.name});
+  final String name;
+  @override
+  Widget build(BuildContext context) {
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? 'Good Morning'
+        : hour < 17
+        ? 'Good Afternoon'
+        : 'Good Evening';
+    return Padding(
+      padding: const EdgeInsets.only(top: 5, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$greeting, $name',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 3),
+          Text(tr(context, 'Npay · Agent workspace', 'Npay · مساحة الوكيل')),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkspaceAction extends StatelessWidget {
+  const _WorkspaceAction({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        leading: CircleAvatar(
+          backgroundColor: leaf,
+          foregroundColor: green,
+          child: Icon(icon, size: 20),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    ),
+  );
+}
 
 class _Balance extends StatelessWidget {
   const _Balance(this.wallet, this.asOf, this.stale);
@@ -613,14 +703,24 @@ class _Balance extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.account_balance_wallet_outlined,
-                color: Colors.white,
-                size: 20,
+              Container(
+                width: 3,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: const Color(0xffd7ae48),
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 9),
               Expanded(
-                child: Text(tr(c, 'Available capacity', 'الرصيد المتاح')),
+                child: Text(
+                  tr(c, 'AVAILABLE CAPACITY', 'السعة المتاحة'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .45,
+                  ),
+                ),
               ),
             ],
           ),
@@ -633,7 +733,8 @@ class _Balance extends StatelessWidget {
             ),
           ),
           Text(
-            '${tr(c, 'Reserved', 'محجوز')} · ${money(wallet?['reservedMinor'])}',
+            '${tr(c, 'Reserved', 'محجوز')} ${money(wallet?['reservedMinor'])}',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           if (asOf != null)
             Text(
@@ -647,8 +748,7 @@ class _Balance extends StatelessWidget {
 }
 
 class _Profile extends StatefulWidget {
-  const _Profile(this.account, this.repo, {this.embedded = false});
-  final bool embedded;
+  const _Profile(this.account, this.repo);
   final Account account;
   final AgentWorkspaceRepository repo;
   @override
@@ -660,9 +760,7 @@ class _ProfileState extends State<_Profile> {
   bool busy = false;
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: widget.embedded
-        ? null
-        : AppBar(title: Text(tr(c, 'Profile & support', 'الملف والدعم'))),
+    appBar: AppBar(title: Text(tr(c, 'Profile & support', 'الملف والدعم'))),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [

@@ -57,10 +57,10 @@ The built application is `build/windows/x64/runner/Release/npay_agent.exe`. To s
 
 ## Android
 
-Start the Npay backend on port 4100. From the Npay project root, run the mobile-only tunnel and keep it open while using the phone. The policy allows mobile API paths and the health check.
+From the Npay project root, start the local API and its restricted mobile tunnel with one command. Keep it running while using the phone. The tunnel policy allows only the API health check and mobile API paths.
 
 ```powershell
-ngrok http http://127.0.0.1:4100 --url=https://caramel-unrented-thank.ngrok-free.dev --traffic-policy-file=backend/infra/local/mobile-tunnel-policy.yml --inspect=false
+npm.cmd run dev:mobile
 ```
 
 Native Android and iOS builds use `https://caramel-unrented-thank.ngrok-free.dev/v1` by default. From `agent-mobile`, run:

@@ -30,6 +30,10 @@ const fund=(role,action,v,reason='NULL',minor=2000)=>"npay_private.dashboard_fun
 const review="(npay_private.dashboard_topups("+ad+",NULL,NULL)->'items'->0)";
 const evidence="npay_private.dashboard_topup_evidence("+ad+","+id('topup')+")";
 const verdict=(version,decision='APPROVED')=>"npay_private.dashboard_kyc("+[ad,proof('reviewer'),id('kyc'),version,"'"+decision+"'","'Fixture assessment'"].join(',')+")";
+const kycRequirementKeys=['profile_name','profile_phone','profile_emirates_id','profile_nationality','profile_residence','profile_date_of_birth','profile_issue_date','profile_expiry_date','profile_address','profile_occupation','front_document','back_document','government_id','aml_review','identity_match','sanctions_screening','phone_verification','consent'];
+const checklistPayload=(overrides={})=>JSON.stringify(Object.fromEntries(kycRequirementKeys.map(key=>[key,{result:overrides[key]??'PASS',reason:'Synthetic reviewer evidence'}]))).replaceAll("'","''");
+const checklistCall=(key,overrides={})=>`npay_private.dashboard_mobile_review_checklist(${ad},${proof('reviewer')},${id('kyc')},'${checklistPayload(overrides)}'::jsonb,'Synthetic compliance checklist','${key}'::uuid)`;
+const firstChecklistKey=randomUUID(),finalChecklistKey=randomUUID();
 const link="npay_private.dashboard_wallet_link("+ad+","+mobile+")";
 const direct=(who,op,amount,v)=>"npay_private.dashboard_allocation("+[ad,proof(who),link,id('allocation'),"'"+op+"'",amount,v].join(',')+")";
 const legacy=(who,op,amount,v)=>"npay_private.dashboard_allocation("+[ad,proof(who),link,id('legacyRecovery'),"'"+op+"'",amount,v].join(',')+")";
@@ -158,12 +162,20 @@ SELECT 'KYC_PROFILE:'||encode(p.profile_ciphertext,'hex')||':'||m.account_id||':
  FROM npay_private.dashboard_mobile_profile(${ad},${proof('reviewer')},${id('kyc')}) m
  JOIN npay_app.mobile_case_profiles p USING(account_id,request_id);
 SELECT npay_private.dashboard_mobile_review_evidence(${ad},${proof('reviewer')},${id('kyc')},true,true,true,true,true,true,'Synthetic mobile KYC review');
+SELECT ${checklistCall(firstChecklistKey,{profile_name:'REVIEW'})};
+SELECT ${checklistCall(firstChecklistKey,{profile_name:'REVIEW'})};
+${denied(checklistCall(firstChecklistKey),'unique_violation','KYC review idempotency key rejects changed payload')}
 ${priv}
 ${verify("(SELECT count(*) FROM npay.access_events a JOIN npay.kyc_documents d ON d.id=a.document_id WHERE d.case_id="+id('kyc')+" AND a.actor_id="+id('reviewer')+" AND a.purpose='COMPLIANCE_REVIEW')=2 AND (SELECT count(*) FROM npay.kyc_document_reviews WHERE case_id="+id('kyc')+")=2 AND (SELECT count(*) FROM npay.identity_checks WHERE case_id="+id('kyc')+" AND passed)=3",'Compliance opened both audited ID sides and recorded six bounded checks')}
 ${web}
 ${denied(verdict(2),'check_violation','Stale KYC version rejected')}
+${denied(verdict(1),'check_violation','A pending per-requirement review blocks approval')}
+SELECT ${checklistCall(finalChecklistKey)};
+SELECT ${checklistCall(finalChecklistKey)};
+${verify("(SELECT jsonb_array_length(history)=36 AND (SELECT count(DISTINCT entry->>'requirement') FROM jsonb_array_elements(history) entry WHERE entry->>'requirement'<>'overall_decision')=18 FROM npay_private.dashboard_kyc_review_state("+ad+",ARRAY["+id('kyc')+"]::uuid[]))",'Per-requirement statuses append without overwriting earlier review history')}
 ${verify(verdict(1)+"='APPROVED'",'Compliance decision verified and recorded')}
 ${verify(verdict(1)+"='APPROVED' AND NOT ("+read('customers')+"->'items'->0 ? 'encrypted_profile')",'Exact decision replay and masked directory')}
+${denied(checklistCall(randomUUID()),'check_violation','Closed KYC case rejects checklist edits and requires a new submission')}
 ${priv}
 ${verify("(SELECT count(*) FROM npay.kyc_decisions WHERE case_id="+id('kyc')+")=1 AND (SELECT count(*) FROM npay.allocation_notifications WHERE organization_id="+o+")=3",'Single durable decision and one notification per posted allocation')}
 SET CONSTRAINTS ALL IMMEDIATE;

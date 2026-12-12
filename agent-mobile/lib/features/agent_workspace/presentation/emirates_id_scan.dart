@@ -32,8 +32,9 @@ Map<String, String> emiratesIdSuggestions(String text) {
         for (var next = i + 1; next < lines.length && next <= i + 4; next++) {
           final candidate = lines[next].trim();
           if (_isLabel(candidate) || _isCardHeading(candidate)) continue;
-          if (_usableValue(candidate, requireLatin: requireLatin))
+          if (_usableValue(candidate, requireLatin: requireLatin)) {
             return candidate;
+          }
         }
       }
     }
@@ -158,18 +159,21 @@ bool _isCardHeading(String value) => RegExp(
 ).hasMatch(value.trim());
 
 String? _dateKind(String line) {
-  if (_hasLabel(line, ['date of birth', 'birth date', 'dob']))
+  if (_hasLabel(line, ['date of birth', 'birth date', 'dob'])) {
     return 'dateOfBirth';
-  if (_hasLabel(line, ['date of issue', 'issue date', 'issued']))
+  }
+  if (_hasLabel(line, ['date of issue', 'issue date', 'issued'])) {
     return 'issueDate';
+  }
   if (_hasLabel(line, [
     'date of expiry',
     'expiry date',
     'expiration',
     'expires',
     'expiry',
-  ]))
+  ])) {
     return 'expiryDate';
+  }
   return null;
 }
 
@@ -196,15 +200,17 @@ String? _toIsoDate(String value) {
       month == null ||
       day == null ||
       year < 1900 ||
-      year > 2100)
+      year > 2100) {
     return null;
+  }
   final date = DateTime.tryParse(
     '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}',
   );
   if (date == null ||
       date.year != year ||
       date.month != month ||
-      date.day != day)
+      date.day != day) {
     return null;
+  }
   return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

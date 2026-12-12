@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type RefObject,
 } from "react";
 import Image from "next/image";
 import { adminRequest } from "../accounts/api";
@@ -66,6 +67,11 @@ type Case = {
   disputedFields?: string[];
   documents: string[];
   checks: string[];
+  requirementResults?: Record<string, "PASS" | "FAIL" | "REVIEW" | "CORRECTION_REQUIRED">;
+  requirementHistory?: { id: string; requirement: string; result: string; reason: string; reviewedAt: string; actorId: string }[];
+  checklistStatus?: string;
+  correctionRequest?: { id: string; reason: string; sourceCaseId?: string; items: { type: "PROFILE_FIELD" | "DOCUMENT_SIDE"; key: string; reason?: string }[] } | null;
+  correctionResponseCaseId?: string | null;
 };
 type Item = Wallet | RequestRow | Customer | Case;
 export type Page = {
@@ -110,6 +116,7 @@ export function OperationalWorkspace({
     [problem, setProblem] = useState(""),
     [notice, inform] = useState("");
   const mutation = useRef(false);
+  const recoveryProof = useRef<HTMLInputElement>(null);
   function open(id: string | null, topUp = false, decision: FundingAction | null = null) {
     if (mutation.current) return;
     setStartWithTopUp(topUp);
@@ -118,7 +125,7 @@ export function OperationalWorkspace({
     setProblem("");
     inform("");
   }
-  async function submit(path: string, body: object, walletMovement = false) {
+  async function submit(path: string, body: object, walletMovement = false, keepSelection = false, onSuccess?: () => void) {
     if (mutation.current) return;
     mutation.current = true;
     save(true);
@@ -128,7 +135,8 @@ export function OperationalWorkspace({
         register + path,
         body,
       );
-      select(null);
+      onSuccess?.();
+      if (!keepSelection) select(null);
       const messages: Record<string, string> = {
         REQUESTED: t(
           "Request recorded. A different checker must approve it in Manage wallet.",
@@ -154,6 +162,32 @@ export function OperationalWorkspace({
       await read();
     } catch (e) {
       setProblem((e as Error).message);
+    } finally {
+      mutation.current = false;
+      save(false);
+    }
+  }
+  async function approveKyc(caseId: string, evidence: object, decision: object): Promise<boolean> {
+    if (mutation.current) return false;
+    mutation.current = true;
+    save(true);
+    setProblem("");
+    try {
+      // Persist the reviewed checklist first. The database decision routine
+      // independently validates its immutable review events and evidence.
+      await adminRequest(register + "kyc/" + caseId + "/evidence", evidence);
+      await adminRequest(register + "kyc/" + caseId + "/decision", decision);
+      select(null);
+      inform(t("Customer KYC approved.", "Customer KYC approved."));
+      await read();
+      return true;
+    } catch (e) {
+      setProblem((e as Error).message);
+      // Evidence recording and the final decision are separate database
+      // commands. Refresh after a failed decision so the reviewer sees any
+      // checklist evidence that was durably saved before the rejection.
+      await read();
+      return false;
     } finally {
       mutation.current = false;
       save(false);
@@ -351,14 +385,20 @@ export function OperationalWorkspace({
             {selected && page.recoveryRequests?.some((r) => r.id === selected) && (
               <Modal title={t("Approve recovery", "اعتماد الاسترداد")} close={() => open(null)}>
                 <p>{t("A different checker must approve this request. Approval moves the amount from the agent’s available wallet capacity back to Treasury in one ledger transaction.", "يجب أن يعتمد مراجع مختلف الطلب. ينقل الاعتماد المبلغ من رصيد الوكيل المتاح إلى الخزينة ضمن معاملة واحدة.")}</p>
-                <OperatorField role="checker" />
+                <OperatorField role="checker" inputRef={recoveryProof} />
                 {problem && <p className="error" role="alert">{problem}</p>}
                 <div className="actions">
                   <button onClick={() => open(null)}>{t("Cancel", "إلغاء")}</button>
                   <button className="primary" disabled={busy} onClick={(e) => {
-                    const input = (e.currentTarget.closest(".modal") ?? e.currentTarget.parentElement)?.querySelector<HTMLInputElement>('input[name="proof"]');
+                    e.preventDefault();
                     const r = page.recoveryRequests?.find((item) => item.id === selected);
-                    if (r && input?.value) void submit(`wallets/${r.walletAgentId}/allocations/${r.id}`, { action: "approve", version: r.version, operatorToken: input.value }, true);
+                    const operatorToken = recoveryProof.current?.value.trim();
+                    if (!operatorToken) {
+                      setProblem(t("Enter the checker session before approving this recovery.", "أدخل جلسة المراجع قبل اعتماد هذا الاسترداد."));
+                      recoveryProof.current?.focus();
+                      return;
+                    }
+                    if (r) void submit(`wallets/${r.walletAgentId}/allocations/${r.id}`, { action: "approve", version: r.version, operatorToken }, true);
                   }}>{t("Approve and recover", "اعتماد واسترداد")}</button>
                 </div>
               </Modal>
@@ -445,11 +485,14 @@ export function OperationalWorkspace({
       )}
       {section === "kyc" && kyc && (
         <CaseReview
+          key={kyc.id}
           row={kyc}
           close={() => open(null)}
+          openCase={(id)=>{open(id);void read();}}
           busy={busy}
           error={problem}
           submit={submit}
+          approveKyc={approveKyc}
         />
       )}
     </section>
@@ -463,28 +506,28 @@ type CommandProps = {
     path: string,
     body: object,
     walletMovement?: boolean,
+    keepSelection?: boolean,
+    onSuccess?: () => void,
   ) => Promise<void>;
+  approveKyc?: (caseId: string, evidence: object, decision: object) => Promise<boolean>;
 };
-function OperatorField({ role }: { role: string }) {
+function OperatorField({ role, inputRef }: { role: string; inputRef?: RefObject<HTMLInputElement | null> }) {
   const { t } = useLanguage();
   return (
     <label>
       {t("Ledger operator session", "جلسة مشغل السجل")} · {role}
       <input
+        ref={inputRef}
         name="proof"
         type="password"
         autoComplete="off"
         required
         maxLength={512}
       />
-      <small>
-        {t(
-          "Sign in with your own passkey and copy the five-minute session here.",
-          "سجّل الدخول بمفتاح المرور الخاص بك ثم انسخ الجلسة الصالحة لخمس دقائق هنا.",
-        )}
-      </small>
       <a href="http://localhost:4110" target="_blank" rel="noreferrer">
-        {t("Open operator sign-in", "تسجيل دخول المشغّل")}
+        {role === "compliance"
+          ? t("Sign in as a named compliance member", "Sign in as a named compliance member")
+          : t("Sign in as a named ledger member", "Sign in as a named ledger member")}
       </a>
     </label>
   );
@@ -586,18 +629,48 @@ function FundingReview({
 function CaseReview({
   row: r,
   close,
+  openCase,
   busy,
   error,
   submit,
-}: CommandProps & { row: Case }) {
-  const { t } = useLanguage(),
+  approveKyc,
+}: CommandProps & { row: Case; openCase: (id: string) => void; approveKyc: NonNullable<CommandProps["approveKyc"]> }) {
+  const { t, locale } = useLanguage(),
     today = new Date().toISOString().slice(0, 10);
   const [image, setImage] = useState<string | null>(null);
   const [profile, setProfile] = useState<Record<string,string> | null>(null);
+  const [activeEvidenceTab, setActiveEvidenceTab] = useState<"identity" | "front" | "back">("identity");
   const [previewError, setPreviewError] = useState("");
   const [loadingSide, setLoadingSide] = useState(false);
+  const [decision, setDecision] = useState("");
+  const [corrections, setCorrections] = useState<Set<string>>(new Set());
+  const [requirementResults, setRequirementResults] = useState<Record<string,string>>({});
+  const [checklistSaveStatus, setChecklistSaveStatus] = useState("");
   const proofField = useRef<HTMLInputElement>(null);
+  const requirements = [
+    ["profile_name","Legal name","name"],["profile_phone","Mobile number","phone"],
+    ["profile_emirates_id","Emirates ID number","emiratesId"],["profile_nationality","Nationality","nationality"],
+    ["profile_residence","Country of residence","residence"],["profile_date_of_birth","Date of birth","dateOfBirth"],
+    ["profile_issue_date","ID issue date","issueDate"],["profile_expiry_date","ID expiry date","expiryDate"],
+    ["profile_address","Residential address","address"],["profile_occupation","Occupation (optional)","occupation"],
+    ["front_document","Front ID image","front"],["back_document","Back ID image","back"],
+    ["government_id","Government ID check",null],["aml_review","AML review",null],
+    ["identity_match","Identity details match",null],["sanctions_screening","Sanctions screening",null],
+    ["phone_verification","Phone verification (optional under current local policy)",null],["consent","Customer consent",null],
+  ] as const;
+  // AML and sanctions are explicit compliance checklist items. Consent remains
+  // a recorded customer fact and phone verification is optional under local policy.
+  const checklistRows = requirements.filter(([key])=>key!=='consent');
+  useEffect(()=>{
+    setRequirementResults(Object.fromEntries(requirements.map(([key])=>{
+      if(key==="aml_review")return [key,r.requirementResults?.[key]??(r.checks.includes("AML")?"PASS":"REVIEW")];
+      if(key==="sanctions_screening")return [key,r.requirementResults?.[key]??(r.screeningClear?"PASS":"REVIEW")];
+      if(key==="consent")return [key,r.hasConsent?"PASS":"REVIEW"];
+      return [key,r.requirementResults?.[key]==="PASS"?"PASS":"REVIEW"];
+    })));
+  },[r.id,r.requirementResults,r.requirementHistory,r.checks,r.screeningClear,r.hasConsent]);
   async function preview(side: "front" | "back") {
+    setActiveEvidenceTab(side);
     setImage(null); setPreviewError(""); setLoadingSide(true);
     try {
       const result = await adminRequest<{image:string;mime:string}>("workspace/kyc/"+r.id+"/mobile-document", {side,operatorToken: proofField.current?.value});
@@ -606,18 +679,40 @@ function CaseReview({
     finally {setLoadingSide(false);}
   }
   async function loadProfile() {
+    setActiveEvidenceTab("identity");
     setPreviewError("");
     try { setProfile(await adminRequest<Record<string,string>>("workspace/kyc/"+r.id+"/mobile-profile", {operatorToken:proofField.current?.value})); }
     catch (e) { setPreviewError(e instanceof Error ? e.message : "Identity profile unavailable."); }
   }
-  const canApprove =
-    !r.disputedFields?.length && r.checks.length === 3 &&
-    r.documents.length === 2 &&
-    r.hasConsent &&
-    r.screeningClear &&
-    r.validUntil >= today;
+  const reviewable = ["SUBMITTED","VERIFICATION_PENDING","COMPLIANCE_REVIEW"].includes(r.status);
+  const currentResults={...r.requirementResults,...requirementResults};
+  function saveRequirement(key:string,result:string) {
+    const nextResults={...currentResults,[key]:result};
+    setRequirementResults(nextResults);
+    setChecklistSaveStatus("Saving checklist…");
+    void submit("kyc/"+r.id+"/requirement",{
+      operatorToken:proofField.current?.value,
+      requirement:key,
+      result,
+      reason:`Compliance reviewer marked ${key} as ${result}.`,
+      idempotencyKey:crypto.randomUUID(),
+    },false,true,()=>setChecklistSaveStatus("Checklist saved"));
+  }
+  const pendingMandatory=requirements.filter(([key])=>!['profile_occupation','phone_verification'].includes(key)&&currentResults[key]!=="PASS");
+  const approvalBlockers = [
+    ...(pendingMandatory.length ? [`Complete required checklist: ${pendingMandatory.map(([key,label])=>`${label} (${currentResults[key]||"not reviewed"})`).join(", ")}`] : []),
+    ...(r.disputedFields?.length ? ["Resolve identity field discrepancies"] : []),
+    ...(!r.hasConsent ? ["Customer consent is missing"] : []),
+    ...(!r.documents.includes("front") ? ["Front ID image has not passed review"] : []),
+    ...(!r.documents.includes("back") ? ["Back ID image has not passed review"] : []),
+    ...(!r.checks.includes("GOVERNMENT") ? ["Government ID check has not passed"] : []),
+    ...(currentResults.aml_review!=="PASS" ? ["AML review has not passed"] : []),
+    ...(!r.checks.includes("OCR_REVIEW") ? ["Identity-to-document check has not passed"] : []),
+    ...(currentResults.sanctions_screening!=="PASS" ? ["Sanctions screening has not passed"] : []),
+    ...(r.validUntil < today ? ["Identity document is expired or not yet valid"] : []),
+  ];
   return (
-    <Modal title={t("Identity review", "مراجعة الهوية")} close={close}>
+    <Modal title={t("Identity review", "مراجعة الهوية")} close={close} className="kyc-review-dialog">
       <DataList
         items={[
           [t("Case reference", "مرجع الملف"), r.id],
@@ -638,7 +733,7 @@ function CaseReview({
           ],
           [
             t("Screening", "الفحص"),
-            r.screeningClear
+            currentResults.sanctions_screening==="PASS"
               ? t("Clear", "سليم")
               : t("Pending", "قيد المراجعة"),
           ],
@@ -647,27 +742,79 @@ function CaseReview({
       {!r.phoneVerified && (
         <p role="status">
           {t(
-            "Phone verification is pending. KYC review can continue, but transfers stay locked until the customer phone is verified.",
-            "التحقق من الهاتف معطل مؤقتاً. يمكن متابعة مراجعة الهوية، وتبقى التحويلات مقفلة حتى يتم التحقق من هاتف العميل.",
+            "Phone OTP is temporarily not required to approve customer onboarding. Transfers remain locked until the agent verifies this customer’s registered number by SMS in the agent app.",
+            "رمز الهاتف غير مطلوب مؤقتاً لاعتماد تسجيل العميل. يظل الرقم غير موثق، وتبقى التحويلات مقفلة حتى توثيقه.",
           )}
         </p>
       )}
-      {r.mobileEvidence && <section className="form-stack">
-        <button type="button" onClick={()=>void loadProfile()}>{t("Open customer identity","Customer identity")}</button>
-        {profile && <DataList items={[["Legal name",profile.name],["Mobile",profile.phone],["Emirates ID",profile.emiratesId],["Nationality",profile.nationality],["Residence",profile.residence],["Date of birth",profile.dateOfBirth],["Issue date",profile.issueDate],["ID expiry",profile.expiryDate],["Address",profile.address],["Occupation",profile.occupation]]} />}
+      {r.status==="CHANGES_REQUIRED"&&<div className="notice form-stack" role="status">
+        <strong>{t("This review is closed: corrections were requested.","This review is closed: corrections were requested.")}</strong>
+        <p>{t("Do not approve this earlier case. The agent must submit a new KYC revision; approve that new case after reviewing its checklist.","Do not approve this earlier case. The agent must submit a new KYC revision; approve that new case after reviewing its checklist.")}</p>
+        {r.correctionResponseCaseId?<button type="button" onClick={()=>openCase(r.correctionResponseCaseId!)}>{t("Open the agent's resubmission","Open the agent's resubmission")}</button>:<p>{t("Waiting for the agent to resubmit the requested fields or ID images.","Waiting for the agent to resubmit the requested fields or ID images.")}</p>}
+      </div>}
+      {reviewable && approvalBlockers.length > 0 && (
+        <div role="status" className="form-stack">
+          <strong>{t("Approval still needs", "متطلبات الاعتماد المتبقية")}</strong>
+          <ul>{approvalBlockers.map((blocker) => <li key={blocker}>{t(blocker, blocker)}</li>)}</ul>
+        </div>
+      )}
+      {r.mobileEvidence && <section className="form-stack kyc-evidence-section">
+        <h3>{t("Customer identity & documents","Customer identity & documents")}</h3>
         {Boolean(r.disputedFields?.length) && <p role="status">{t("Identity fields requiring correction","حقول تختلف عن الهوية التجريبية")} · {r.disputedFields?.join(", ")}</p>}
-        <h3>{t("Submitted identity documents","مستندات الهوية المرسلة")}</h3>
-        <label>{t("Compliance operator session","جلسة مسؤول الامتثال")}<input ref={proofField} type="password" autoComplete="off" /></label>
-        <div className="actions">{(["front","back"] as const).map(side=><button type="button" key={side} disabled={loadingSide} onClick={()=>void preview(side)}>
-          {side==="front"?t("View front","عرض الوجه الأمامي"):t("View back","عرض الوجه الخلفي")}</button>)}</div>
+        <label>{t("Compliance member session","Compliance member session")}<input ref={proofField} type="password" autoComplete="off" /></label>
+        <small>{t("Sign in with your enrolled compliance member passkey, then paste the five-minute session here.","Sign in with your enrolled compliance member passkey, then paste the five-minute session here.")}</small>
+        <div className="kyc-evidence-tabs" role="tablist" aria-label={t("Identity evidence views","Identity evidence views")}>
+          <button type="button" role="tab" aria-selected={activeEvidenceTab==="identity"} className={activeEvidenceTab==="identity"?"active":""} onClick={()=>void loadProfile()}>{t("Identity details","Identity details")}</button>
+          <button type="button" role="tab" aria-selected={activeEvidenceTab==="front"} className={activeEvidenceTab==="front"?"active":""} disabled={loadingSide} onClick={()=>void preview("front")}>{t("Front ID","Front ID")}</button>
+          <button type="button" role="tab" aria-selected={activeEvidenceTab==="back"} className={activeEvidenceTab==="back"?"active":""} disabled={loadingSide} onClick={()=>void preview("back")}>{t("Back ID","Back ID")}</button>
+        </div>
         {loadingSide && <NpayLoader compact label={t("Opening document…", "جارٍ فتح المستند…")} />}
         {previewError && <p role="alert">{previewError}</p>}
-        {image && <Image unoptimized alt={t("Customer identity document","مستند هوية تجريبي")} src={image} width="640" height="320" style={{maxWidth:"100%",height:"auto"}} />}
-        <form className="form-stack" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void submit("kyc/"+r.id+"/evidence",{operatorToken:proofField.current?.value,frontPass:f.get("frontPass")==="true",backPass:f.get("backPass")==="true",governmentPass:f.get("governmentPass")==="true",amlPass:f.get("amlPass")==="true",ocrPass:f.get("ocrPass")==="true",screeningClear:f.get("screeningClear")==="true",reason:f.get("reason")});}}>
-          {[['frontPass','Front document legible'],['backPass','Back document legible'],['governmentPass','Government ID check passed'],['amlPass','AML review passed'],['ocrPass','Identity details match documents'],['screeningClear','Sanctions screening clear']].map(([name,label])=><label key={name}>{label}<select name={name} required defaultValue=""><option disabled value="">Choose result</option><option value="true">Pass / clear</option><option value="false">Fail / review required</option></select></label>)}
-          <label>Compliance review reason<textarea name="reason" required maxLength={240}/></label>
-          <button disabled={busy}>Record evidence review</button>
-        </form>
+        <div className="kyc-evidence-panel" role="tabpanel">
+          {activeEvidenceTab==="identity" && (profile
+            ? <DataList items={[["Legal name",profile.name],["Mobile",profile.phone],["Emirates ID",profile.emiratesId],["Nationality",profile.nationality],["Residence",profile.residence],["Date of birth",profile.dateOfBirth],["Issue date",profile.issueDate],["ID expiry",profile.expiryDate],["Address",profile.address],["Occupation",profile.occupation]]} />
+            : <p>{t("Select Identity details to load the submitted customer profile.","Select Identity details to load the submitted customer profile.")}</p>)}
+          {activeEvidenceTab!=="identity" && image && <Image unoptimized alt={activeEvidenceTab==="front"?t("Front of submitted identity document","Front of submitted identity document"):t("Back of submitted identity document","Back of submitted identity document")} src={image} width="960" height="600" style={{maxWidth:"100%",height:"auto",objectFit:"contain"}} />}
+          {activeEvidenceTab!=="identity" && !image && !loadingSide && <p>{t("Select a side to open its submitted image.","Select a side to open its submitted image.")}</p>}
+        </div>
+        {r.correctionRequest && <div role="status" className="notice form-stack">
+          <strong>{t("Correction requested from agent", "Correction requested from agent")}</strong>
+          {r.correctionRequest.sourceCaseId && <p>{t("This is a resubmission for case:", "This is a resubmission for case:")} {r.correctionRequest.sourceCaseId}</p>}
+          <p>{r.correctionRequest.reason}</p>
+          {r.correctionRequest.items.length===0&&<p>{t("Legacy correction request: no individual items were recorded. The agent can review the full profile and replace ID images as needed; use the original decision note above during review.","Legacy correction request: no individual items were recorded. The agent can review the full profile and replace ID images as needed; use the original decision note above during review.")}</p>}
+          <ul>{r.correctionRequest.items.map(i=><li key={i.type+":"+i.key}>{i.type==="DOCUMENT_SIDE"?`${i.key} ID image`:`Customer field: ${i.key}`}{i.reason?` — ${i.reason}`:""}</li>)}</ul>
+          {r.correctionResponseCaseId && <p>{t("Agent resubmitted a new revision. New case:", "Agent resubmitted a new revision. New case:")} {r.correctionResponseCaseId}</p>}
+        </div>}
+        {reviewable?<div className="form-stack">
+          <h3>{t("Requirement review", "Requirement review")}</h3>
+          <p>{t("Select one checkbox in each row to record its review status.", "Select one checkbox in each row to record its review status.")}</p>
+          {checklistSaveStatus && <small role="status">{checklistSaveStatus}</small>}
+          <p>{t("Checklist status", "Checklist status")}: <strong>{(r.checklistStatus??"PENDING_REVIEW").replaceAll("_"," ")}</strong></p>
+          <div className="kyc-requirement-table" role="table" aria-label={t("KYC requirement review checklist","KYC requirement review checklist")}>
+            <div className="kyc-requirement-row kyc-requirement-header" role="row">
+              <strong>{t("Requirement and submitted information","Requirement and submitted information")}</strong>
+              <strong>{t("Approve","Approve")}</strong><strong>{t("Reject","Reject")}</strong>
+              <strong>{t("Pending","Pending")}</strong><strong>{t("Correction","Correction")}</strong>
+            </div>
+            {checklistRows.map(([key,label,profileKey])=>{
+              const value=profileKey&&profile?profile[profileKey]:null;
+              const current=currentResults[key]??"";
+              const history=(r.requirementHistory??[]).filter(entry=>entry.requirement===key);
+              return <div className="kyc-requirement-row" role="row" key={key}>
+                <div className="kyc-requirement-detail">
+                  <strong>{label}</strong>
+                  {profileKey&&!key.includes("document")&&profile&&<span>{value||t("Not provided","Not provided")}</span>}
+                  {!profileKey&&["consent","phone_verification","sanctions_screening"].includes(key)&&<span>{key==="consent"?(r.hasConsent?t("Recorded","Recorded"):t("Missing","Missing")):key==="phone_verification"?(r.phoneVerified?t("Verified","Verified"):t("Not verified","Not verified")):(r.screeningClear?t("Clear","Clear"):t("Pending","Pending"))}</span>}
+                  {history.length>0&&<details><summary>{t("Review history","Review history")} ({history.length})</summary><ul>{history.map(entry=><li key={entry.id}>{entry.result.replaceAll("_"," ")} · {entry.reason} · {stamp(entry.reviewedAt,locale)} · {entry.actorId}</li>)}</ul></details>}
+                </div>
+                {([["PASS","Approve"],["FAIL","Reject"],["REVIEW","Pending"],["CORRECTION_REQUIRED","Correction"]] as const).map(([result,resultLabel])=><label className="kyc-pass-check" key={result} aria-label={`${label}: ${resultLabel}`}>
+                  <input type="checkbox" aria-label={`${resultLabel}: ${label}`} disabled={busy} checked={current===result} onChange={()=>saveRequirement(key,result)} />
+                </label>)}
+              </div>;
+            })}
+          </div>
+          {(r.requirementHistory??[]).some(entry=>entry.requirement==="overall_decision")&&<details><summary>{t("Case decisions and status history","Case decisions and status history")}</summary><ul>{(r.requirementHistory??[]).filter(entry=>entry.requirement==="overall_decision").map(entry=><li key={entry.id}>{entry.result.replaceAll("_"," ")} · {entry.reason} · {stamp(entry.reviewedAt,locale)} · {entry.actorId}</li>)}</ul></details>}
+        </div>:<p className="notice" role="status">{t("Checklist is read-only for this closed case. Review the agent's new submission to change KYC status.","Checklist is read-only for this closed case. Review the agent's new submission to change KYC status.")}</p>}
       </section>}
       {["SUBMITTED", "VERIFICATION_PENDING", "COMPLIANCE_REVIEW"].includes(
         r.status,
@@ -677,37 +824,62 @@ function CaseReview({
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
-            void submit("kyc/" + r.id + "/decision", {
+            const decisionReason = decision === "APPROVED"
+              ? "Compliance reviewer recorded approval after completing the checklist."
+              : decision === "CHANGES_REQUIRED"
+                ? "Compliance reviewer requested the selected customer corrections."
+                : decision === "REJECTED"
+                  ? "Compliance reviewer rejected the customer onboarding case."
+                  : "Compliance reviewer kept the customer onboarding case under review.";
+            const decisionBody = {
               version: r.version,
-              decision: f.get("decision"),
-              reason: f.get("reason"),
+              decision,
+              reason: decisionReason,
               operatorToken: f.get("proof"),
-            });
+              corrections: [...corrections].map(value=>{const [type,key]=value.split(":");return {type,key,reason:`Compliance reviewer requested correction of ${key}.`};}),
+            };
+            if (decision === "APPROVED") {
+              const evidenceResults = Object.fromEntries(requirements.map(([requirement]) => [
+                requirement,
+                { result: currentResults[requirement] ?? "REVIEW", reason: `Compliance checklist marked ${requirement} as ${currentResults[requirement] ?? "REVIEW"}.` },
+              ]));
+              void approveKyc(r.id, {
+                operatorToken: f.get("proof"),
+                results: evidenceResults,
+                reason: "Compliance checklist submitted for final approval.",
+                idempotencyKey: crypto.randomUUID(),
+              }, decisionBody);
+              return;
+            }
+            void submit("kyc/" + r.id + "/decision", decisionBody);
           }}
         >
           <label>
             {t("Decision", "القرار")}
-            <select name="decision" required defaultValue="">
+            <select name="decision" required value={decision} onChange={e=>{setDecision(e.target.value);if(e.target.value!=="CHANGES_REQUIRED")setCorrections(new Set());}}>
               <option disabled value="">
                 {t("Choose a decision", "اختر القرار")}
               </option>
-              <option disabled={!canApprove} value="APPROVED">
+              <option value="APPROVED">
                 {t("Approve", "اعتماد")}
               </option>
               <option value="CHANGES_REQUIRED">
                 {t("Request correction", "طلب تصحيح")}
               </option>
+              <option value="COMPLIANCE_REVIEW">{t("Keep under review","Keep under review")}</option>
               <option value="REJECTED">{t("Reject", "رفض")}</option>
             </select>
           </label>
-          <label>
-            {t("Decision reason", "سبب القرار")}
-            <textarea required name="reason" maxLength={240} />
-          </label>
+          {decision==="CHANGES_REQUIRED"&&<fieldset className="form-stack kyc-correction-section">
+            <legend>{t("Select exactly what the agent must correct", "Select exactly what the agent must correct")}</legend>
+            {[["name","Legal name"],["phone","Mobile number"],["emiratesId","Emirates ID number"],["nationality","Nationality"],["residence","Country of residence"],["dateOfBirth","Date of birth"],["issueDate","ID issue date"],["expiryDate","ID expiry date"],["address","Residential address"],["occupation","Occupation"]].map(([key,label])=>{const id="PROFILE_FIELD:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);e.target.checked?next.add(id):next.delete(id);return next;})}/>{label}</label>;})}
+            {[["front","Front of Emirates ID"],["back","Back of Emirates ID"]].map(([key,label])=>{const id="DOCUMENT_SIDE:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);e.target.checked?next.add(id):next.delete(id);return next;})}/>{label}</label>;})}
+            {!corrections.size&&<p className="error">{t("Select at least one field or image side.", "Select at least one field or image side.")}</p>}
+          </fieldset>}
           <OperatorField role="compliance" />
           {error && <p role="alert">{error}</p>}
-          <button className="primary" disabled={busy}>
-            {t("Record decision", "تسجيل القرار")}
+          <button className="primary" disabled={busy||(decision==="CHANGES_REQUIRED"&&!corrections.size)}>
+            {t("Record decision", "Record decision")}
           </button>
         </form>
       )}

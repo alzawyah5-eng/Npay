@@ -5,9 +5,10 @@ import '../../accounts/bloc/session_bloc.dart';
 import 'workspace_widgets.dart';
 
 class BeneficiariesPage extends StatefulWidget {
-  const BeneficiariesPage(this.repo, this.customer, {super.key});
+  const BeneficiariesPage(this.repo, this.customer, {super.key, this.route});
   final AgentWorkspaceRepository repo;
   final String customer;
+  final String? route;
   @override
   State<BeneficiariesPage> createState() => _BeneficiariesState();
 }
@@ -28,7 +29,7 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => _BeneficiaryForm(widget.repo, path, row),
+        builder: (_) => _BeneficiaryForm(widget.repo, path, row, route: widget.route),
       ),
     );
     if (saved == true && mounted) {
@@ -65,7 +66,9 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
                 action: reload,
               );
             }
-            final rows = List<WorkspaceRow>.from(s.data['items']);
+            final rows = List<WorkspaceRow>.from(s.data['items'])
+                .where((row) => widget.route == null || row['route'] == widget.route)
+                .toList();
             if (rows.isEmpty) {
               return Text(
                 tr(
@@ -97,17 +100,18 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
 }
 
 class _BeneficiaryForm extends StatefulWidget {
-  const _BeneficiaryForm(this.repo, this.path, this.row);
+  const _BeneficiaryForm(this.repo, this.path, this.row, {this.route});
   final AgentWorkspaceRepository repo;
   final String path;
   final WorkspaceRow? row;
+  final String? route;
   @override
   State<_BeneficiaryForm> createState() => _BeneficiaryFormState();
 }
 
 class _BeneficiaryFormState extends State<_BeneficiaryForm> {
   late final id = widget.row?['id'] ?? widget.repo.api.key();
-  late String route = widget.row?['route'] ?? 'BDT_BKASH';
+  late String route = widget.row?['route'] ?? widget.route ?? 'BDT_BKASH';
   final ref = TextEditingController();
   String? error;
   bool busy = false;
@@ -162,7 +166,9 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
               child: Text('Philippines · GCash'),
             ),
           ],
-          onChanged: busy ? null : (v) => setState(() => route = v!),
+          onChanged: busy || widget.route != null
+              ? null
+              : (v) => setState(() => route = v!),
         ),
         const SizedBox(height: 16),
         TextField(

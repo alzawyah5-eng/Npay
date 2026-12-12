@@ -396,6 +396,7 @@ test("wallet enrollment, top-up decisions and incomplete KYC in the connected UI
         operatorToken: "synthetic-reviewer-proof",
         decision: "CHANGES_REQUIRED",
         reason: "Back image required",
+        corrections: [{ type: "DOCUMENT_SIDE", key: "back", reason: "Back image required" }],
       });
       caseStatus = "CHANGES_REQUIRED";
       return route.fulfill({ json: { status: caseStatus } });
@@ -506,13 +507,15 @@ test("wallet enrollment, top-up decisions and incomplete KYC in the connected UI
   await page.getByRole("link", { name: "KYC review", exact: true }).click();
   await page.getByRole("button", { name: /abcde123/ }).click();
   dialog = page.getByRole("dialog");
-  await expect(dialog.locator("option[value=APPROVED]")).toBeDisabled();
+  await expect(dialog.locator("option[value=APPROVED]")).toBeEnabled();
   await dialog
     .getByRole("combobox", { name: "Decision", exact: true })
     .selectOption("CHANGES_REQUIRED");
   await dialog.getByLabel("Decision reason").fill("Back image required");
+  await dialog.getByLabel("Back of Emirates ID").check();
+  await expect(dialog.getByLabel("Back of Emirates ID correction reason")).toHaveCount(0);
   await dialog.locator("input[name=proof]").fill("synthetic-reviewer-proof");
-  await dialog.getByRole("button", { name: "Record decision" }).click();
+  await dialog.getByRole("button", { name: "Send correction request" }).click();
   await expect(
     page.getByRole("cell", { name: "CHANGES REQUIRED" }),
   ).toBeVisible();

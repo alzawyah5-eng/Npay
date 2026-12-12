@@ -156,6 +156,12 @@ export class AdminWorkspaceController {
       const code = (error as { code?: string }).code;
       if (code === "42703" && req.path.includes("/kyc/") && req.path.endsWith("/mobile-document"))
         throw fail("KYC document preview needs the latest Npay database migration. Apply pending migrations, then retry.", 503);
+      if (code === "42501" && req.path.includes("/kyc/") &&
+          (error as { routine?: string }).routine === "aclcheck_error")
+        throw fail("A scoped KYC database permission is missing. Apply and verify the pending local Npay migrations, then retry.", 503);
+      if (code === "42501" && req.method === "GET" && req.path.endsWith("/kyc") &&
+          (error as { routine?: string }).routine === "aclcheck_error")
+        throw fail("The KYC review-state database permission is missing. Apply and verify the pending local Npay migrations, then retry.", 503);
       if (code === "42501")
         throw fail(
           "This action requires a current ledger session with the correct role and organization.",
@@ -172,6 +178,14 @@ export class AdminWorkspaceController {
           throw fail("The source wallet has insufficient available capacity for this posting.", 409);
         if (dbError.message === "Insufficient, stale or ambiguous backing")
           throw fail("Posting requires sufficient, current and unambiguous funding evidence.", 409);
+        if (dbError.message === "Independent verification evidence incomplete")
+          throw fail("KYC approval needs customer consent, clear screening, a current ID, an active agent, passed reviews for both ID sides, and all three independent checks. Phone verification is not required for this temporary local onboarding flow.", 409);
+        if (dbError.message === "KYC checklist has a mandatory requirement that is not passed")
+          throw fail("KYC approval is blocked because at least one required checklist result is not approved. Review every required item, save the checklist, then retry.", 409);
+        if (dbError.message === "Stale or unauthorized KYC decision")
+          throw fail("This KYC case is no longer eligible for approval. It may have changed, been closed, or have a newer resubmission. Refresh the queue and open the latest case.", 409);
+        if (dbError.message === "KYC checklist changes require a new open submission")
+          throw fail("This KYC case is closed. Review the agent’s latest resubmission instead.", 409);
         if (dbError.message === "Stale request")
           throw fail("Another operator changed this request. Reload it before continuing.", 409);
       }
@@ -250,12 +264,31 @@ export class AdminWorkspaceController {
   }
   @Post('kyc/:id/evidence') @HttpCode(200)
   async mobileEvidence(@Req() req:Request,@Param('id') id:string){
-    const b=fields(req.body,['operatorToken','frontPass','backPass','governmentPass','amlPass','ocrPass','screeningClear','reason']);
-    if(!uuid.test(id)||['frontPass','backPass','governmentPass','amlPass','ocrPass','screeningClear'].some(k=>typeof b[k]!=='boolean'))throw fail('Complete every compliance review result.');
+    const b=fields(req.body,['operatorToken','results','reason','idempotencyKey']);
+    const required=['profile_name','profile_phone','profile_emirates_id','profile_nationality','profile_residence','profile_date_of_birth','profile_issue_date','profile_expiry_date','profile_address','profile_occupation','front_document','back_document','government_id','aml_review','identity_match','sanctions_screening','phone_verification','consent'];
+    const results=b.results;
+    if(!uuid.test(id)||!uuid.test(String(b.idempotencyKey))||!results||typeof results!=='object'||Array.isArray(results)||Object.keys(results).length!==required.length||
+      required.some(k=>{const item=(results as Record<string,unknown>)[k];return !item||typeof item!=='object'||Array.isArray(item)||
+        Object.keys(item).length!==2||!['PASS','FAIL','REVIEW','CORRECTION_REQUIRED'].includes(String((item as Record<string,unknown>).result))||
+        typeof (item as Record<string,unknown>).reason!=='string'||!String((item as Record<string,unknown>).reason).trim()||String((item as Record<string,unknown>).reason).trim().length>240;})||
+      Object.keys(results).some(k=>!required.includes(k)))throw fail('Choose one review status and a remark for every KYC requirement.');
     return this.transaction(req,true,async(db,admin)=>{
-      await db.query('SELECT npay_private.dashboard_mobile_review_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        [admin.id,proof(b.operatorToken),id,b.frontPass,b.backPass,b.governmentPass,b.amlPass,b.ocrPass,b.screeningClear,reason(b.reason)]);
-      return {recorded:true};
+      const {rows:[saved]}=await db.query('SELECT npay_private.dashboard_mobile_review_checklist($1,$2,$3,$4::jsonb,$5,$6) AS result',
+        [admin.id,proof(b.operatorToken),id,JSON.stringify(results),reason(b.reason),b.idempotencyKey]);
+      return saved.result;
+    });
+  }
+  @Post('kyc/:id/requirement') @HttpCode(200)
+  async mobileRequirement(@Req() req:Request,@Param('id') id:string){
+    const b=fields(req.body,['operatorToken','requirement','result','reason','idempotencyKey']);
+    const requirements=['profile_name','profile_phone','profile_emirates_id','profile_nationality','profile_residence','profile_date_of_birth','profile_issue_date','profile_expiry_date','profile_address','profile_occupation','front_document','back_document','government_id','aml_review','identity_match','sanctions_screening','phone_verification','consent'];
+    if(!uuid.test(id)||!requirements.includes(String(b.requirement))||!['PASS','FAIL','REVIEW','CORRECTION_REQUIRED'].includes(String(b.result))||
+      !uuid.test(String(b.idempotencyKey))||typeof b.reason!=='string'||!b.reason.trim()||b.reason.trim().length>240)
+      throw fail('Choose one valid result for this KYC requirement.');
+    return this.transaction(req,true,async(db,admin)=>{
+      const {rows:[saved]}=await db.query('SELECT npay_private.dashboard_mobile_review_requirement($1,$2,$3,$4,$5,$6,$7) AS result',
+        [admin.id,proof(b.operatorToken),id,b.requirement,b.result,reason(b.reason),b.idempotencyKey]);
+      return saved.result;
     });
   }
   @Get(":section")
@@ -292,7 +325,15 @@ export class AdminWorkspaceController {
         const mobile=new Set(registered.rows.map(r=>r.id));
         const snapshot=await db.query('SELECT case_id,disputed_fields FROM npay_app.mobile_case_profiles WHERE case_id=ANY($1::uuid[])',[[...mobile]]);
         const disputed=new Map(snapshot.rows.map(r=>[r.case_id,r.disputed_fields]));
-        rows=rows.map(r=>({...r,mobileEvidence:mobile.has(r.id),disputedFields:disputed.get(r.id)??[]}));
+        const reviewState=await db.query('SELECT * FROM npay_private.dashboard_kyc_review_state($1,$2::uuid[])',[actor.id,rows.map(r=>r.id)]);
+        const byCase=new Map(reviewState.rows.map(r=>[r.case_id,r]));
+        rows=rows.map(r=>{const state=byCase.get(r.id);const results=state?.results??{};
+          const checks=new Set<string>(Array.isArray(r.checks)?r.checks.filter((value):value is string=>typeof value==='string'):[]);
+          if(results.aml_review==='PASS')checks.add('AML');else if(results.aml_review)checks.delete('AML');
+          const screeningClear=results.sanctions_screening ? results.sanctions_screening==='PASS' : r.screeningClear;
+          return {...r,checks:[...checks],screeningClear,mobileEvidence:mobile.has(r.id),disputedFields:disputed.get(r.id)??[],
+          requirementResults:results,requirementHistory:state?.history??[],checklistStatus:state?.checklist_status??'PENDING_REVIEW',
+          correctionRequest:state?.correction??null,correctionResponseCaseId:state?.response_case_id??null};});
       }
       if (section === "wallets") {
         result.mobileAgents = agents;
@@ -560,28 +601,53 @@ export class AdminWorkspaceController {
   }
   @Post("kyc/:id/decision")
   review(@Req() req: Request, @Param("id") id: string, @Body() raw: unknown) {
-    const b = fields(raw, ["version", "operatorToken", "decision", "reason"]);
+    const b = fields(raw, ["version", "operatorToken", "decision", "reason", "corrections"]);
     if (
       !uuid.test(id) ||
       !Number.isSafeInteger(b.version) ||
       Number(b.version) < 1 ||
-      !["APPROVED", "REJECTED", "CHANGES_REQUIRED"].includes(String(b.decision))
+      !["APPROVED", "REJECTED", "CHANGES_REQUIRED", "COMPLIANCE_REVIEW"].includes(String(b.decision))
     )
       throw fail("Invalid case decision.");
+    const corrections=Array.isArray(b.corrections)?b.corrections:[];
+    const allowedFields=['name','phone','emiratesId','nationality','residence','dateOfBirth','issueDate','expiryDate','address','occupation'];
+    if(corrections.length>12||corrections.some(item=>!item||typeof item!=='object'||Array.isArray(item)||
+      Object.keys(item).some(k=>!['type','key','reason'].includes(k))||typeof (item as Record<string,unknown>).reason!=='string'||
+      !String((item as Record<string,unknown>).reason).trim()||String((item as Record<string,unknown>).reason).trim().length>240||
+      !((item as Record<string,unknown>).type==='PROFILE_FIELD'&&allowedFields.includes(String((item as Record<string,unknown>).key))||
+        (item as Record<string,unknown>).type==='DOCUMENT_SIDE'&&['front','back'].includes(String((item as Record<string,unknown>).key)))))
+      throw fail('Choose the exact profile fields or ID sides that need correction.');
+    if(b.decision==='CHANGES_REQUIRED'&&corrections.length===0)throw fail('Select at least one field or ID image side to request correction.');
+    if(b.decision!=='CHANGES_REQUIRED'&&corrections.length!==0)throw fail('Correction items are only valid for a correction request.');
     return this.transaction(
       req,
       true,
       async (db, actor) => {
+        const operatorProof=proof(b.operatorToken);
+        await db.query("SELECT set_config('npay.customer_phone_verification_required',$1,true)",[process.env.NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED==='true'?'true':'false']);
+        if(b.decision==='APPROVED'&&process.env.NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED==='true'){
+          const {rows:[phone]}=await db.query(
+            'SELECT npay_private.dashboard_customer_phone_verified($1,$2,$3) AS verified',
+            [actor.id,operatorProof,id],
+          );
+          if(!phone?.verified)throw fail('Verify the customer phone by SMS before approving this onboarding case.',409);
+        }
+        if(b.decision==='COMPLIANCE_REVIEW'){
+          const {rows:[reviewed]}=await db.query('SELECT npay_private.dashboard_kyc_mark_review($1,$2,$3,$4,$5) AS status',
+            [actor.id,operatorProof,id,b.version,reason(b.reason)]);
+          return reviewed;
+        }
         const result=(
           await db.query(
-            "SELECT npay_private.dashboard_kyc($1,$2,$3,$4,$5,$6) AS status",
+            "SELECT npay_private.dashboard_kyc_with_corrections($1,$2,$3,$4,$5,$6,$7::jsonb) AS status",
             [
               actor.id,
-              proof(b.operatorToken),
+              operatorProof,
               id,
               b.version,
               b.decision,
               reason(b.reason),
+              JSON.stringify(corrections),
             ],
           )
         ).rows[0];

@@ -1,17 +1,22 @@
 import {Controller,Get,Post,Req,Query,Param,HttpException,Inject,HttpCode} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
-import {createHmac,createHash,timingSafeEqual,randomInt} from 'node:crypto';
+import {createHmac,createHash,createDecipheriv,timingSafeEqual,randomInt} from 'node:crypto';
 import {authenticatedAccount} from './accounts.controller.js';
 import {onboardingKey,seal} from '../../../database/onboarding.mjs';
+import {decryptMobileKycDocument,decryptMobileKycProfile} from './admin-workspace.controller.js';
+import {localUnverifiedPhoneTransferAllowed} from './phone-policy.js';
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const sections=['home','customers','entries','commissions','transfers','topups'];
 const bad=(message:string,status=400)=>new HttpException(message,status);
 const realCustomerDataEnabled=()=>process.env.NPAY_REAL_CUSTOMER_DATA_ENABLED==='true';
-// TEMPORARY: phone OTP is disabled while the Twilio sender is being activated.
-// Re-enable by changing this switch to true after Twilio delivery is ready.
-const customerPhoneVerificationEnabled=false;
+// Temporary local policy: false accepts agent-recorded phones. Set true when SMS
+// verification is provisioned. Database KYC evidence checks remain mandatory and
+// transfer commands always require phone_verified_at, regardless of this setting.
+const customerPhoneVerificationEnabled=process.env.NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED==='true';
+const phoneSmsConfigured=()=>Boolean(process.env.NPAY_TWILIO_ACCOUNT_SID&&process.env.NPAY_TWILIO_AUTH_TOKEN&&
+  (alphaSender(process.env.NPAY_TWILIO_FROM??'')||/^\+[1-9]\d{7,14}$/.test(process.env.NPAY_TWILIO_FROM??'')));
 function e164(value:unknown):string|null{
   if(typeof value!=='string')return null;
   const phone=value.trim().replace(/[\s()-]/g,'');
@@ -53,13 +58,36 @@ function image(encoded:unknown){
   if(!mime)throw bad('Use a real JPEG or PNG image of the Emirates ID.');
   return {bytes,mime};
 }
+function unseal(key:Buffer,ciphertext:Buffer,context:string):Buffer{
+  if(ciphertext.length<29)throw Error('Invalid encrypted phone evidence');
+  const decipher=createDecipheriv('aes-256-gcm',key,ciphertext.subarray(0,12));
+  decipher.setAAD(Buffer.from(context));decipher.setAuthTag(ciphertext.subarray(12,28));
+  return Buffer.concat([decipher.update(ciphertext.subarray(28)),decipher.final()]);
+}
 @Controller('v1/mobile/workspace')
 export class AgentWorkspaceController {
-  constructor(@Inject('NPAY_ACCOUNT_POOL') private readonly pool:Pool) {}
+  constructor(@Inject('NPAY_ACCOUNT_POOL') private readonly pool:Pool) {
+    localUnverifiedPhoneTransferAllowed();
+  }
   @Get('customer-onboarding/config')
   async customerOnboardingConfig(@Req() req:Request){
     await authenticatedAccount(this.pool,req,'agent');
-    return {enabled:realCustomerDataEnabled(),phoneVerificationRequired:customerPhoneVerificationEnabled};
+    return {enabled:realCustomerDataEnabled(),phoneVerificationRequired:customerPhoneVerificationEnabled,
+      phoneVerificationAvailable:realCustomerDataEnabled()&&phoneSmsConfigured(),
+      transferPhoneVerificationRequired:!localUnverifiedPhoneTransferAllowed()};
+  }
+  private async registeredCustomerPhone(accountId:string,customerId:string){
+    const {rows:[target]}=await this.pool.query('SELECT * FROM npay_private.mobile_phone_verification_target($1,$2)',[accountId,customerId]);
+    if(!target)throw bad('This customer has no current approved case available for phone verification.',409);
+    let key:Buffer;
+    try{key=await onboardingKey(this.pool);}catch{throw bad('Customer phone verification is temporarily unavailable. Contact Npay support.',503);}
+    try{
+      const context=accountId+'/'+target.registration_request_id+'/';
+      const profile=JSON.parse(unseal(key,target.profile_ciphertext,context+'profile').toString('utf8')) as Record<string,unknown>;
+      const phone=e164(profile.phone),contactPhone=unseal(key,target.phone_ciphertext,context+'phone').toString('utf8');
+      if(!phone||phone!==contactPhone)throw Error('Registered phone evidence mismatch');
+      return {phone,phoneCiphertext:Buffer.from(target.phone_ciphertext)};
+    }catch{throw bad('Npay could not verify the encrypted phone record. No SMS was sent.',503);}
   }
   @Get(':section')
   async read(@Req() req:Request,@Param('section') section:string,@Query('before') before?:string,@Query('id') id?:string) {
@@ -84,6 +112,8 @@ export class AgentWorkspaceController {
     }
     const {rows:[{result}]}=await this.pool.query('SELECT npay_private.mobile_workspace($1,$2,$3,$4) AS result',[actor.id,section,before??null,id??null]);
     if(section==='customers'&&result.items?.length){
+      const phoneRequired=!localUnverifiedPhoneTransferAllowed();
+      for(const item of result.items)item.transferPhoneVerificationRequired=phoneRequired;
       const ids=result.items.map((r:Record<string,unknown>)=>r.caseId).filter((v:unknown):v is string=>typeof v==='string'&&uuid.test(v));
       if(ids.length){const fixtures=await this.pool.query('SELECT npay_private.mobile_fixture_cases($1,$2::uuid[]) AS id',[actor.id,ids]);
         const hidden=new Set<string>(fixtures.rows.map((r:{id:string})=>r.id));result.items=result.items.filter((r:Record<string,unknown>)=>typeof r.caseId!=='string'||!hidden.has(r.caseId));}
@@ -111,10 +141,15 @@ export class AgentWorkspaceController {
   @Post('customers/:id/beneficiaries') @HttpCode(200)
   async saveBeneficiary(@Req() req:Request,@Param('id') id:string){
     const actor=await authenticatedAccount(this.pool,req,'agent'),body=req.body,ref=req.get('Idempotency-Key');
-    if(!uuid.test(id)||!ref||!uuid.test(ref)||!body||Object.keys(body).some(k=>!['route','walletRef','version'].includes(k))||
+    if(!uuid.test(id)||!ref||!uuid.test(ref)||!body||Object.keys(body).some(k=>!['route','walletRef','version','legalName','relationship','purpose'].includes(k))||
       !['BDT_BKASH','PHP_GCASH'].includes(body.route)||typeof body.walletRef!=='string'||!/^\+?[0-9][0-9 -]{5,30}$/.test(body.walletRef.trim())||
       !Number.isSafeInteger(body.version)||body.version<0||body.version>100000)throw bad('Enter a valid recipient wallet number for the selected route.');
-    const key=await onboardingKey(this.pool),payload=JSON.stringify([id,body.route,body.walletRef,body.version]),
+    const detailKeys=['legalName','relationship','purpose'] as const;
+    const hasDetails=detailKeys.some(k=>body[k]!==undefined);
+    if(hasDetails && detailKeys.some(k=>typeof body[k]!=='string'||!body[k].trim()||body[k].length>120))
+      throw bad('Enter the recipient name, relationship and transfer purpose.');
+    const details=hasDetails ? detailKeys.map(k=>body[k].trim()) : [];
+    const key=await onboardingKey(this.pool),payload=JSON.stringify([id,body.route,body.walletRef,body.version,...details]),
       encrypted=seal(key,Buffer.from(payload),actor.id+'/'+ref+'/beneficiary/'+(body.version+1)),
       digest=createHmac('sha256',key).update('npay/beneficiary/v1\0'+payload).digest();
     const db=await this.pool.connect();
@@ -138,12 +173,55 @@ export class AgentWorkspaceController {
     if(!result)throw bad('Case unavailable.',404);
     return result;
   }
+  @Get('customers/:id/revision')
+  async customerRevision(@Req() req:Request,@Param('id') id:string){
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    if(!uuid.test(id))throw bad('Invalid case reference.');
+    let row:Record<string,any>|undefined;
+    try{
+      const result=await this.pool.query('SELECT * FROM npay_private.mobile_case_revision_data($1,$2)',[actor.id,id]);
+      row=result.rows[0];
+    }catch(e){
+      const code=(e as {code?:string}).code;
+      if(code==='P0002')throw bad('This case has no active correction request for this agent. Refresh the customer list or contact compliance.',409);
+      if(code==='42501')throw bad('This customer correction is not available to the signed-in agent.',403);
+      throw e;
+    }
+    if(!row)throw bad('This customer case has no active correction request.',409);
+    let key:Buffer;
+    try{key=await onboardingKey(this.pool);}catch{
+      console.error('Npay KYC revision key check failed',JSON.stringify({route:'mobile-customer-revision',stage:'key-integrity'}));
+      throw bad('Npay could not verify the customer-encryption key. No identity data was displayed.',503);
+    }
+    const context=actor.id+'/'+row.request_id+'/';
+    try{return {
+        caseId:id,
+        profile:decryptMobileKycProfile(key,row.profile_ciphertext,context+'profile'),
+        documents:{
+          front:decryptMobileKycDocument(key,row.front_ciphertext,row.front_digest,context+'front'),
+          back:decryptMobileKycDocument(key,row.back_ciphertext,row.back_digest,context+'back'),
+        },
+        correctionReason:row.correction_reason,
+        corrections:row.corrections,
+        fullRevision:row.full_revision===true,
+      };
+    }catch{
+      console.error('Npay KYC revision evidence could not be verified',JSON.stringify({route:'mobile-customer-revision',stage:'evidence-integrity'}));
+      throw bad('Npay could not verify this customer’s encrypted revision. No identity data was displayed; contact compliance.',503);
+    }
+  }
   @Post('customers/phone-code') @HttpCode(200)
   async sendPhoneCode(@Req() req:Request){
-    const actor=await authenticatedAccount(this.pool,req,'agent'),b=req.body??{},requestId=b.requestId,phone=e164(b.phone)??'';
-    if(!customerPhoneVerificationEnabled)throw bad('Customer phone verification is temporarily disabled.',409);
+    const actor=await authenticatedAccount(this.pool,req,'agent'),b=req.body??{},requestId=b.requestId,customerId=b.customerId;
+    const existingCustomer=customerId!==undefined;
+    if(!phoneSmsConfigured())throw bad('Customer SMS verification is unavailable. Check the configured SMS sender and credentials.',503);
     if(!realCustomerDataEnabled())throw bad('Real customer onboarding is disabled for this environment.',503);
-    if(!uuid.test(requestId??'')||req.get('Idempotency-Key')!==requestId||!/^\+[1-9]\d{7,14}$/.test(phone))throw bad('Enter a valid customer phone number in international format.');
+    if(!uuid.test(requestId??'')||req.get('Idempotency-Key')!==requestId||
+      (existingCustomer?(!uuid.test(customerId)||Object.keys(b).some(k=>!['requestId','customerId'].includes(k))):
+        (Object.keys(b).some(k=>!['requestId','phone'].includes(k))||!/^\+[1-9]\d{7,14}$/.test(e164(b.phone)??''))))
+      throw bad('Enter a valid phone verification request.');
+    const target=existingCustomer?await this.registeredCustomerPhone(actor.id,customerId):null;
+    const phone=target?.phone??(e164(b.phone)??'');
     const sid=process.env.NPAY_TWILIO_ACCOUNT_SID,secret=process.env.NPAY_TWILIO_AUTH_TOKEN,from=process.env.NPAY_TWILIO_FROM;
     const validAlphaSender=alphaSender(from??''),validPhoneSender=/^\+[1-9]\d{7,14}$/.test(from??'');
     if(!sid||!secret)throw bad('SMS verification is not configured. Contact the Npay administrator.',503);
@@ -152,19 +230,22 @@ export class AgentWorkspaceController {
     const key=await onboardingKey(this.pool),phoneDigest=createHmac('sha256',key).update('npay/phone/v1\0'+phone).digest(),code=String(randomInt(100000,1000000));
     const prior=await this.pool.query(`SELECT expires_at>now() AS active,sent_at>now()-interval '60 seconds' AS recent,
       greatest(0,ceil(extract(epoch FROM expires_at-now())))::int AS remaining,
-      twilio_message_sid AS "messageId",twilio_status AS status,twilio_error_code AS "errorCode"
+      twilio_message_sid AS "messageId",twilio_status AS status,twilio_error_code AS "errorCode",customer_id,phone_digest
       FROM npay_app.customer_phone_challenges
-      WHERE account_id=$1 AND request_id=$2 AND phone_digest=$3`,[actor.id,requestId,phoneDigest]);
-    if(prior.rows[0]?.active&&prior.rows[0]?.recent)return {sent:true,...prior.rows[0],expiresInSeconds:prior.rows[0].remaining};
+      WHERE account_id=$1 AND request_id=$2`,[actor.id,requestId]);
+    if(prior.rows[0]&&((prior.rows[0].customer_id??null)!==(customerId??null)||!timingSafeEqual(prior.rows[0].phone_digest,phoneDigest)))
+      throw bad('This verification reference was already used for different phone details. Start a new verification request.',409);
+    if(prior.rows[0]?.active&&prior.rows[0]?.recent)return {sent:true,status:prior.rows[0].status,messageId:prior.rows[0].messageId,expiresInSeconds:prior.rows[0].remaining};
     await this.pool.query("DELETE FROM npay_app.customer_phone_challenges WHERE sent_at<now()-interval '24 hours'");
     const limits=await this.pool.query(`SELECT count(*) FILTER(WHERE account_id=$1)::int AS account_count,count(*) FILTER(WHERE phone_digest=$2)::int AS phone_count
       FROM npay_app.customer_phone_challenges WHERE sent_at>now()-interval '1 hour'`,[actor.id,phoneDigest]);
     if(limits.rows[0].account_count>=10||limits.rows[0].phone_count>=3)throw bad('SMS verification limit reached. Try again later.',429);
     const codeDigest=createHmac('sha256',key).update(['npay/phone-code/v1',actor.id,requestId,phone,code].join('\0')).digest();
-    const saved=await this.pool.query(`INSERT INTO npay_app.customer_phone_challenges(account_id,request_id,phone_digest,code_digest,sent_at,expires_at,attempts,verified_at)
-      VALUES($1,$2,$3,$4,now(),now()+interval '5 minutes',0,NULL)
-      ON CONFLICT(account_id,request_id) DO UPDATE SET phone_digest=excluded.phone_digest,code_digest=excluded.code_digest,sent_at=now(),expires_at=now()+interval '5 minutes',attempts=0,verified_at=NULL
-      WHERE npay_app.customer_phone_challenges.sent_at<now()-interval '60 seconds' RETURNING request_id`,[actor.id,requestId,phoneDigest,codeDigest]);
+    const saved=await this.pool.query(`INSERT INTO npay_app.customer_phone_challenges(account_id,request_id,phone_digest,code_digest,sent_at,expires_at,attempts,verified_at,customer_id)
+      VALUES($1,$2,$3,$4,now(),now()+interval '5 minutes',0,NULL,$5)
+      ON CONFLICT(account_id,request_id) DO UPDATE SET phone_digest=excluded.phone_digest,code_digest=excluded.code_digest,sent_at=now(),expires_at=now()+interval '5 minutes',attempts=0,verified_at=NULL,customer_id=excluded.customer_id
+      WHERE npay_app.customer_phone_challenges.sent_at<now()-interval '60 seconds'
+        AND npay_app.customer_phone_challenges.customer_id IS NOT DISTINCT FROM excluded.customer_id RETURNING request_id`,[actor.id,requestId,phoneDigest,codeDigest,customerId??null]);
     if(!saved.rowCount)throw bad('Wait one minute before requesting another verification code.',429);
     const form=new URLSearchParams({To:phone,From:from!,Body:`Your Npay verification code is ${code}. It expires in five minutes.`});
     const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`,{method:'POST',headers:{Authorization:'Basic '+Buffer.from(sid+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:form,signal:AbortSignal.timeout(10000)}).catch(()=>null);
@@ -210,17 +291,31 @@ export class AgentWorkspaceController {
   }
   @Post('customers/phone-code/verify') @HttpCode(200)
   async verifyPhoneCode(@Req() req:Request){
-    const actor=await authenticatedAccount(this.pool,req,'agent'),b=req.body??{},requestId=b.requestId,phone=e164(b.phone)??'',code=b.code;
-    if(!customerPhoneVerificationEnabled)throw bad('Customer phone verification is temporarily disabled.',409);
+    const actor=await authenticatedAccount(this.pool,req,'agent'),b=req.body??{},requestId=b.requestId,customerId=b.customerId,code=b.code;
+    const existingCustomer=customerId!==undefined;
+    if(!phoneSmsConfigured())throw bad('Customer SMS verification is unavailable. Check the configured SMS sender and credentials.',503);
     if(!realCustomerDataEnabled())throw bad('Real customer onboarding is disabled for this environment.',503);
-    if(!uuid.test(requestId??'')||req.get('Idempotency-Key')!==requestId||!/^\+[1-9]\d{7,14}$/.test(phone)||typeof code!=='string'||!/^\d{6}$/.test(code))throw bad('Enter the six-digit code sent to the customer.');
+    if(!uuid.test(requestId??'')||req.get('Idempotency-Key')!==requestId||
+      (existingCustomer?(!uuid.test(customerId)||Object.keys(b).some(k=>!['requestId','customerId','code'].includes(k))):
+        (Object.keys(b).some(k=>!['requestId','phone','code'].includes(k))||!/^\+[1-9]\d{7,14}$/.test(e164(b.phone)??'')))||
+      typeof code!=='string'||!/^\d{6}$/.test(code))throw bad('Enter the six-digit code sent to the customer.');
+    const target=existingCustomer?await this.registeredCustomerPhone(actor.id,customerId):null;
+    const phone=target?.phone??(e164(b.phone)??'');
     const key=await onboardingKey(this.pool),phoneDigest=createHmac('sha256',key).update('npay/phone/v1\0'+phone).digest(),db=await this.pool.connect();
     try{
       await db.query('BEGIN');const {rows:[r]}=await db.query('SELECT * FROM npay_app.customer_phone_challenges WHERE account_id=$1 AND request_id=$2 FOR UPDATE',[actor.id,requestId]);
-      if(!r||!timingSafeEqual(r.phone_digest,phoneDigest)||r.expires_at<=new Date()||r.attempts>=5)throw bad('The code expired or is no longer valid. Request a new code.',409);
+      if(!r)throw bad('No verification code was sent for this customer. Request a new code.',404);
+      if((r.customer_id??null)!==(customerId??null))throw bad('This verification code was not sent for the selected customer.',409);
+      if(!timingSafeEqual(r.phone_digest,phoneDigest)||r.expires_at<=new Date()||r.attempts>=5)throw bad('The code expired or is no longer valid. Request a new code.',409);
       const submitted=createHmac('sha256',key).update(['npay/phone-code/v1',actor.id,requestId,phone,code].join('\0')).digest();
       if(!timingSafeEqual(r.code_digest,submitted)){await db.query('UPDATE npay_app.customer_phone_challenges SET attempts=attempts+1 WHERE account_id=$1 AND request_id=$2',[actor.id,requestId]);await db.query('COMMIT');throw bad('The verification code is incorrect.',400);}
-      await db.query('UPDATE npay_app.customer_phone_challenges SET verified_at=now() WHERE account_id=$1 AND request_id=$2',[actor.id,requestId]);await db.query('COMMIT');return {verified:true};
+      await db.query('UPDATE npay_app.customer_phone_challenges SET verified_at=coalesce(verified_at,now()) WHERE account_id=$1 AND request_id=$2',[actor.id,requestId]);
+      if(existingCustomer){
+        const result=await db.query('SELECT npay_private.mobile_confirm_customer_phone($1,$2,$3,$4,$5) AS verified',
+          [actor.id,customerId,requestId,phoneDigest,target!.phoneCiphertext]);
+        if(result.rows[0]?.verified!==true)throw bad('Phone verification could not be recorded. Refresh the customer and try again.',409);
+      }
+      await db.query('COMMIT');return {verified:true};
     }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e;}finally{db.release();}
   }
   @Post('language') @HttpCode(200)
@@ -237,12 +332,32 @@ export class AgentWorkspaceController {
     if(!id||!uuid.test(id)||!body||body.consent!==true||Object.keys(body).some(k=>!['consent','profile','front','back','revision'].includes(k))||
       (body.revision!=null&&(typeof body.revision!=='string'||!uuid.test(body.revision))))throw bad('Confirm customer consent and both real ID images.');
     const profile=realProfile(body.profile),front=image(body.front),back=image(body.back);
+    if(front.bytes.equals(back.bytes))throw bad('Upload a separate front and back image of the identity document.');
     const key=await onboardingKey(this.pool),mac=(domain:string,s:string|Buffer)=>createHmac('sha256',key).update(domain+'\0').update(s).digest();
+    let preservedPhoneVerification=false;
+    if(body.revision){
+      const {rows:[previous]}=await this.pool.query('SELECT * FROM npay_private.mobile_case_revision_data($1,$2)',[actor.id,body.revision]);
+      if(!previous)throw bad('This correction request is no longer open. Refresh the customer record.',409);
+      const context=actor.id+'/'+previous.request_id+'/';
+      const oldProfile=decryptMobileKycProfile(key,previous.profile_ciphertext,context+'profile');
+      const oldFront=decryptMobileKycDocument(key,previous.front_ciphertext,previous.front_digest,context+'front');
+      const oldBack=decryptMobileKycDocument(key,previous.back_ciphertext,previous.back_digest,context+'back');
+      const requested=new Set<string>((previous.corrections as {type:string;key:string}[]).map(item=>item.type+':'+item.key));
+      if(previous.full_revision!==true){
+        for(const field of Object.keys(profile))if(!requested.has('PROFILE_FIELD:'+field)&&profile[field]!==oldProfile[field])
+          throw bad('Only the profile fields listed in the correction request can be changed.',409);
+        if(!requested.has('DOCUMENT_SIDE:front')&&!Buffer.from(oldFront.image,'base64').equals(front.bytes))
+          throw bad('The front ID image was not requested for correction; its original evidence must remain unchanged.',409);
+        if(!requested.has('DOCUMENT_SIDE:back')&&!Buffer.from(oldBack.image,'base64').equals(back.bytes))
+          throw bad('The back ID image was not requested for correction; its original evidence must remain unchanged.',409);
+      }
+      preservedPhoneVerification=previous.phone_verified===true&&profile.phone===oldProfile.phone;
+    }
     const phoneDigest=mac('npay/phone/v1',profile.phone);
     const db=await this.pool.connect();
     try {
       await db.query('BEGIN');
-      let phoneVerified=false;
+      let phoneVerified=preservedPhoneVerification;
       if(customerPhoneVerificationEnabled){
         const verified=await db.query('SELECT 1 FROM npay_app.customer_phone_challenges WHERE account_id=$1 AND request_id=$2 AND phone_digest=$3 AND verified_at IS NOT NULL AND expires_at>now()',[actor.id,id,phoneDigest]);
         if(!verified.rowCount)throw bad('Verify this customer phone by SMS before submitting.',409);

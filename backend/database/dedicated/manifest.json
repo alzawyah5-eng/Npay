@@ -236,5 +236,89 @@
     "sha256": "3c8f694354ae917b65339aac8359104e27370b7733d70e888b12d8829259dec0",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 38,
+    "filename": "038_customer_phone_policy.sql",
+    "sha256": "430315659d6f23b2335baa3937695f6869c775a7e00aa378389636b9bf2df39d",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 39,
+    "filename": "039_kyc_checklist_corrections.sql",
+    "sha256": "91aaf57b1ff1cc5a2bc67353aae226cfe01886c9b080d58d336db73847dfe2fa",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 40,
+    "filename": "040_kyc_review_state_accounts_grant.sql",
+    "sha256": "339a8d8165e21a667a050d7e0d1298af36a0f45065027bb006607c99311072de",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 41,
+    "filename": "041_kyc_revision_phone_state.sql",
+    "sha256": "898c1fbbdecfc8a35fa1a8fc5551d77f2b04f5145f2c4a09b716c9e891f80f02",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 42,
+    "filename": "042_kyc_review_workflow.sql",
+    "sha256": "b0833ed848ed4a369e05d3d8e1711bd16092aa8c71758fbe49bf3b79a7392211",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 43,
+    "filename": "043_kyc_checklist_json_validation.sql",
+    "sha256": "a3cbca16edabbec2bd94dc95f53e51eabd6157dc122ec647c34402541b7ef1b2",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 44,
+    "filename": "044_guard_closed_kyc_reviews.sql",
+    "sha256": "146b42c11ee637b155af030cb16f9eadde88f2b20f7e014f72d195e4c06a3d9a",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 45,
+    "filename": "045_legacy_kyc_resubmission.sql",
+    "sha256": "9a626718a49f53e16bf09fb8f335ecb91ff41f93a257cc84dbdaa35940744e00",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 46,
+    "filename": "046_kyc_compliance_checklist_effective_results.sql",
+    "sha256": "88ab4246d01bf60e4df66a66c381257268b66d15450751edf69f186a074b80c4",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 47,
+    "filename": "047_kyc_checklist_autosave.sql",
+    "sha256": "a869ab9f4c4600b888615cd025bc9f7141a6e8c95b1563b8a1261938ebe3d755",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 48,
+    "filename": "048_transfer_phone_verification.sql",
+    "sha256": "a0b3fd02562a417f3cedeabd06cfa6cff5942ab719a4c191f7dbfce1f9d51036",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 49,
+    "filename": "049_local_unverified_phone_transfers.sql",
+    "sha256": "19be11e8447b3e45c571e930fcd3a6962d007c5e2f58e0ada803151a0976feb3",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

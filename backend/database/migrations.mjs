@@ -5,7 +5,9 @@ import {checkIdentity} from './target.mjs';
 const directory=new URL(import.meta.url.includes('/dist/database/')?'../../database/dedicated/':'./dedicated/',import.meta.url);
 export async function readPlan(){
   const manifest=JSON.parse(await readFile(new URL('manifest.json',directory),'utf8'));
-  const files=(await readdir(directory)).filter(n=>n.endsWith('.sql')).sort();
+  // Keep protected migration snapshots/backups beside the migration set without
+  // treating them as executable migrations. Only numbered canonical files run.
+  const files=(await readdir(directory)).filter(n=>/^\d{3}_[a-z0-9_]+\.sql$/i.test(n)).sort();
   if(!manifest.length||manifest.length!==files.length)throw new Error('Incomplete migration manifest');
   return Promise.all(manifest.map(async(row,i)=>{
     if(row.sequence!==4+i||row.filename!==files[i]||!row.filename.startsWith(String(row.sequence).padStart(3,'0')+'_')||row.mode!=='transaction'||row.postgresMajor!==17)throw new Error('Invalid migration sequence or mode');

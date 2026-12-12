@@ -22,6 +22,11 @@ try {
            coalesce(has_function_privilege(session_user,to_regprocedure('npay_private.dashboard_mobile_profile(uuid,bytea,uuid)'),'EXECUTE'),false) AS profile_execute,
            to_regprocedure('npay_private.dashboard_mobile_review_evidence(uuid,bytea,uuid,boolean,boolean,boolean,boolean,boolean,boolean,text)') IS NOT NULL AS evidence_command,
            coalesce(has_function_privilege(session_user,to_regprocedure('npay_private.dashboard_mobile_review_evidence(uuid,bytea,uuid,boolean,boolean,boolean,boolean,boolean,boolean,text)'),'EXECUTE'),false) AS evidence_execute,
+           coalesce(has_function_privilege(session_user,to_regprocedure('npay_private.dashboard_mobile_review_checklist(uuid,bytea,uuid,jsonb,text)'),'EXECUTE'),false) AS checklist_execute,
+           coalesce(has_function_privilege(session_user,to_regprocedure('npay_private.dashboard_kyc_review_state(uuid,uuid[])'),'EXECUTE'),false) AS review_state_execute,
+           coalesce(has_function_privilege(session_user,to_regprocedure('npay_private.dashboard_kyc_with_corrections(uuid,bytea,uuid,integer,text,text,jsonb)'),'EXECUTE'),false) AS corrections_execute,
+           coalesce(has_function_privilege(session_user,to_regprocedure('npay_private.dashboard_customer_phone_verified(uuid,bytea,uuid)'),'EXECUTE'),false) AS phone_state_execute,
+           coalesce((SELECT pg_get_function_result(p.oid) LIKE '%phone_verified boolean%' FROM pg_proc p WHERE p.oid=to_regprocedure('npay_private.mobile_case_revision_data(uuid,uuid)')),false) AS revision_phone_state,
            has_table_privilege(session_user,'npay_app.mobile_case_profiles','SELECT') AS profile_ciphertext_read,
            has_table_privilege(session_user,'npay_app.agent_onboarding','SELECT') AS onboarding_key_source_read,
            has_table_privilege(session_user,'npay_app.top_up_receipts','SELECT') AS receipt_key_source_read,
@@ -49,7 +54,7 @@ try {
   const fingerprint = createHash('sha256').update(key).digest('hex');
   identity.encryption_key_integrity = key.length === 32 && keyIds.every(row => row.key_id === fingerprint);
   console.log(JSON.stringify(identity, null, 2));
-  if (identity.encryption_key_integrity !== true || Object.entries(identity).some(([key, value]) => key.endsWith('_table') || key.endsWith('_command') || key.endsWith('_execute') || key.endsWith('_read') || key.endsWith('_compatible') ? value !== true : false)) {
+  if (identity.encryption_key_integrity !== true || Object.entries(identity).some(([key, value]) => key.endsWith('_table') || key.endsWith('_command') || key.endsWith('_execute') || key.endsWith('_read') || key.endsWith('_compatible') || key === 'revision_phone_state' ? value !== true : false)) {
     process.exitCode = 1;
   }
 } finally {
