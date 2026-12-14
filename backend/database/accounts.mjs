@@ -1,4 +1,5 @@
 import pg from 'pg';
+import {stagingPool,stagingSettings} from './staging.mjs';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
@@ -7,6 +8,7 @@ const derive=promisify(scrypt);
 const migrationDir=new URL(import.meta.url.includes('/dist/database/')?'../../database/accounts/':'./accounts/',import.meta.url);
 export const digest=value=>createHash('sha256').update(value).digest();
 export function accountPool(env){
+  if(env.NPAY_ENV==='staging')return stagingPool(stagingSettings('accounts',env));
   let u;
   try{u=new URL(env.N_PAY_DB_URL);}catch{throw Error('Set a valid N_PAY_DB_URL in backend/.env.');}
   if(env.NPAY_ENV!=='local'||env.NPAY_DISPOSABLE_DATABASE||!['postgres:','postgresql:'].includes(u.protocol)||

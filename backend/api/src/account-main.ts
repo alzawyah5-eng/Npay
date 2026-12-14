@@ -22,18 +22,31 @@ class AccountModule { async onApplicationShutdown(){await pool.end();} }
 export async function start(port=Number(process.env.PORT??4100)){
   if(!Number.isSafeInteger(port)||port<1||port>65535)throw new Error('PORT must be a valid TCP port.');
   const bindHost=process.env.NPAY_BIND_HOST??(process.env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1');
-  const result=await bootstrapAccounts(pool,process.env);
-  console.log('npay_local ready. Migrations applied: '+result.applied+'. Admin '+(result.adminSeeded?'seeded.':'present.'));
+  const staging=process.env.NPAY_ENV==='staging';
+  if(staging){
+    const {assertStagingReady}=await import('../../database/staging-migrations.mjs');
+    await assertStagingReady(pool);
+  }else{
+    const result=await bootstrapAccounts(pool,process.env);
+    console.log('Local database ready. Migrations applied: '+result.applied);
+  }
   const app=await NestFactory.create<NestExpressApplication>(AccountModule,{logger:['warn','error'],bodyParser:false,abortOnError:false});
   app.enableShutdownHooks();
   app.enableCors({
-    origin:['http://localhost:4300','http://127.0.0.1:4300','http://localhost:5000','http://127.0.0.1:5000'],
+    origin:staging?process.env.NPAY_ADMIN_ORIGIN:['http://localhost:4300','http://127.0.0.1:4300','http://localhost:5000','http://127.0.0.1:5000'],
     methods:['GET','POST','OPTIONS'],
     allowedHeaders:['Content-Type','Authorization','Idempotency-Key'],
   });
   const express=app.getHttpAdapter().getInstance();
+  if(staging)express.use((req:Request,res:Response,next:NextFunction)=>{
+    const safeRead=req.method==='GET' && req.path.startsWith('/v1/admin/');
+    const sessionWrite=req.method==='POST' && ['/v1/admin/login','/v1/admin/logout'].includes(req.path);
+    if(!safeRead&&!sessionWrite)return res.status(403).json({message:'Disabled in staging.'});
+    if(sessionWrite&&req.get('origin')!==process.env.NPAY_ADMIN_ORIGIN)return res.sendStatus(403);
+    next();
+  });
   express.use('/v1',localRequestLimit());
-  registerNotificationHandler(express,pool,process.env);
+  if(!staging)registerNotificationHandler(express,pool,process.env);
   const {json}=await import('express');
   express.post(['/v1/admin/agent','/v1/mobile/agent'],json({limit:'12mb',strict:true,inflate:false}));
   express.post(['/v1/mobile/top-ups','/v1/mobile/top-ups/:id/receipt'],

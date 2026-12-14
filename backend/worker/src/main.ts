@@ -30,7 +30,7 @@ async function runDedicatedWorker() {
   }
   await repository.close();await app.close();
 }
-if (process.env.N_PAY_DB_URL && !process.env.NPAY_WORKER_DATABASE_URL) {
+if (process.env.NPAY_ENV!=='staging' && process.env.N_PAY_DB_URL && !process.env.NPAY_WORKER_DATABASE_URL) {
   const script = import.meta.url.includes('/dist/') ? '../../../scripts/local/production-reconcile.mjs' : '../../scripts/local/production-reconcile.mjs';
   await import(new URL(script,import.meta.url).href);
 } else {

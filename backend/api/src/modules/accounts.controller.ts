@@ -25,6 +25,10 @@ if(process.env.NODE_ENV==='production'){
 }
 export function channelGuard(req:Request){
   const origin=req.get('Origin');
+  if(process.env.NPAY_ENV==='staging' && isWeb(req)){
+    if(origin!==adminOrigin && (origin || !['GET','HEAD','OPTIONS'].includes(req.method)))throw invalid('Origin denied.',403);
+    return;
+  }
   if (!origin) return;
   if (isWeb(req) && adminOrigin && origin === adminOrigin) return;
   const port = isWeb(req) ? 3000 : 4300;

@@ -1,6 +1,7 @@
 import {createCipheriv,createHash,randomBytes,randomUUID} from 'node:crypto';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {accountInput,hashPassword} from './accounts.mjs';
+import {stagingKey} from './staging.mjs';
 
 const privateDir=new URL(import.meta.url.includes('/dist/database/')?'../../private/':'../private/',import.meta.url);
 const keyPath=new URL('agent-onboarding-v1.key',privateDir);
@@ -9,7 +10,8 @@ const keyId=key=>createHash('sha256').update(key).digest('hex');
 export async function onboardingKey(client){
   const {rows}=await client.query('SELECT key_id FROM npay_app.agent_onboarding UNION SELECT key_id FROM npay_app.top_up_receipts UNION SELECT key_id FROM npay_app.mobile_kyc_key');
   let key;
-  try { key=await readFile(keyPath); }
+  if(process.env.NPAY_ENV==='staging')key=stagingKey(process.env,'NPAY_ONBOARDING_KEY');
+  else try { key=await readFile(keyPath); }
   catch(error){
     if(error.code!=='ENOENT'||rows.length)throw Error('Restore the Npay onboarding encryption key before startup.');
     await mkdir(privateDir,{recursive:true});

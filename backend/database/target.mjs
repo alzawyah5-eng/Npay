@@ -1,4 +1,5 @@
 import pg from 'pg';
+import {stagingSettings, stagingPool, verifyStaging} from './staging.mjs';
 
 export const databaseRoles = Object.freeze({
   api: ['NPAY_DATABASE_URL', 'npay_api'],
@@ -19,6 +20,10 @@ export function verifyLocalMode(env=process.env) {
 }
 
 export function connectionSettings(role, env = process.env, database = env.NPAY_DISPOSABLE_DATABASE || 'npay_local') {
+  if(env.NPAY_ENV==='staging'){
+    if(arguments.length>2 && database!=='npay_staging')throw Error('Unexpected staging database override');
+    return stagingSettings(role,env);
+  }
   if(env.NPAY_DISPOSABLE_DATABASE && (env.NPAY_DISPOSABLE_DATABASE!==database || env.NPAY_TEST_MODE!=='explicit-disposable' || !/^npay_test_[a-z0-9][a-z0-9_]{0,40}$/.test(database))) throw new Error('Invalid explicit disposable test target');
   if (database !== 'npay_local' && !/^npay_test_[a-z0-9][a-z0-9_]{0,40}$/.test(database)) {
     throw new Error('Expected the dedicated Npay database or an explicitly named Npay test database');
@@ -77,9 +82,9 @@ export async function checkIdentity(client, settings) {
 }
 
 export function rolePool(role, env = process.env) {
-  verifyLocalMode(env);
+  if(env.NPAY_ENV==='staging')verifyStaging(env);else verifyLocalMode(env);
   const settings = connectionSettings(role, env);
-  const pool = new pg.Pool({ ...settings, max: 8, idleTimeoutMillis: 30000 });
+  const pool = env.NPAY_ENV==='staging'?stagingPool(settings):new pg.Pool({ ...settings, max: 8, idleTimeoutMillis: 30000 });
   pool.on('error', () => console.error('Npay idle database connection lost'));
   return { pool, settings };
 }
