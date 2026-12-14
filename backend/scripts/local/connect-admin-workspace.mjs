@@ -8,7 +8,7 @@ const signatures=[
   'issue_local_operator_session(bytea,uuid,text,bigint,bigint,bytea,bytea)','end_local_operator_session(bytea)',
   'mobile_topup_status(uuid,uuid)','mobile_wallet_quote(uuid,uuid,uuid,bigint)','mobile_transfer_history(uuid,text,text,uuid,timestamptz,timestamptz,uuid)','mobile_transfer_timeline(uuid,uuid)',
   'mobile_beneficiaries(uuid,uuid)','mobile_save_beneficiary(uuid,uuid,uuid,integer,text,bytea,bytea)',
-  'dashboard_mobile_cases(uuid,uuid[])','mobile_case_detail(uuid,uuid)','dashboard_mobile_document(uuid,bytea,uuid,text)',
+  'dashboard_mobile_cases(uuid,uuid[])','dashboard_mobile_document(uuid,bytea,uuid,text)',
   'dashboard_mobile_profile(uuid,bytea,uuid)','dashboard_mobile_review_evidence(uuid,bytea,uuid,boolean,boolean,boolean,boolean,boolean,boolean,text)',
   'dashboard_fixture_cases(uuid,uuid[])','mobile_fixture_cases(uuid,uuid[])',
   'mobile_workspace(uuid,text,timestamptz,uuid)','mobile_register_customer(uuid,uuid,bytea,bytea,bytea,bytea,bytea,bytea,bytea,bytea,date,date,date,uuid,boolean)',

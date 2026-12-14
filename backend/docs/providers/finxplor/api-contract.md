@@ -921,7 +921,9 @@ In the master dashboard, open **Pricing & routes → Agent exchange rates → Ma
 | --- | --- |
 | GET `/v1/admin/finxplor/pricing` | Admin session. Returns the latest revision, source, expiry and provider observation eligibility for each pair. |
 | POST `/v1/admin/finxplor/pricing` | Same-origin admin session. Supply `requestId` (UUID), `currency`, `expectedRevision` (initially zero) and `source`. MANUAL takes a decimal string `rate` and integer `minutes` (1–1440). PROVIDER takes an `observationId` and `minutes`. WITHDRAWN takes neither. |
-| GET `/v1/mobile/finxplor/pricing` | Agent session. Returns current publications. The transfer screen checks on entry, on refresh and at most 30 seconds between checks while displayed. |
+| GET `/v1/mobile/finxplor/pricing` | Agent session. Optional `baseCurrency=USD` (default) or `baseCurrency=AED`. Returns active publications for that base. The agent app checks current rates on entry and polls while displayed. |
+
+Publication requests accept `baseCurrency`, defaulting to USD for existing callers. AED/BDT, AED/INR, AED/PKR and AED/PHP support MANUAL and WITHDRAWN. Each base/destination pair has independent revisions. A rate is destination units per one base unit. The agent sees AED indications on the destination screen and an indicative receiving amount when entering AED on wallet routes. Executable quote terms and USD-funded Finxplor drafts continue to use their own pricing.
 
 The database serializes publication per pair. Exact retries return the original revision. A stale revision, changed retry payload or ineligible provider observation returns HTTP 409. Provider prices come from the latest successful, currently valid observation only if the most recent inquiry itself succeeded. Their lifetime ends at the earliest of the requested expiry, the documented provider expiry and Npay's observation freshness deadline.
 

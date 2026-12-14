@@ -1,14 +1,32 @@
+import 'dart:convert';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoDatePicker, CupertinoSlidingSegmentedControl;
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/features/agent_workspace/data/agent_workspace_repository.dart';
-import 'package:npay_agent/features/agent_workspace/presentation/customer_registration.dart';
+import 'package:npay_agent/features/transfers/presentation/transfer_customer_picker.dart';
+
+class _FixtureGallery extends FileSelectorPlatform {
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => XFile.fromData(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    ),
+    name: 'synthetic.png',
+  );
+}
 
 void main() {
   testWidgets(
-    'valid Emirates ID details advance and address is validated on its own step',
+    'transfer picker registers a customer with both ID images and reloads the review status',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(720, 1500));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -17,9 +35,34 @@ void main() {
         DateTime(2020, 2, 18),
         DateTime(2030, 2, 17),
       ];
-      var dateIndex = 0;
+      final gallery = FileSelectorPlatform.instance;
+      FileSelectorPlatform.instance = _FixtureGallery();
+      addTearDown(() => FileSelectorPlatform.instance = gallery);
+      var registrations = 0;
+      var directoryLoads = 0;
       final api = NpayApi(
         client: MockClient((request) async {
+          if (request.url.path.endsWith('/customers')) {
+            if (request.method == 'POST') {
+              final body = jsonDecode(request.body);
+              expect(body['consent'], isTrue);
+              expect(body['profile']['nationality'], 'IN');
+              expect(body['profile']['residence'], 'AE');
+              expect(body['front'], isNotEmpty);
+              expect(body['back'], isNotEmpty);
+              registrations++;
+              return http.Response('{"caseId":"fixture-case"}', 201);
+            }
+            directoryLoads++;
+            return http.Response(
+              jsonEncode({
+                'items': [
+                  if (registrations > 0) {'status': 'COMPLIANCE_REVIEW'},
+                ],
+              }),
+              200,
+            );
+          }
           expect(
             request.url.path,
             endsWith('/mobile/workspace/customer-onboarding/config'),
@@ -33,9 +76,16 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: CustomerRegistration(
-            AgentWorkspaceRepository(api),
-            datePicker: (_, _, _, _) async => dates[dateIndex++],
+          home: Scaffold(
+            body: ListView(
+              children: [
+                TransferCustomerPicker(
+                  AgentWorkspaceRepository(api),
+                  (_, row) => Text(row['status']),
+                  empty: 'No assigned customers.',
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -48,6 +98,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await tester.enterText(find.byType(TextField), 'previous search');
+      await tapText('Add customer');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('previous search'), findsOneWidget);
+      expect(directoryLoads, 1);
+      await tapText('Add customer');
       await tapText(
         'The customer has given consent for Npay to collect and review these identity details and documents.',
       );
@@ -70,9 +127,14 @@ void main() {
         find.byKey(const ValueKey('kyc-nationality')),
         'India',
       );
+      var dateIndex = 0;
       for (final key in ['dateOfBirth', 'issueDate', 'expiryDate']) {
         await tester.tap(find.byKey(ValueKey('kyc-$key')));
         await tester.pumpAndSettle();
+        tester
+            .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+            .onDateTimeChanged(dates[dateIndex++]);
+        await tapText('Done');
       }
       expect(dateIndex, 3);
       expect(
@@ -105,6 +167,35 @@ void main() {
       );
       await tapText('Continue');
       expect(find.text('Front of ID'), findsOneWidget);
+      for (final side in ['Front of ID', 'Back of ID']) {
+        expect(find.text(side), findsOneWidget);
+        await tapText('Choose from gallery');
+        expect(find.text('View full image'), findsOneWidget);
+        await tapText('Continue');
+      }
+      expect(find.bySemanticsLabel('Emirates ID (front)'), findsOneWidget);
+      final backSide = find.descendant(
+        of: find.byType(CupertinoSlidingSegmentedControl<String>),
+        matching: find.text('Back'),
+      );
+      await tester.ensureVisible(backSide);
+      await tester.tap(backSide);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Emirates ID (back)'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Table),
+          matching: find.text('Synthetic test occupation'),
+        ),
+        findsOneWidget,
+      );
+      await tapText('Submit for review');
+      expect(find.text('Submitted for compliance review'), findsOneWidget);
+      await tapText('Done');
+      expect(find.text('COMPLIANCE_REVIEW'), findsOneWidget);
+      expect(find.text('previous search'), findsNothing);
+      expect(registrations, 1);
+      expect(directoryLoads, 2);
       api.close();
     },
   );

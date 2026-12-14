@@ -9,20 +9,25 @@ class AgentRateState {
 }
 
 class AgentRateCubit extends Cubit<AgentRateState> {
-  AgentRateCubit(this.repo, this.country) : super(const AgentRateState()) {
+  AgentRateCubit(this.repo, this.currency, {this.baseCurrency = 'USD'})
+    : super(const AgentRateState()) {
     refresh();
   }
   final FinxplorRepository repo;
-  final TransferCountry country;
+  final String currency, baseCurrency;
   Timer? timer;
   bool loading = false;
   Future<void> refresh() async {
     if (loading || isClosed) return;
     loading = true;
     timer?.cancel();
+    final previous = state.rate;
+    if (previous != null && !previous.expiresAt.isAfter(DateTime.now())) {
+      emit(const AgentRateState(ready: true));
+    }
     var delay = const Duration(seconds: 30);
     try {
-      final rate = await repo.agentRate(country);
+      final rate = await repo.agentRate(currency, baseCurrency);
       if (isClosed) return;
       final remaining = rate?.expiresAt.difference(DateTime.now());
       final current = remaining != null && remaining > Duration.zero;

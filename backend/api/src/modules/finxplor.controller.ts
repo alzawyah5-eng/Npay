@@ -1,4 +1,4 @@
-import {Body,Controller,Get,HttpCode,ForbiddenException,Inject,Param,Post,Query,Req} from '@nestjs/common';
+import {Body,Controller,Get,Header,HttpCode,ForbiddenException,Inject,Param,Post,Query,Req} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
 import {authenticatedAccount} from './accounts.controller.js';
@@ -13,9 +13,9 @@ export class AgentFinxplorController {
     return {environment:'sandbox',...await this.transfers.routes()};
   }
   @Get('pricing')
-  async pricing(@Req() req:Request) {
+  async pricing(@Req() req:Request,@Query('baseCurrency') baseCurrency?:string) {
     const actor=await authenticatedAccount(this.pool,req,'agent');
-    return this.transfers.pricing(actor.id);
+    return this.transfers.pricing(actor.id,false,baseCurrency);
   }
   @Post('estimates') @HttpCode(200)
   async estimate(@Req() req:Request,@Body() body:unknown) {
@@ -28,9 +28,20 @@ export class AgentFinxplorController {
     return this.transfers.create(agent.id,req.get('Idempotency-Key'),body);
   }
   @Get('drafts')
-  async history(@Req() req:Request,@Query('currency') currency?:string) {
+  async history(@Req() req:Request,@Query('currency') currency?:string,@Query('customerId') customerId?:string) {
     const agent=await authenticatedAccount(this.pool,req,'agent');
-    return {drafts:await this.transfers.list(agent.id,currency)};
+    return {drafts:await this.transfers.list(agent.id,currency,false,customerId)};
+  }
+  @Post('delivery-requests') @HttpCode(200)
+  async requestReview(@Req() req:Request,@Body() body:Record<string,unknown>) {
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    const {recipient,...draft}=body??{};
+    return this.transfers.create(actor.id,req.get('Idempotency-Key'),draft,recipient??null);
+  }
+  @Get('customers/:id/recipients') @Header('Cache-Control','no-store')
+  async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option:string) {
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    return {items:await this.transfers.savedRecipients(actor.id,id,option)};
   }
   @Get('drafts/:id')
   async status(@Req() req:Request,@Param('id') id:string) {
@@ -83,6 +94,11 @@ export class AdminFinxplorController {
   async review(@Req() req:Request,@Param('id') id:string,@Body() body:unknown) {
     const admin=await authenticatedAccount(this.pool,req,'admin');
     return this.transfers.review(id,admin.id,body);
+  }
+  @Get(':id/recipient') @Header('Cache-Control','no-store')
+  async recipient(@Req() req:Request,@Param('id') id:string) {
+    const admin=await authenticatedAccount(this.pool,req,'admin');
+    return this.transfers.recipientSummary(id,admin.id);
   }
   @Get(':id/trial')
   async trial(@Req() req:Request,@Param('id') id:string){

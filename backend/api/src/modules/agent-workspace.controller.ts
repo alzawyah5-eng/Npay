@@ -165,14 +165,6 @@ export class AgentWorkspaceController {
       throw e;
     }finally{db.release();}
   }
-  @Get('customers/:id')
-  async caseDetail(@Req() req:Request,@Param('id') id:string){
-    const actor=await authenticatedAccount(this.pool,req,'agent');
-    if(!uuid.test(id))throw bad('Invalid case reference.');
-    const {rows:[{result}]}=await this.pool.query('SELECT npay_private.mobile_case_detail($1,$2) AS result',[actor.id,id]);
-    if(!result)throw bad('Case unavailable.',404);
-    return result;
-  }
   @Get('customers/:id/revision')
   async customerRevision(@Req() req:Request,@Param('id') id:string){
     const actor=await authenticatedAccount(this.pool,req,'agent');

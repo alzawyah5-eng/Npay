@@ -22,9 +22,6 @@ class AgentWorkspaceRepository {
       WorkspaceRow.from(
         await api.request('mobile/workspace/customers/$caseId/revision'),
       );
-  Future<WorkspaceRow> customerDetail(String caseId) async => WorkspaceRow.from(
-    await api.request('mobile/workspace/customers/$caseId'),
-  );
   Future<WorkspaceRow> home() async =>
       WorkspaceRow.from(await api.request('mobile/workspace/home'));
   Future<WorkspacePage> records(

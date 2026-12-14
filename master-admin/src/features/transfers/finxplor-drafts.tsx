@@ -10,6 +10,8 @@ import { TrialApproval } from "./trial-approval";
 type Decision = "REVIEWED" | "DECLINED";
 type Draft = {
   id: string;
+  customerId?: string | null;
+  recipientRecorded?: boolean;
   source: Money;
   receive: Money;
   institution: string;
@@ -22,6 +24,21 @@ type Draft = {
   review: Decision | null;
 };
 const path = "finxplor/drafts";
+function RecipientSummary({ id }: { id: string }) {
+  const {t}=useLanguage();
+  const [details,setDetails]=useState<{legalName:string;maskedReference:string;purpose:string}>();
+  const [failed,setFailed]=useState(false);
+  return details ? <dl>
+    <dt>{t("Recipient","المستفيد")}</dt><dd>{details.legalName} · {details.maskedReference}</dd>
+    <dt>{t("Transfer purpose","غرض التحويل")}</dt><dd>{details.purpose}</dd>
+  </dl> : <>
+    <button type="button" onClick={async()=>{
+      try { setDetails(await adminRequest(path+"/"+id+"/recipient"));setFailed(false); }
+      catch { setFailed(true); }
+    }}>{t("View recipient","عرض المستفيد")}</button>
+    {failed && <p role="alert">{t("Could not load recipient details.","تعذر تحميل بيانات المستفيد.")}</p>}
+  </>;
+}
 export function FinxplorDrafts() {
   const { t, locale } = useLanguage();
   const [drafts, setDrafts] = useState<Draft[]>([]),
@@ -86,6 +103,8 @@ export function FinxplorDrafts() {
             <dl>
               <dt>Npay reference</dt>
               <dd>{row.id}</dd>
+              {row.customerId && <><dt>{t("Customer reference", "مرجع العميل")}</dt><dd>{row.customerId.slice(-8)}</dd></>}
+              {row.recipientRecorded && <><dt>{t("Recipient instruction", "تعليمات المستفيد")}</dt><dd>{t("Recorded for review", "مسجلة للمراجعة")}</dd></>}
               <dt>Institution</dt>
               <dd>
                 {[row.institution, row.branch].filter(Boolean).join(" · ")}
@@ -107,6 +126,7 @@ export function FinxplorDrafts() {
                 </>
               )}
             </dl>
+            {row.recipientRecorded && <RecipientSummary id={row.id}/>}
             <p>This draft records the original indicative price.</p>
             {row.senderFixture && (
               <Link
@@ -117,7 +137,7 @@ export function FinxplorDrafts() {
                 Download qualification details
               </Link>
             )}
-            <TrialApproval id={row.id} />
+            {!row.customerId && <TrialApproval id={row.id} />}
             {!row.review && (
               <>
                 <button

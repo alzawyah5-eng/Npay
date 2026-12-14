@@ -57,10 +57,15 @@ class TrialReadiness {
 class FinxplorRepository {
   FinxplorRepository(this.api);
   final NpayApi api;
-  Future<PublishedRate?> agentRate(TransferCountry country) async {
-    final response = await api.request('mobile/finxplor/pricing');
+  Future<PublishedRate?> agentRate(String currency, String baseCurrency) async {
+    final response = await api.request(
+      'mobile/finxplor/pricing?baseCurrency=$baseCurrency',
+    );
     for (final entry in response['rates']) {
-      if (entry['currency'] == country.currency) return PublishedRate(entry);
+      if ((entry['baseCurrency'] ?? 'USD') == baseCurrency &&
+          entry['currency'] == currency) {
+        return PublishedRate(entry);
+      }
     }
     return null;
   }
@@ -79,8 +84,12 @@ class FinxplorRepository {
   Future<TransferEstimate> estimate(Map<String, dynamic> body) async =>
       TransferEstimate(await api.request('mobile/finxplor/estimates', body));
 
-  Future<SandboxDraft> create(Map<String, dynamic> body, String key) async =>
-      SandboxDraft(await api.request('mobile/finxplor/drafts', body, key));
+  Future<SandboxDraft> requestReview(
+    Map<String, dynamic> body,
+    String key,
+  ) async => SandboxDraft(
+    await api.request('mobile/finxplor/delivery-requests', body, key),
+  );
   Future<Map> submit(String id, String termsDigest) async => await api.request(
     'mobile/finxplor/drafts/$id/submit',
     {'termsDigest': termsDigest},
@@ -91,6 +100,8 @@ class FinxplorRepository {
     final result = await api.request('mobile/finxplor/drafts/$id/readiness');
     const messages = {
       'DRAFT_DECLINED': 'The administrator declined this draft.',
+      'CUSTOMER_PAYOUT_UNAVAILABLE':
+          'This sandbox route can estimate pricing. Customer payout terms and execution are unavailable.',
       'FIXTURE_REFERENCES_REQUIRED':
           'Provide synthetic sender and recipient references in a new draft.',
       'SANDBOX_FIXTURE_FILE_REQUIRED':
@@ -112,13 +123,18 @@ class FinxplorRepository {
     );
   }
 
-  Future<List<SandboxDraft>> history(TransferCountry country) async {
+  Future<List<SandboxDraft>> history(
+    TransferCountry country,
+    String customerId,
+  ) async {
     final data = await api.request(
-      'mobile/finxplor/drafts?currency=${country.currency}',
+      'mobile/finxplor/drafts?currency=${country.currency}&customerId=${Uri.encodeQueryComponent(customerId)}',
     );
     return [
       for (final row in data['drafts'])
-        if (row['receive']['currency'] == country.currency) SandboxDraft(row),
+        if (row['receive']['currency'] == country.currency &&
+            row['customerId'] == customerId)
+          SandboxDraft(row),
     ];
   }
 }
@@ -126,10 +142,12 @@ class FinxplorRepository {
 class TransferEstimate {
   TransferEstimate(Map data)
     : source = displayMoney(data['source']),
+      receiveMinor =
+          (data['agentPrice']?['receive'] ?? data['receive'])['amountMinor'],
       receive = displayMoney(data['agentPrice']?['receive'] ?? data['receive']),
       rate = data['agentPrice']?['rate'] ?? data['exchangeRate'],
       publishedSource = data['agentPrice']?['source'];
-  final String source, receive, rate;
+  final String source, receive, receiveMinor, rate;
   final String? publishedSource;
 }
 
@@ -141,4 +159,11 @@ class PublishedRate {
       expiresAt = DateTime.parse(entry['expiresAt']).toLocal();
   final String id, rate, source;
   final DateTime expiresAt;
+
+  BigInt estimateMinor(BigInt sourceMinor) {
+    final parts = rate.split('.');
+    final scale = BigInt.from(10).pow(parts.length == 2 ? parts[1].length : 0);
+    final numerator = sourceMinor * BigInt.parse(parts.join());
+    return (numerator + scale ~/ BigInt.two) ~/ scale;
+  }
 }

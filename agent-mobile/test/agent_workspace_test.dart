@@ -94,7 +94,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('back, front'), findsOneWidget);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Not verified'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Profile and support'));

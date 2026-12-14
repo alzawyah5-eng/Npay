@@ -6,6 +6,7 @@ import 'core/agent_theme.dart';
 import 'features/accounts/bloc/session_bloc.dart';
 import 'features/accounts/data/account_repository.dart';
 import 'features/accounts/presentation/account_home.dart';
+import 'features/accounts/presentation/account_policy.dart';
 import 'features/agent_workspace/bloc/workspace_cubit.dart';
 import 'shared/npay_loader.dart';
 
@@ -49,6 +50,7 @@ class _NpayAppState extends State<NpayApp> {
           builder: (c, lang) => MaterialApp(
             navigatorKey: nav,
             title: 'Npay',
+            routes: {for (final policy in AccountPolicy.values) policy.path: (_) => AccountPolicyPage(policy)},
             debugShowCheckedModeBanner: false,
             theme: agentTheme(),
             locale: Locale(lang),

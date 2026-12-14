@@ -45,6 +45,7 @@ void main() {
         Future<void> press(String text) async {
           final button = find.text(text).last;
           await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
           await tester.tap(button);
           await tester.pumpAndSettle();
         }

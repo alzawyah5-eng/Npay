@@ -1,13 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
+import '../../../shared/transfer_action_bar.dart';
 import '../data/agent_workspace_repository.dart';
 import '../../accounts/bloc/session_bloc.dart';
 import 'workspace_widgets.dart';
 
 class BeneficiariesPage extends StatefulWidget {
-  const BeneficiariesPage(this.repo, this.customer, {super.key, this.route});
+  const BeneficiariesPage(
+    this.repo,
+    this.customer, {
+    super.key,
+    this.route,
+    this.selectForTransfer = false,
+  });
   final AgentWorkspaceRepository repo;
   final String customer;
+  final bool selectForTransfer;
   final String? route;
   @override
   State<BeneficiariesPage> createState() => _BeneficiariesState();
@@ -26,13 +34,23 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
   }
 
   Future<void> edit([WorkspaceRow? row]) async {
-    final saved = await Navigator.push<bool>(
+    final saved = await Navigator.push<WorkspaceRow>(
       context,
       MaterialPageRoute(
-        builder: (_) => _BeneficiaryForm(widget.repo, path, row, route: widget.route),
+        builder: (_) => _BeneficiaryForm(
+          widget.repo,
+          path,
+          row,
+          route: widget.route,
+          useForTransfer: widget.selectForTransfer,
+        ),
       ),
     );
-    if (saved == true && mounted) {
+    if (saved != null && mounted) {
+      if (widget.selectForTransfer) {
+        Navigator.pop(context, saved);
+        return;
+      }
       reload();
     }
   }
@@ -46,7 +64,7 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
         FilledButton.icon(
           onPressed: edit,
           icon: const Icon(Icons.person_add_alt),
-          label: Text(tr(c, 'Add beneficiary', 'إضافة مستفيد تجريبي')),
+          label: Text(tr(c, 'Add beneficiary', 'إضافة مستفيد')),
         ),
         SectionHeading(tr(c, 'Saved beneficiaries', 'المستفيدون المسجلون')),
         FutureBuilder(
@@ -67,7 +85,9 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
               );
             }
             final rows = List<WorkspaceRow>.from(s.data['items'])
-                .where((row) => widget.route == null || row['route'] == widget.route)
+                .where(
+                  (row) => widget.route == null || row['route'] == widget.route,
+                )
                 .toList();
             if (rows.isEmpty) {
               return Text(
@@ -88,7 +108,22 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
                         : 'Philippines · GCash',
                     subtitle:
                         '•••• ${r['id'].toString().substring(28)} · ${tr(c, 'Revision', 'الإصدار')} ${r['version']}',
-                    action: r['editable'] == true ? () => edit(r) : null,
+                    action: widget.selectForTransfer
+                        ? () => Navigator.pop(c, r)
+                        : r['editable'] == true
+                        ? () => edit(r)
+                        : null,
+                    trailing: widget.selectForTransfer && r['editable'] == true
+                        ? IconButton(
+                            icon: const Icon(Icons.edit_outlined),
+                            tooltip: tr(
+                              c,
+                              'Edit beneficiary',
+                              'تعديل المستفيد',
+                            ),
+                            onPressed: () => edit(r),
+                          )
+                        : null,
                   ),
               ],
             );
@@ -100,44 +135,66 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
 }
 
 class _BeneficiaryForm extends StatefulWidget {
-  const _BeneficiaryForm(this.repo, this.path, this.row, {this.route});
+  const _BeneficiaryForm(
+    this.repo,
+    this.path,
+    this.row, {
+    this.route,
+    required this.useForTransfer,
+  });
   final AgentWorkspaceRepository repo;
   final String path;
   final WorkspaceRow? row;
+  final bool useForTransfer;
   final String? route;
   @override
   State<_BeneficiaryForm> createState() => _BeneficiaryFormState();
 }
 
 class _BeneficiaryFormState extends State<_BeneficiaryForm> {
+  final recipientForm = GlobalKey<FormState>();
   late final id = widget.row?['id'] ?? widget.repo.api.key();
   late String route = widget.row?['route'] ?? widget.route ?? 'BDT_BKASH';
   final ref = TextEditingController();
+  final name = TextEditingController();
+  final relationship = TextEditingController();
+  final purpose = TextEditingController();
   String? error;
   bool busy = false;
   @override
   void dispose() {
+    name.dispose();
+    relationship.dispose();
+    purpose.dispose();
     ref.dispose();
     super.dispose();
   }
 
   Future<void> save() async {
-    if (busy) return;
-    if (!RegExp(r'^\+?[0-9][0-9 -]{5,30}$').hasMatch(ref.text)) {
-      setState(() => error = 'Enter a valid customer wallet number.');
-      return;
-    }
+    if (busy || !RecipientDetailsFields.validate(recipientForm)) return;
+    final mobile = normalizeRecipientMobile(ref.text);
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await widget.repo.api.request(widget.path, {
+      final result = await widget.repo.api.request(widget.path, {
         'route': route,
-        'walletRef': ref.text,
+        'walletRef': mobile,
+        'legalName': name.text.trim(),
+        'relationship': relationship.text.trim(),
+        'purpose': purpose.text.trim(),
         'version': widget.row?['version'] ?? 0,
       }, id);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        Navigator.pop(context, <String, dynamic>{
+          'id': result['id'],
+          'version': result['version'],
+          'route': route,
+          'legalName': name.text.trim(),
+          'maskedWallet': '•••• ${mobile.substring(mobile.length - 4)}',
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -147,38 +204,58 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
 
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(title: Text(tr(c, 'Beneficiary wallet', 'مستفيد تجريبي'))),
+    appBar: AppBar(title: Text(tr(c, 'Recipient details', 'بيانات المستفيد'))),
+    bottomNavigationBar: TransferActionBar(
+      child: FilledButton(
+        onPressed: busy ? null : save,
+        child: Text(
+          widget.useForTransfer
+              ? tr(c, 'Continue to amount', 'المتابعة إلى المبلغ')
+              : tr(c, 'Save beneficiary', 'حفظ المستفيد'),
+        ),
+      ),
+    ),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        DropdownButtonFormField<String>(
-          initialValue: route,
-          decoration: InputDecoration(
-            labelText: tr(c, 'Destination wallet', 'محفظة الوجهة'),
+        if (widget.route != null) ...[
+          Text(
+            route == 'BDT_BKASH' ? 'Bangladesh · bKash' : 'Philippines · GCash',
           ),
-          items: const [
-            DropdownMenuItem(
-              value: 'BDT_BKASH',
-              child: Text('Bangladesh · bKash'),
-            ),
-            DropdownMenuItem(
-              value: 'PHP_GCASH',
-              child: Text('Philippines · GCash'),
-            ),
+          if (widget.useForTransfer) ...[
+            const SizedBox(height: 8),
+            Text(tr(c, 'Step 2 of 6', 'الخطوة ٢ من ٦')),
+            const LinearProgressIndicator(value: 2 / 6),
           ],
-          onChanged: busy || widget.route != null
-              ? null
-              : (v) => setState(() => route = v!),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: ref,
-          readOnly: busy,
-          autocorrect: false,
-          decoration: InputDecoration(
-            labelText: tr(c, 'Recipient wallet number', 'مرجع محفظة الاختبار'),
-            hintText: '+880 1XXXXXXXXX',
+        ] else
+          DropdownButtonFormField<String>(
+            initialValue: route,
+            decoration: InputDecoration(
+              labelText: tr(c, 'Destination wallet', 'محفظة الوجهة'),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'BDT_BKASH',
+                child: Text('Bangladesh · bKash'),
+              ),
+              DropdownMenuItem(
+                value: 'PHP_GCASH',
+                child: Text('Philippines · GCash'),
+              ),
+            ],
+            onChanged: busy || widget.route != null
+                ? null
+                : (v) => setState(() => route = v!),
           ),
+        const SizedBox(height: 16),
+        RecipientDetailsFields(
+          formKey: recipientForm,
+          route: route,
+          name: name,
+          mobile: ref,
+          relationship: relationship,
+          purpose: purpose,
+          enabled: !busy,
         ),
         const SizedBox(height: 12),
         Text(
@@ -190,12 +267,107 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
         ),
         if (busy) const NpayLoader(),
         if (error != null) Text(error!),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: busy ? null : save,
-          child: Text(tr(c, 'Save beneficiary', 'حفظ المستفيد')),
-        ),
       ],
     ),
   );
+}
+
+String normalizeRecipientMobile(String input) =>
+    input.trim().replaceAll(RegExp(r'[ -]'), '');
+
+bool validRecipientMobile(String route, String mobile) => switch (route) {
+  'PHP_GCASH' => RegExp(r'^(?:\+?63|0)9[0-9]{9}$').hasMatch(mobile),
+  'BDT_BKASH' => RegExp(r'^(?:\+?880|0)1[0-9]{9}$').hasMatch(mobile),
+  _ => false,
+};
+
+class RecipientDetailsFields extends StatelessWidget {
+  const RecipientDetailsFields({
+    super.key,
+    required this.formKey,
+    required this.route,
+    required this.name,
+    required this.mobile,
+    required this.relationship,
+    required this.purpose,
+    required this.enabled,
+  });
+  final String route;
+  final GlobalKey<FormState> formKey;
+  final TextEditingController name, mobile, relationship, purpose;
+  final bool enabled;
+  static bool validate(GlobalKey<FormState> key) {
+    final form = key.currentState;
+    if (form == null) return false;
+    final invalid = form.validateGranularly();
+    if (invalid.isEmpty) return true;
+    final field = invalid.first;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (field.mounted) {
+        Scrollable.ensureVisible(field.context, alignment: 0.2);
+      }
+    });
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final wallet = route == 'PHP_GCASH' ? 'GCash' : 'bKash';
+    final format = route == 'PHP_GCASH'
+        ? '09XX XXX XXXX / +63 9XX XXX XXXX'
+        : '01XX XXX XXXX / +880 1XX XXX XXXX';
+    return Form(
+      key: formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (label, controller) in [
+            (tr(c, 'Recipient legal name', 'الاسم القانوني للمستفيد'), name),
+            (
+              tr(c, '$wallet registered mobile', 'الهاتف المسجل لدى $wallet'),
+              mobile,
+            ),
+            (tr(c, 'Relationship', 'صلة القرابة'), relationship),
+            (tr(c, 'Purpose of transfer', 'الغرض من التحويل'), purpose),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextFormField(
+                controller: controller,
+                enabled: enabled,
+                autocorrect: false,
+                maxLength: controller == mobile ? 24 : 120,
+                keyboardType: controller == mobile
+                    ? TextInputType.phone
+                    : TextInputType.text,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (input) {
+                  final value = input?.trim() ?? '';
+                  if (controller == mobile) {
+                    if (validRecipientMobile(
+                      route,
+                      normalizeRecipientMobile(value),
+                    )) {
+                      return null;
+                    }
+                    return tr(
+                      c,
+                      'Enter the $wallet mobile as $format.',
+                      'أدخل رقم $wallet بالصيغة $format.',
+                    );
+                  }
+                  return value.isEmpty ? tr(c, 'Required', 'مطلوب') : null;
+                },
+                decoration: InputDecoration(
+                  labelText: label,
+                  hintText: controller == mobile ? format : null,
+                  errorMaxLines: 3,
+                  counterText: '',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

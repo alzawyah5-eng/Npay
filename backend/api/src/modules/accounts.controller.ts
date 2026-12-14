@@ -13,13 +13,20 @@ import {attachTopUpReceipt,createTopUp,downloadTopUpReceipt,missingTopUpReceipts
 
 const publicFields='id,role,name,email';
 const cookie='npay_admin_session';
-const cookieOptions={httpOnly:true,sameSite:'strict' as const,path:'/v1/admin',secure:false};
+const cookieOptions={httpOnly:true,sameSite:'strict' as const,path:'/v1/admin',secure:process.env.NODE_ENV==='production'};
 const invalid=(text:string,status=400)=>new HttpException(text,status);
 const isWeb=(req:Request)=>req.path.startsWith('/v1/admin/');
 const channel=(req:Request)=>isWeb(req)?'admin':'mobile';
+const adminOrigin=process.env.NPAY_ADMIN_ORIGIN?.trim()??'';
+if(process.env.NODE_ENV==='production'){
+  let parsed:URL|undefined;
+  try{parsed=new URL(adminOrigin);}catch{}
+  if(!parsed||parsed.origin!==adminOrigin||parsed.protocol!=='https:')throw new Error('NPAY_ADMIN_ORIGIN must be a bare HTTPS origin in production.');
+}
 export function channelGuard(req:Request){
   const origin=req.get('Origin');
   if (!origin) return;
+  if (isWeb(req) && adminOrigin && origin === adminOrigin) return;
   const port = isWeb(req) ? 3000 : 4300;
   if (origin !== `http://localhost:${port}` && origin !== `http://127.0.0.1:${port}`) throw invalid('Origin denied.',403);
 }

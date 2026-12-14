@@ -16,8 +16,11 @@ const live=process.argv.includes('--sandbox-reads'),pool=accountPool(process.env
 const db=await pool.connect();
 // npay_accounts can create objects in its own schema. Its production TEMP privilege stays revoked.
 const prefix='ft_'+randomUUID().replaceAll('-','').slice(0,12)+'_';
-const fixtureSql=sql=>sql.replace(/npay_app\.(accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
-  (_,table)=>'npay_app.'+prefix+table).replace(/CREATE INDEX (\w+)/g,(_,name)=>'CREATE INDEX '+prefix+name);
+const fixtureSql=sql=>sql.replace('npay_private.mobile_transfer_customer_ready($1,$2)','EXISTS(SELECT FROM npay_app.'+prefix+'assignments WHERE agent_id=$1 AND customer_id=$2)')
+  .replace('npay_private.dashboard_wallet_draft_agents($1::uuid) scope','(SELECT agent_id AS account_id FROM npay_app.'+prefix+'assignments WHERE admin_id=$1) scope')
+  .replace(/npay_app\.(accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
+  (_,table)=>'npay_app.'+prefix+table).replace(/DROP CONSTRAINT (agent_exchange_rates_\w+)/g,(_,name)=>'DROP CONSTRAINT '+prefix+name)
+  .replace(/CREATE INDEX (\w+)/g,(_,name)=>'CREATE INDEX '+prefix+name);
 // Keep the synthetic data inside the outer rollback transaction. Each checked-out
 // connection owns its savepoint exclusively, including during concurrent HTTP calls.
 let available=Promise.resolve();
@@ -66,9 +69,10 @@ try{
   assert.deepEqual(await accountMigrationPlan(db),[]);
   await db.query('BEGIN');
   await db.query("SET LOCAL lock_timeout='3s'");
+  await db.query('CREATE TABLE npay_app.'+prefix+'assignments (agent_id uuid, customer_id uuid, admin_id uuid)');
   for(const name of ['finxplor_jobs','finxplor_observations','finxplor_rate_observations'])
     await db.query('CREATE TABLE '+fixtureSql('npay_app.'+name)+' (LIKE npay_app.'+name+' INCLUDING ALL)');
-  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql']){
+  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql']){
     const sql=await readFile(new URL('../../database/accounts/'+file,import.meta.url),'utf8');
     await db.query(fixtureSql(sql));
   }
@@ -126,6 +130,14 @@ try{
     const before=providerCalls;
     assert.equal((await fixturePool.query('SELECT id FROM npay_app.finxplor_sandbox_drafts WHERE id=$1',[draft.id])).rowCount,0);
     if(saved.length===1){
+      // An agent cannot attach a real customer to fixture instructions, or
+      // rebind a persisted draft to another customer by replaying its key.
+      await call(mobile+'drafts',400,headers,{...request,customerId:randomUUID()});
+      await call(mobile+'drafts',409,headers,{currency,optionId:option.optionId,amountMinor:'100',customerId:randomUUID()});
+      await call(mobile+'drafts?customerId=invalid',400,agent);
+      assert.deepEqual((await call(mobile+'drafts?customerId='+randomUUID(),200,agent)).drafts,[]);
+      const missing=await db.query('SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready',[randomUUID(),randomUUID()]);
+      assert.equal(missing.rows[0].ready,false);
       const setActor=id=>db.query("SELECT set_config('npay.finxplor_actor',$1,true)",[id]);
       const {rows:actors}=await fixturePool.query('SELECT id,role FROM npay_app.accounts');
       const agentId=actors.find(a=>a.role==='agent').id, adminId=actors.find(a=>a.role==='admin').id;
@@ -169,7 +181,24 @@ try{
     const pricing='admin/finxplor/pricing', writer={...admin,Origin:'http://localhost:3000'};
     const manual={requestId:randomUUID(),currency:'PKR',source:'MANUAL',rate:'113.125',minutes:60,expectedRevision:0};
     await call(pricing,401,agent,manual);await call(pricing,403,admin,manual);
-    assert.equal((await call(pricing,200,admin)).pairs.length,3);
+    const directory=(await call(pricing,200,admin)).pairs;
+    assert.deepEqual(directory.map(p=>p.baseCurrency+'/'+p.currency).sort(),
+      ['AED/BDT','AED/INR','AED/PKR','AED/PHP','USD/BDT','USD/INR','USD/PKR'].sort());
+    for(const currency of ['INR','PKR','PHP','BDT']){
+      const aed={...manual,currency,baseCurrency:'AED',rate:'20.123456789012345678',requestId:randomUUID()};
+      const publication=await call(pricing,200,writer,aed);
+      assert.equal(publication.rate,aed.rate);
+      assert.equal((await call(pricing,200,writer,aed)).id,publication.id);
+      await call(pricing,409,writer,{...aed,requestId:randomUUID()});
+    }
+    const aedRates=await call(mobile+'pricing?baseCurrency=AED',200,agent);
+    assert.equal(aedRates.rates.length,4);
+    assert.ok(aedRates.rates.every(r=>r.baseCurrency==='AED'));
+    await call(pricing,200,writer,{currency:'PHP',baseCurrency:'AED',source:'WITHDRAWN',expectedRevision:1,requestId:randomUUID()});
+    assert.ok(!(await call(mobile+'pricing?baseCurrency=AED',200,agent)).rates.some(r=>r.currency==='PHP'));
+    await call(pricing,400,writer,{...manual,baseCurrency:'AED',source:'PROVIDER'});
+    await call(pricing,400,writer,{...manual,currency:'PHP'});
+    await call(mobile+'pricing?baseCurrency=XXX',400,agent);
     await call(pricing,400,writer,{...manual,rate:'1e3'});
     await call(pricing,400,writer,{...manual,rate:'1000000.1'});
     const published=await call(pricing,200,writer,manual);
@@ -222,6 +251,28 @@ try{
     assert.equal(estimate.receive.amountMinor,'22000');assert.equal(estimate.totalDebit,null);
     await call(mobile+'estimates',409,agent,{...request,currency:'BDT'});
     assert.equal((await call(mobile+'drafts?currency=PKR',200,agent)).drafts.length,2);
+    const customerId=randomUUID();
+    await fixturePool.query('INSERT INTO npay_app.'+prefix+'assignments SELECT a.id,$1,b.id FROM npay_app.accounts a,npay_app.accounts b WHERE a.role=\'agent\' AND b.role=\'admin\' LIMIT 1',[customerId]);
+    const instruction={...request,customerId,recipient:{legalName:'Fixture Recipient',reference:'1234567890',
+      purpose:'Family support',deliveryMethod:'BankAccount',receiveMinor:estimate.receive.amountMinor}};
+    const h={...agent,'Idempotency-Key':randomUUID()};
+    await waitForReadBudget(3);
+    const delivery=await call(mobile+'delivery-requests',200,h,instruction);
+    assert.equal(delivery.recipientRecorded,true);
+    assert.equal((await call(mobile+'delivery-requests',200,h,instruction)).id,delivery.id);
+    await call(mobile+'delivery-requests',409,h,{...instruction,recipient:{...instruction.recipient,purpose:'Changed'}});
+    const details=review+'/'+delivery.id+'/recipient';
+    await call(details,401,agent);
+    assert.deepEqual(await call(details,200,admin),{legalName:'Fixture Recipient',maskedReference:'•••• 7890',purpose:'Family support'});
+    const recipients=mobile+'customers/'+customerId+'/recipients?optionId='+request.optionId;
+    const savedRecipient=(await call(recipients,200,agent)).items[0];
+    assert.deepEqual(savedRecipient,{id:delivery.id,legalName:'Fixture Recipient',maskedReference:'•••• 7890'});
+    await call(recipients.replace(customerId,randomUUID()),404,agent);
+    await call(mobile+'delivery-requests',404,h,{...instruction,recipient:{savedRecipient:randomUUID(),deliveryMethod:'BankAccount',purpose:'Family support',receiveMinor:estimate.receive.amountMinor}});
+    assert.equal((await call(mobile+'delivery-requests',200,h,{...instruction,recipient:{savedRecipient:delivery.id,deliveryMethod:'BankAccount',purpose:'Family support',receiveMinor:estimate.receive.amountMinor}})).id,delivery.id);
+    assert.equal((await call(review+'/'+delivery.id+'/review',200,admin,{decision:'REVIEWED'})).review,'REVIEWED');
+    const blocked=await call(mobile+'drafts/'+delivery.id+'/submit',409,agent,{});
+    assert.ok(blocked.blockers.includes('CUSTOMER_PAYOUT_UNAVAILABLE'));
   }
   console.log(checks,'HTTP checks passed;',providerCalls,live?'authenticated sandbox reads':'fixture reads');
 }finally{

@@ -1,14 +1,16 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSlidingSegmentedControl;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:file_selector/file_selector.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
 import '../../../shared/date_wheel_picker.dart';
 import '../../accounts/bloc/session_bloc.dart' show errorText;
 import '../data/agent_workspace_repository.dart';
 import 'emirates_id_scan.dart';
+import 'live_id_scanner.dart';
 import 'workspace_widgets.dart';
 
 String? normalizeMobileNumber(String input) {
@@ -84,8 +86,10 @@ class CustomerRegistration extends StatefulWidget {
     this.revision,
     this.revisionData,
     this.datePicker,
+    this.onSubmitted,
   });
   final AgentWorkspaceRepository repo;
+  final VoidCallback? onSubmitted;
   final String? revision;
   final WorkspaceRow? revisionData;
   final Future<DateTime?> Function(BuildContext, DateTime, DateTime, DateTime)?
@@ -110,9 +114,11 @@ class _RegistrationState extends State<CustomerRegistration> {
   final values = <String, String>{for (final k in fields.keys) k: ''};
   final controllers = <String, TextEditingController>{};
   final docs = <String, String>{};
-  final ImagePicker imagePicker = ImagePicker();
+  bool get supportsLiveScan =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   late final String requestId = widget.repo.api.key();
   int step = 0;
+  String reviewSide = 'front';
   bool consent = false, codeSent = false, phoneVerified = false, busy = false;
   bool configurationLoaded = false, onboardingEnabled = false;
   bool phoneVerificationRequired = false;
@@ -120,6 +126,7 @@ class _RegistrationState extends State<CustomerRegistration> {
   String? caseId, smsMessageId;
   String scanMessage = '';
   final Set<String> scanSuggestedKeys = <String>{};
+  final scanFieldsBySide = <String, Map<String, String>>{};
   final Set<String> correctionFields = <String>{};
   final Set<String> correctionDocumentSides = <String>{};
   final Map<String, String> correctionReasons = <String, String>{};
@@ -300,6 +307,7 @@ class _RegistrationState extends State<CustomerRegistration> {
         '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
     setState(() {
       values[key] = date;
+      scanSuggestedKeys.remove(key);
       controllers[key]!.text = date;
       error = '';
     });
@@ -524,26 +532,6 @@ class _RegistrationState extends State<CustomerRegistration> {
     }
   }
 
-  Future<void> captureDocument(String side) async {
-    try {
-      final file = await imagePicker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 88,
-        maxWidth: 2400,
-        preferredCameraDevice: CameraDevice.rear,
-      );
-      if (file == null) return;
-      try {
-        await _saveDocument(side, await file.readAsBytes());
-      } finally {
-        final cached = File(file.path);
-        if (await cached.exists()) await cached.delete();
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = errorText(e));
-    }
-  }
-
   Future<void> _saveDocument(String side, List<int> bytes) async {
     if (bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
       setState(() => error = 'Choose a clear JPG or PNG image up to 3 MB.');
@@ -571,114 +559,108 @@ class _RegistrationState extends State<CustomerRegistration> {
     });
   }
 
-  Future<void> scanEmiratesId() async {
-    if (busy) return;
+  Future<void> scanEmiratesId({String? onlySide}) async {
+    if (busy || !supportsLiveScan) return;
+    final sides = [
+      for (final side in ['front', 'back'])
+        if ((onlySide == null || onlySide == side) &&
+            (widget.revision == null || correctionDocumentSides.contains(side)))
+          side,
+    ];
+    if (sides.isEmpty) return;
     setState(() {
       busy = true;
       error = '';
-      scanMessage = '';
     });
-    var captured = 0;
-    final extracted = <String, Set<String>>{};
-    var lowConfidenceLines = 0;
-    var conflicts = 0;
-    var birthYearConflict = false;
     try {
-      final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
-      try {
-        for (final side in ['front', 'back']) {
-          final file = await imagePicker.pickImage(
-            source: ImageSource.camera,
-            imageQuality: 96,
-            maxWidth: 3000,
-            preferredCameraDevice: CameraDevice.rear,
-          );
-          if (file == null) break;
-          final bytes = await file.readAsBytes();
-          try {
-            if (bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
-              throw StateError('Each ID image must be 3 MB or smaller.');
-            }
-            final validImage =
-                (bytes.length >= 8 &&
-                    bytes.take(8).toList().toString() ==
-                        '[137, 80, 78, 71, 13, 10, 26, 10]') ||
-                (bytes.length >= 3 &&
-                    bytes[0] == 0xff &&
-                    bytes[1] == 0xd8 &&
-                    bytes[2] == 0xff);
-            if (!validImage) {
-              throw StateError('Capture a clear JPG or PNG image.');
-            }
-
-            final recognized = await recognizer.processImage(
-              InputImage.fromFilePath(file.path),
-            );
-            final lines = recognized.blocks
-                .expand((block) => block.lines)
-                .toList();
-            lowConfidenceLines += lines
-                .where(
-                  (line) => line.confidence != null && line.confidence! < 0.55,
-                )
-                .length;
-            final readableText = lines
-                .where(
-                  (line) => line.confidence == null || line.confidence! >= 0.55,
-                )
-                .map((line) => line.text)
-                .join('\n');
-            final sideSuggestions = emiratesIdSuggestions(readableText);
-            if (emiratesIdBirthYearConflict(readableText)) {
-              birthYearConflict = true;
-            }
-            for (final entry in sideSuggestions.entries) {
-              extracted
-                  .putIfAbsent(entry.key, () => <String>{})
-                  .add(entry.value);
-            }
-            if (!mounted) return;
-            setState(() => docs[side] = base64Encode(bytes));
-            captured++;
-          } finally {
-            final cached = File(file.path);
-            if (await cached.exists()) await cached.delete();
-          }
-        }
-      } finally {
-        await recognizer.close();
+      final scanned = await Navigator.push<Map<String, ScannedSide>>(
+        context,
+        MaterialPageRoute(builder: (_) => LiveIdScanner(sides: sides)),
+      );
+      if (!mounted || scanned == null) return;
+      final enteredId = values['emiratesId']!.replaceAll(RegExp(r'[ -]'), '');
+      final observedIds = scanned.values
+          .map((s) => s.fields['emiratesId'])
+          .whereType<String>()
+          .toSet();
+      if (observedIds.length > 1 ||
+          (enteredId.isNotEmpty &&
+              observedIds.isNotEmpty &&
+              !observedIds.contains(enteredId))) {
+        setState(
+          () => error =
+              'The scanned ID number differs from the application. Check the card and ID number before continuing.',
+        );
+        return;
       }
-      if (!mounted) return;
-      var filled = 0;
-      setState(() {
-        for (final entry in extracted.entries) {
-          if (entry.value.length != 1) {
-            conflicts++;
-            continue;
-          }
-          if ((values[entry.key] ?? '').trim().isEmpty) {
-            final suggestion = entry.value.single;
-            values[entry.key] = suggestion;
-            controllers[entry.key]?.text = suggestion;
-            scanSuggestedKeys.add(entry.key);
-            filled++;
-          }
+      final suggestions = <String, Set<String>>{};
+      for (final entry in scanned.entries) {
+        docs[entry.key] = base64Encode(entry.value.image);
+        scanFieldsBySide[entry.key] = entry.value.fields;
+      }
+      for (final fields in scanFieldsBySide.values) {
+        for (final field in fields.entries) {
+          suggestions.putIfAbsent(field.key, () => {}).add(field.value);
         }
-        scanMessage = captured == 2
-            ? 'Both sides captured. $filled field${filled == 1 ? '' : 's'} suggested. Confirm every value against the ID.${conflicts > 0 ? ' $conflicts conflicting reading${conflicts == 1 ? '' : 's'} left blank.' : ''}${birthYearConflict ? ' Birth date did not match the ID number year and was left blank.' : ''}${lowConfidenceLines > 0 ? ' Blurry text was ignored.' : ''}'
-            : captured == 1
-            ? 'Front captured. Capture the back on the next screen; review all scan suggestions.'
-            : 'No image captured. You can enter the details manually or try scanning again.';
-      });
-    } catch (e) {
+      }
+      // A replacement image invalidates suggestions from the previous scan.
+      // Preserve fields the agent edited or that compliance locked.
+      for (final key in scanSuggestedKeys.toList()) {
+        if (widget.revision != null && !correctionFields.contains(key)) {
+          continue;
+        }
+        values[key] = '';
+        controllers[key]?.clear();
+        scanSuggestedKeys.remove(key);
+      }
+      var count = 0;
+      final id = values['emiratesId']!.replaceAll(RegExp(r'[ -]'), '');
+      final scannedIds = suggestions['emiratesId'];
+      final expectedId = id.isNotEmpty
+          ? id
+          : scannedIds?.length == 1
+          ? scannedIds!.single
+          : '';
+      for (final entry in suggestions.entries) {
+        if (entry.value.length != 1 ||
+            values[entry.key]!.isNotEmpty ||
+            (widget.revision != null &&
+                !correctionFields.contains(entry.key))) {
+          continue;
+        }
+        final value = entry.value.single;
+        if (entry.key == 'dateOfBirth' &&
+            expectedId.length == 15 &&
+            !value.startsWith(expectedId.substring(3, 7))) {
+          continue;
+        }
+        final normalized = entry.key == 'nationality'
+            ? _countryCode(value)
+            : value;
+        if (normalized == null) continue;
+        values[entry.key] = normalized;
+        controllers[entry.key]?.text = normalized;
+        scanSuggestedKeys.add(entry.key);
+        count++;
+      }
+      final missingDates = idDateFields.entries
+          .where(
+            (field) =>
+                values[field.key]!.isEmpty &&
+                (widget.revision == null ||
+                    correctionFields.contains(field.key)),
+          )
+          .map((field) => field.value)
+          .join(', ');
+      scanMessage = missingDates.isEmpty
+          ? 'Scan complete. $count fields filled. Check the details against the card.'
+          : 'Scan complete. $count fields filled. Rescan or enter the missing dates from the card: $missingDates.';
+    } catch (_) {
       if (mounted) {
-        setState(() {
-          error = e is StateError ? e.message.toString() : errorText(e);
-          if (captured > 0) {
-            scanMessage =
-                'Captured images are saved. Review the details and capture any missing side.';
-          }
-        });
+        setState(
+          () =>
+              error = 'Could not read the ID. Open the scanner and try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -751,7 +733,10 @@ class _RegistrationState extends State<CustomerRegistration> {
         docs['back']!,
         widget.revision,
       );
-      if (mounted) setState(() => caseId = id);
+      if (mounted) {
+        setState(() => caseId = id);
+        widget.onSubmitted?.call();
+      }
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -894,6 +879,45 @@ class _RegistrationState extends State<CustomerRegistration> {
                     ),
                   ),
                 ),
+              if (step == identityStep &&
+                  supportsLiveScan &&
+                  (widget.revision == null ||
+                      correctionDocumentSides.isNotEmpty)) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Scan Emirates ID',
+                          style: Theme.of(c).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Hold the front of the card steady, then turn it over when prompted. Each side is captured automatically.',
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : scanEmiratesId,
+                          icon: const Icon(Icons.document_scanner_outlined),
+                          label: Text(
+                            docs.containsKey('front') &&
+                                    docs.containsKey('back')
+                                ? 'Rescan front and back'
+                                : 'Scan front and back',
+                          ),
+                        ),
+                        if (scanMessage.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(scanMessage),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (step == 1 || step == identityStep || step == addressStep)
                 for (final e in fields.entries.where(
                   (e) => step == 1
@@ -978,42 +1002,6 @@ class _RegistrationState extends State<CustomerRegistration> {
                       }),
                     ),
                   ),
-              if (step == identityStep) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Scan Emirates ID',
-                          style: Theme.of(c).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Place each side flat and fill the camera frame. Avoid glare, shadows and blur. On-device text recognition suggests labeled details; blurry or conflicting readings stay blank. Verify every value against the card.',
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : scanEmiratesId,
-                          icon: const Icon(Icons.document_scanner_outlined),
-                          label: Text(
-                            docs.containsKey('front') &&
-                                    docs.containsKey('back')
-                                ? 'Rescan front and back'
-                                : 'Scan front and back',
-                          ),
-                        ),
-                        if (scanMessage.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(scanMessage),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
               if (step == 1 && !phoneVerificationRequired)
                 const Text(
                   'Phone verification is temporarily disabled. This number will remain unverified and transfers will stay locked.',
@@ -1073,10 +1061,12 @@ class _RegistrationState extends State<CustomerRegistration> {
                             : 'Image loaded. Tap the preview to inspect it or replace it.'
                       : correctionDocumentSides.contains(documentSide)
                       ? 'Compliance requested a clearer image of this side.'
-                      : 'Capture this side with the camera or choose an image.',
-                  action: busy || !canReplaceSide
+                      : supportsLiveScan
+                      ? 'Scan this side or choose an image.'
+                      : 'Choose an image of this side.',
+                  action: !supportsLiveScan || busy || !canReplaceSide
                       ? null
-                      : () => captureDocument(documentSide),
+                      : () => scanEmiratesId(onlySide: documentSide),
                 ),
                 const SizedBox(height: 12),
                 if (docs.containsKey(documentSide)) ...[
@@ -1102,17 +1092,18 @@ class _RegistrationState extends State<CustomerRegistration> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: busy || !canReplaceSide
-                          ? null
-                          : () => captureDocument(documentSide),
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: Text(
-                        docs.containsKey(documentSide)
-                            ? 'Retake with camera'
-                            : 'Capture with camera',
+                    if (supportsLiveScan)
+                      OutlinedButton.icon(
+                        onPressed: busy || !canReplaceSide
+                            ? null
+                            : () => scanEmiratesId(onlySide: documentSide),
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        label: Text(
+                          docs.containsKey(documentSide)
+                              ? 'Scan this side again'
+                              : 'Scan this side',
+                        ),
                       ),
-                    ),
                     OutlinedButton.icon(
                       onPressed: busy || !canReplaceSide
                           ? null
@@ -1131,54 +1122,83 @@ class _RegistrationState extends State<CustomerRegistration> {
                 ),
               ],
               if (step == reviewStep) ...[
-                const SectionHeading('Review Emirates ID images'),
-                Row(
-                  children: [
-                    for (final side in ['front', 'back'])
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: InkWell(
-                            onTap: docs[side] == null
-                                ? null
-                                : () => viewDocument(side),
-                            child: Column(
-                              children: [
-                                Text(side == 'front' ? 'Front' : 'Back'),
-                                const SizedBox(height: 6),
-                                if (docs[side] == null)
-                                  const SizedBox(
-                                    height: 120,
-                                    child: Center(child: Text('Image missing')),
-                                  )
-                                else
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Image.memory(
-                                      base64Decode(docs[side]!),
-                                      height: 120,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                TextButton(
-                                  onPressed: docs[side] == null
-                                      ? null
-                                      : () => viewDocument(side),
-                                  child: const Text('View'),
-                                ),
-                              ],
+                const SectionHeading('Emirates ID'),
+                CupertinoSlidingSegmentedControl<String>(
+                  groupValue: reviewSide,
+                  children: const {
+                    'front': Text('Front'),
+                    'back': Text('Back'),
+                  },
+                  onValueChanged: (side) {
+                    if (side != null) setState(() => reviewSide = side);
+                  },
+                ),
+                const SizedBox(height: 12),
+                AspectRatio(
+                  aspectRatio: 1.59,
+                  child: Material(
+                    color: Theme.of(c).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: docs[reviewSide] == null
+                        ? const Center(child: Text('Image missing'))
+                        : InkWell(
+                            onTap: () => viewDocument(reviewSide),
+                            child: Image.memory(
+                              base64Decode(docs[reviewSide]!),
+                              fit: BoxFit.contain,
+                              semanticLabel: 'Emirates ID ($reviewSide)',
                             ),
                           ),
-                        ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: docs[reviewSide] == null
+                      ? null
+                      : () => viewDocument(reviewSide),
+                  icon: const Icon(Icons.zoom_in),
+                  label: const Text('View full image'),
+                ),
+                const SectionHeading('Application details'),
+                Table(
+                  columnWidths: const {
+                    0: FlexColumnWidth(0.95),
+                    1: FlexColumnWidth(1.05),
+                  },
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  border: TableBorder(
+                    horizontalInside: BorderSide(
+                      color: Theme.of(c).dividerColor,
+                    ),
+                  ),
+                  children: [
+                    for (final field in fields.entries)
+                      TableRow(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              8,
+                              12,
+                              12,
+                              12,
+                            ),
+                            child: Text(
+                              field.value,
+                              style: Theme.of(c).textTheme.bodySmall,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              values[field.key]!.trim().isEmpty
+                                  ? '\u2014'
+                                  : values[field.key]!.trim(),
+                            ),
+                          ),
+                        ],
                       ),
                   ],
                 ),
-                for (final e in fields.entries)
-                  ListTile(
-                    title: Text(e.value),
-                    subtitle: Text(values[e.key]!.trim()),
-                  ),
                 const ListTile(
                   title: Text('Evidence'),
                   subtitle: Text(

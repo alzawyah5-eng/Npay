@@ -1,3 +1,4 @@
+import 'account_policy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
@@ -234,6 +235,7 @@ class _LoginFormState extends State<LoginForm> {
                 ),
               ),
             ),
+            const AccountPolicyLinks(),
           ],
         ),
       ),

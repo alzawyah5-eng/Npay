@@ -1,11 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
+import '../../../shared/transfer_action_bar.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/agent_rate_cubit.dart';
+import '../data/finxplor_repository.dart';
 import '../../../core/api.dart';
 import '../../accounts/bloc/session_bloc.dart';
 import '../../agent_workspace/data/agent_workspace_repository.dart';
 import '../../agent_workspace/presentation/beneficiaries.dart';
 import '../../agent_workspace/presentation/workspace_widgets.dart';
+import 'transfer_customer_picker.dart';
 
 class CustomerWalletTransfer extends StatefulWidget {
   const CustomerWalletTransfer(
@@ -26,51 +32,29 @@ class CustomerWalletTransfer extends StatefulWidget {
 
 class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
   WorkspaceRow? customer, recipient, review;
-  Future<dynamic>? recipients;
-  Future<dynamic>? customerDetails;
+  Future<dynamic>? recipients, caseDetails;
   late String key;
   final field = TextEditingController();
   final phoneCode = TextEditingController();
   final recipientName = TextEditingController();
   final walletNumber = TextEditingController();
+  final recipientForm = GlobalKey<FormState>();
   final relationship = TextEditingController();
   final purpose = TextEditingController();
   String? beneficiaryKey, submittedDetails;
-  bool practiceConfirmed = false;
 
+  Timer? quoteExpiry;
+  Future<WorkspaceRow>? walletSummary;
   bool get direct => widget.directToRecipient && widget.route != null;
-  bool get practiceCodeNeeded =>
-      customer?['phoneVerified'] != true &&
-      customer?['transferPhoneVerificationRequired'] == false;
-
   Future<void> continueWithRecipient() async {
     if (busy || customer == null || !customerReady(customer!)) return;
-    final mobile = walletNumber.text.replaceAll(RegExp(r'[ -]'), '');
-    final validNumber = widget.route == 'BDT_BKASH'
-        ? RegExp(r'^(?:\+?880|0)1[0-9]{9}$')
-        : RegExp(r'^(?:\+?63|0)9[0-9]{9}$');
+    if (!RecipientDetailsFields.validate(recipientForm)) return;
+    final mobile = normalizeRecipientMobile(walletNumber.text);
     final details = {
       'legalName': recipientName.text.trim(),
       'relationship': relationship.text.trim(),
       'purpose': purpose.text.trim(),
     };
-    if (details.values.any((v) => v.isEmpty) || !validNumber.hasMatch(mobile)) {
-      setState(
-        () => error =
-            'Enter the recipient name, registered mobile, relationship and transfer purpose.',
-      );
-      return;
-    }
-    if (practiceCodeNeeded && !practiceConfirmed) {
-      setState(() {
-        phoneCodeSent = true;
-        error = null;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Local practice code: 123456')),
-      );
-      return;
-    }
     final payload = {
       'route': widget.route,
       'version': 0,
@@ -97,6 +81,8 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
           recipient = {
             'id': result['id'],
             'version': result['version'],
+            'legalName': details['legalName'],
+            'maskedWallet': '•••• ${mobile.substring(mobile.length - 4)}',
             'route': widget.route,
           };
           step = 2;
@@ -134,15 +120,11 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
     } else if (widget.customer != null) {
       final selected = widget.customer!;
       customer = selected;
+      caseDetails = loadCase(selected);
       // Keep the selected customer on the details/readiness screen first. The
       // transfer action is available there only after the current eligibility
       // checks pass.
       step = 0;
-      customerDetails = selected['caseId'] is String
-          ? widget.repo.api.request(
-              'mobile/workspace/customers/${selected['caseId']}',
-            )
-          : null;
       if (customerReady(selected)) {
         recipients = widget.repo.api.request(
           'mobile/workspace/customers/${selected['id']}/beneficiaries',
@@ -153,6 +135,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
 
   @override
   void dispose() {
+    quoteExpiry?.cancel();
     recipientName.dispose();
     walletNumber.dispose();
     relationship.dispose();
@@ -212,6 +195,10 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
     }
   }
 
+  Future<dynamic>? loadCase(WorkspaceRow row) => row['caseId'] == null
+      ? null
+      : widget.repo.api.request('mobile/workspace/customers/${row['caseId']}');
+
   void pickCustomer(WorkspaceRow r) {
     setState(() {
       customer = r;
@@ -219,10 +206,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
       review = null;
       step = widget.directToRecipient ? 1 : 0;
       error = null;
-      customerDetails = !direct && r['caseId'] is String
-          ? widget.repo.api.request('mobile/workspace/customers/${r['caseId']}')
-          : null;
-      recipients = direct
+      recipients = direct && widget.route != 'PHP_GCASH'
           ? null
           : widget.repo.api.request(
               'mobile/workspace/customers/${r['id']}/beneficiaries',
@@ -245,12 +229,41 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
     if (r['hasConsent'] != true) 'The customer consent record is missing.',
   ];
 
-  void selectCustomer(WorkspaceRow r) {
-    if (direct && widget.route == 'PHP_GCASH') {
-      Navigator.push(
+  Future<WorkspaceRow?> chooseSaved(WorkspaceRow owner) =>
+      Navigator.push<WorkspaceRow>(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
+        MaterialPageRoute(
+          builder: (_) => BeneficiariesPage(
+            widget.repo,
+            owner['id'],
+            route: widget.route,
+            selectForTransfer: customerReady(owner),
+          ),
+        ),
+      );
+
+  void useSaved(WorkspaceRow owner, WorkspaceRow selected) {
+    if (!customerReady(owner)) return;
+    setState(() {
+      quoteExpiry?.cancel();
+      customer = owner;
+      recipient = selected;
+      field.clear();
+      review = null;
+      saved = null;
+      error = null;
+      key = widget.repo.api.key();
+      step = 2;
+    });
+  }
+
+  Future<void> selectCustomer(WorkspaceRow r) async {
+    if (direct && customerReady(r)) {
+      final wallet = widget.route == 'PHP_GCASH' ? 'GCash' : 'bKash';
+      final picked = await Navigator.push<WorkspaceRow>(
+        context,
+        MaterialPageRoute<WorkspaceRow>(
+          builder: (pageContext) => Scaffold(
             appBar: AppBar(title: const Text('Customer')),
             body: ListView(
               padding: const EdgeInsets.all(20),
@@ -260,12 +273,14 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 RecordPanel(
                   icon: Icons.receipt_long,
                   title: 'Transaction history',
-                  subtitle: 'View this customer’s GCash transactions.',
+                  subtitle: 'View this customer’s $wallet transactions.',
                   action: () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(
                       builder: (_) => _CustomerTransferHistory(
-                        widget.repo, r['id'], route: 'PHP_GCASH',
+                        widget.repo,
+                        r['id'],
+                        route: widget.route,
                       ),
                     ),
                   ),
@@ -273,21 +288,21 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 RecordPanel(
                   icon: Icons.people_outline,
                   title: 'Beneficiaries',
-                  subtitle: 'View and manage this customer’s GCash recipients.',
-                  action: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => BeneficiariesPage(
-                        widget.repo, r['id'], route: 'PHP_GCASH',
-                      ),
-                    ),
-                  ),
+                  subtitle:
+                      'View and manage this customer’s $wallet recipients.',
+                  action: () async {
+                    final selected = await chooseSaved(r);
+                    if (selected != null && pageContext.mounted) {
+                      Navigator.pop(pageContext, selected);
+                    }
+                  },
                 ),
               ],
             ),
           ),
         ),
       );
+      if (mounted && picked != null) useSaved(r, picked);
       return;
     }
     for (final input in [
@@ -301,7 +316,6 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
       input.clear();
     }
     submittedDetails = null;
-    practiceConfirmed = false;
     phoneCodeSent = false;
     phoneRequestId = null;
     if (customerReady(r)) {
@@ -313,10 +327,8 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
       recipient = null;
       review = null;
       step = 0;
+      caseDetails = loadCase(r);
       error = null;
-      customerDetails = r['caseId'] is String
-          ? widget.repo.api.request('mobile/workspace/customers/${r['caseId']}')
-          : null;
     });
   }
 
@@ -345,11 +357,6 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
       } else {
         setState(() {
           customer = fresh;
-          customerDetails = fresh['caseId'] is String
-              ? widget.repo.api.request(
-                  'mobile/workspace/customers/${fresh['caseId']}',
-                )
-              : null;
         });
       }
     } catch (e) {
@@ -365,7 +372,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
     'amountMinor': aedMinorUnits(field.text),
     'revision': recipient!['version'],
   };
-  Future<void> check() async {
+  Future<void> check({bool issue = false}) async {
     if (busy) return;
     if (aedMinorUnits(field.text) == null) {
       setState(
@@ -381,18 +388,37 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
     try {
       final result = WorkspaceRow.from(
         await widget.repo.api.request(
-          'mobile/agent-requests/quote-review',
+          issue
+              ? 'mobile/agent-requests/wallet-quotes'
+              : 'mobile/agent-requests/quote-review',
           payload,
+          issue ? key : null,
         ),
       );
       if (mounted) {
         setState(() {
           review = result;
-          step = 3;
+          step = issue && currentQuote ? 3 : 2;
+          if (issue && result['quote']?['expired'] == true)
+            key = widget.repo.api.key();
+          quoteExpiry?.cancel();
+          final expires = DateTime.tryParse(
+            result['quote']?['expiresAt']?.toString() ?? '',
+          );
+          if (expires != null && expires.isAfter(DateTime.now())) {
+            quoteExpiry = Timer(expires.difference(DateTime.now()), () {
+              if (mounted) setState(() {});
+            });
+          }
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = errorText(e));
+      if (mounted) {
+        setState(() => error = errorText(e));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error!)));
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -427,11 +453,17 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _TransferProgress(step: 0),
-            Text('UIN ending ${selected['uinSuffix'] ?? '—'}'),
-            const SizedBox(height: 12),
+            Text(
+              "UIN ending ${selected['uinSuffix'] ?? '?'}",
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
             Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
                 child: Column(
                   children: [
                     Align(
@@ -444,10 +476,23 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                           ? 'Verified'
                           : 'Not verified',
                     ),
-                    const _CustomerFact(
-                      'Identity document',
-                      'Submitted for review',
-                    ),
+                    if (selected['caseId'] != null)
+                      FutureBuilder<dynamic>(
+                        future: caseDetails,
+                        builder: (context, result) {
+                          final sides = result.data?['documentSides'] as List?;
+                          return _CustomerFact(
+                            'ID images received',
+                            result.hasError
+                                ? 'Unavailable'
+                                : sides == null
+                                ? 'Loading…'
+                                : sides.isEmpty
+                                ? 'None'
+                                : sides.join(', '),
+                          );
+                        },
+                      ),
                     _CustomerFact(
                       'Identity status',
                       titleCase(selected['status'] ?? 'DRAFT'),
@@ -456,28 +501,49 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 ),
               ),
             ),
+            const SizedBox(height: 6),
             Card(
               child: ListTile(
+                dense: true,
+                visualDensity: const VisualDensity(vertical: -2),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                minVerticalPadding: 6,
                 leading: const Icon(Icons.people_outline),
-                title: const Text('Beneficiaries'),
+                title: const Text(
+                  'Beneficiaries',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
                 subtitle: const Text(
-                  'Manage this customer’s saved recipients.',
+                  'Manage saved recipients',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12),
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  c,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        BeneficiariesPage(widget.repo, selected['id']),
-                  ),
-                ),
+                onTap: () async {
+                  final picked = await chooseSaved(selected);
+                  if (mounted && picked != null) useSaved(selected, picked);
+                },
               ),
             ),
+            const SizedBox(height: 6),
             Card(
               child: ListTile(
+                dense: true,
+                visualDensity: const VisualDensity(vertical: -2),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                minVerticalPadding: 6,
                 leading: const Icon(Icons.swap_horiz),
-                title: const Text('Transfer history'),
-                subtitle: const Text('View this customer’s transfer activity.'),
+                title: const Text(
+                  'Transfer history',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'View customer transfers',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12),
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   c,
@@ -496,48 +562,6 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 children: [for (final blocker in blockers) Text(blocker)],
               ),
             ],
-            if (customerDetails != null)
-              FutureBuilder(
-                future: customerDetails,
-                builder: (c, state) {
-                  if (state.hasError) {
-                    return const Text(
-                      'Customer review details could not be loaded. Refresh to try again.',
-                    );
-                  }
-                  if (!state.hasData) return const NpayLoader();
-                  final info = state.data as Map;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (info['decisionReason'] is String)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Compliance decision'),
-                          subtitle: Text(info['decisionReason']),
-                        ),
-                      if (info['documentSides'] is List)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('ID images received'),
-                          subtitle: Text(
-                            (info['documentSides'] as List).join(', '),
-                          ),
-                        ),
-                      if (info['passedChecks'] is List)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Independent checks'),
-                          subtitle: Text(
-                            (info['passedChecks'] as List).isEmpty
-                                ? 'Pending'
-                                : (info['passedChecks'] as List).join(', '),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
             const SizedBox(height: 8),
             if (selected['status'] == 'APPROVED' &&
                 selected['transferPhoneVerificationRequired'] != false &&
@@ -584,7 +608,6 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                   ? null
                   : () => setState(() {
                       customer = null;
-                      customerDetails = null;
                       error = null;
                     }),
               child: const Text('Choose another customer'),
@@ -594,9 +617,8 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
       }
       return Column(
         children: [
-          RecordList(
+          TransferCustomerPicker(
             widget.repo,
-            'customers',
             (c, r) {
               return RecordPanel(
                 icon: Icons.person_outline,
@@ -605,68 +627,44 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 action: () => selectCustomer(r),
               );
             },
-            search: true,
             empty: 'Your assigned customers will appear here.',
           ),
         ],
       );
     }
-    if (step == 1 && direct) {
+    if (step == 1 && direct && widget.route != 'PHP_GCASH') {
       final bd = widget.route == 'BDT_BKASH';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(bd ? 'Bangladesh - bKash' : 'Philippines - GCash'),
+          Text(bd ? 'Bangladesh · bKash' : 'Philippines · GCash'),
+          const _TransferProgress(step: 1),
+          OutlinedButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    final owner = customer!;
+                    final picked = await chooseSaved(owner);
+                    if (mounted && picked != null) useSaved(owner, picked);
+                  },
+            child: const Text('Choose a saved beneficiary'),
+          ),
           const SizedBox(height: 12),
-          for (final (label, controller) in [
-            ('Recipient legal name', recipientName),
-            (
-              bd ? 'bKash registered mobile' : 'GCash registered mobile',
-              walletNumber,
-            ),
-            ('Relationship', relationship),
-            ('Purpose of transfer', purpose),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: TextField(
-                controller: controller,
-                enabled: !busy,
-                maxLength: controller == walletNumber ? 24 : 120,
-                keyboardType: controller == walletNumber
-                    ? TextInputType.phone
-                    : TextInputType.text,
-                decoration: InputDecoration(labelText: label, counterText: ''),
-              ),
-            ),
+          RecipientDetailsFields(
+            formKey: recipientForm,
+            route: widget.route!,
+            name: recipientName,
+            mobile: walletNumber,
+            relationship: relationship,
+            purpose: purpose,
+            enabled: !busy,
+          ),
           const _NoticeCard(
             icon: Icons.info_outline,
             title: 'Recipient validation',
             children: [
               Text('Confirm the registered wallet details with the customer.'),
             ],
-          ),
-          if (practiceCodeNeeded && phoneCodeSent && !practiceConfirmed) ...[
-            TextField(
-              controller: phoneCode,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Local practice code',
-              ),
-            ),
-            TextButton(
-              onPressed: () => setState(() {
-                practiceConfirmed = phoneCode.text.trim() == '123456';
-                error = practiceConfirmed
-                    ? null
-                    : 'Enter the six-digit practice code.';
-              }),
-              child: const Text('Confirm practice code'),
-            ),
-          ],
-          FilledButton(
-            onPressed: busy ? null : continueWithRecipient,
-            child: const Text('Continue to amount'),
           ),
         ],
       );
@@ -713,23 +711,21 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                       : 'Philippines · GCash',
                   subtitle:
                       'Saved wallet · ending ${r['id'].toString().split('-').last}',
-                  action: () => setState(() {
-                    recipient = r;
-                    field.clear();
-                    step = 2;
-                    key = widget.repo.api.key();
-                  }),
+                  action: () => useSaved(customer!, r),
                 ),
               OutlinedButton(
                 onPressed: () async {
-                  await Navigator.push(
-                    c,
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          BeneficiariesPage(widget.repo, customer!['id']),
-                    ),
-                  );
-                  if (mounted) pickCustomer(customer!);
+                  final picked = await chooseSaved(customer!);
+                  if (!mounted) return;
+                  if (picked != null) {
+                    useSaved(customer!, picked);
+                  } else {
+                    setState(() {
+                      recipients = widget.repo.api.request(
+                        'mobile/workspace/customers/${customer!['id']}/beneficiaries',
+                      );
+                    });
+                  }
                 },
                 child: const Text('Manage beneficiaries'),
               ),
@@ -738,124 +734,317 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
         },
       );
     }
-    if (step == 2) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _TransferProgress(step: 2),
-          Text(
-            recipient!['route'] == 'BDT_BKASH'
-                ? 'Bangladesh · bKash'
-                : 'Philippines · GCash',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: field,
-            readOnly: saved != null,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'You send',
-              prefixText: 'AED ',
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: busy ? null : check,
-            child: const Text('Get transfer quote'),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'The quote is checked against current customer, recipient, wallet and provider conditions. No payment is collected on this screen.',
-          ),
-        ],
+    return walletStep(c);
+  }
+
+  Map? get quote => review?['quote'] as Map?;
+  bool get synthetic => quote?['synthetic'] == true;
+  Future<void> simulate(String stage, int nextStep) async {
+    if (busy || !synthetic || !currentQuote) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final result = await widget.repo.api.request(
+        'mobile/agent-requests/wallet-quotes/${quote!['reference']}/steps',
+        {'stage': stage},
       );
+      if (mounted)
+        setState(() {
+          review = WorkspaceRow.from(result);
+          step = nextStep;
+          if (step == 5) walletSummary = widget.repo.home();
+        });
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
-    final q = review?['quote'] as Map?;
-    final eligible =
-        review?['restricted'] == false &&
-        review?['customerEligible'] == true &&
-        review?['revision'] == recipient!['version'];
+  }
+
+  bool get eligible =>
+      review?['restricted'] == false &&
+      review?['customerEligible'] == true &&
+      review?['revision'] == recipient?['version'];
+  bool get currentQuote {
+    final end = DateTime.tryParse(quote?['expiresAt']?.toString() ?? '');
+    return eligible &&
+        quote?['sendMinor'] == aedMinorUnits(field.text) &&
+        quote?['currency'] == currency &&
+        quote?['reference'] is String &&
+        quote?['expired'] == false &&
+        end != null &&
+        end.isAfter(DateTime.now());
+  }
+
+  bool get isBangladesh => recipient?['route'] == 'BDT_BKASH';
+  String get walletName => isBangladesh ? 'bKash' : 'GCash';
+  String get currency => isBangladesh ? 'BDT' : 'PHP';
+
+  String partyLabel(WorkspaceRow? party, String referenceType) {
+    final name = party?['displayName'] ?? party?['legalName'];
+    if (name is String && name.trim().isNotEmpty) return name;
+    final ref = (party?['uinSuffix'] ?? party?['id'])?.toString() ?? '';
+    return ref.isEmpty
+        ? 'Unavailable'
+        : '$referenceType •••• ${ref.length > 8 ? ref.substring(ref.length - 8) : ref}';
+  }
+
+  Widget walletStep(BuildContext c) {
+    final q = quote;
+    final received = money(q?['receiveMinor'], currency);
+    final fee = money(q?['feeMinor']);
+    final debit = money(q?['totalMinor']);
+    final rate = q?['rate'] == null ? '—' : "1 AED = ${q!['rate']} $currency";
+    final consent = q?['hasConsent'] == true;
+    final paid = q?['paymentVerified'] == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _TransferProgress(step: 3),
-        Text(
-          recipient!['route'] == 'BDT_BKASH'
-              ? 'Bangladesh · bKash'
-              : 'Philippines · GCash',
-          style: Theme.of(c).textTheme.titleLarge,
-        ),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Column(
-              children: [
-                for (final e in <String, String>{
-                  'Source amount': money(aedMinorUnits(field.text)),
-                  'Customer check': review?['customerEligible'] == true
-                      ? 'Current'
-                      : 'Review required',
-                  'Recipient version':
-                      review?['revision'] == recipient!['version']
-                      ? 'Current'
-                      : 'Recipient changed',
-                  'Quote': q == null
-                      ? 'Awaiting a quote for this customer, beneficiary and amount'
-                      : q['expired'] == true
-                      ? 'Expired'
-                      : 'Available',
-                  if (q != null) ...{
-                    'Quote reference': q['reference'],
-                    'Exchange rate': q['rate'],
-                    'Fee': money(q['feeMinor']),
-                    'Total wallet debit': money(q['totalMinor']),
-                    'Recipient receives': money(
-                      q['receiveMinor'],
-                      q['currency'],
+        Text(isBangladesh ? 'Bangladesh · bKash' : 'Philippines · GCash'),
+        const SizedBox(height: 10),
+        _TransferProgress(step: step),
+        if (synthetic) const Text('Synthetic transfer · No funds will move.'),
+        if (step == 2) ...[
+          TextField(
+            controller: field,
+            readOnly: busy || saved != null,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'You send (AED)'),
+            onChanged: (_) => setState(() {
+              quoteExpiry?.cancel();
+              review = null;
+              key = widget.repo.api.key();
+              error = null;
+            }),
+          ),
+          const SizedBox(height: 12),
+          if (currentQuote)
+            _AmountSummary(
+              currency: currency,
+              received: received,
+              rate: rate,
+              fee: fee,
+              debit: debit,
+            )
+          else
+            BlocProvider(
+              key: ValueKey(currency),
+              create: (_) => AgentRateCubit(
+                FinxplorRepository(widget.repo.api),
+                currency,
+                baseCurrency: 'AED',
+              ),
+              child: BlocBuilder<AgentRateCubit, AgentRateState>(
+                builder: (context, state) {
+                  final published = state.rate;
+                  final price =
+                      published != null &&
+                          published.expiresAt.isAfter(DateTime.now())
+                      ? published
+                      : null;
+                  final minor = BigInt.tryParse(
+                    aedMinorUnits(field.text) ?? '',
+                  );
+                  final feeMinor = BigInt.from(_estimatedServiceFeeMinor);
+                  return _AmountSummary(
+                    currency: currency,
+                    estimate: true,
+                    received: money(
+                      minor == null
+                          ? null
+                          : price?.estimateMinor(minor).toString(),
+                      currency,
                     ),
-                    'Expires': stamp(q['expiresAt']),
-                    'Quote consent': q['hasConsent'] == true
-                        ? 'Recorded'
-                        : 'Pending',
-                    'Payment evidence': q['paymentVerified'] == true
-                        ? 'Verified'
-                        : 'Pending',
-                    if (q['transferId'] != null)
-                      'Transfer reference': q['transferId'],
-                    if (q['transferStatus'] != null)
-                      'Transfer status': titleCase(q['transferStatus']),
-                  },
-                  'Saved draft': ?saved,
-                }.entries)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(e.key),
-                    subtitle: SelectableText(e.value),
-                  ),
-              ],
+                    rate: price == null
+                        ? (state.failed
+                              ? 'Rate unavailable'
+                              : state.ready
+                              ? 'No current published rate'
+                              : 'Loading rate...')
+                        : '1 AED = ${price.rate} $currency',
+                    fee: money(feeMinor.toString()),
+                    debit: money(
+                      minor == null ? null : (minor + feeMinor).toString(),
+                    ),
+                  );
+                },
+              ),
+            ),
+          if (q != null) _CustomerFact('Quote expires', stamp(q['expiresAt'])),
+          if (review != null && !currentQuote)
+            Text(
+              !eligible
+                  ? (review?['revision'] != recipient?['version']
+                        ? 'Recipient changed'
+                        : 'Customer or wallet requires review.')
+                  : q == null
+                  ? 'No current quote for this recipient and amount.'
+                  : 'A current matching quote is required. Request a new quote.',
+            ),
+          if (saved != null) _CustomerFact('Saved draft', saved!),
+          if (review != null &&
+              !synthetic &&
+              saved == null &&
+              eligible &&
+              q?['transferId'] == null)
+            OutlinedButton(
+              onPressed: busy ? null : save,
+              child: const Text('Save transfer draft'),
+            ),
+        ] else if (step == 3) ...[
+          _CustomerFact('Sender', partyLabel(customer, 'UIN')),
+          _CustomerFact('Recipient', partyLabel(recipient, 'Beneficiary')),
+          _CustomerFact(
+            'Wallet',
+            [
+              walletName,
+              if (recipient?['maskedWallet'] != null)
+                recipient!['maskedWallet'],
+            ].join(' '),
+          ),
+          _CustomerFact('Send amount', money(q?['sendMinor'])),
+          _CustomerFact('Service fee', fee),
+          _CustomerFact('Wallet debit', debit),
+          _CustomerFact('Recipient gets', received),
+          _CustomerFact('Exchange rate', rate),
+          _NoticeCard(
+            icon: Icons.info_outline,
+            title: 'Customer consent',
+            children: [
+              Text(
+                consent
+                    ? 'Consent recorded for this quote.'
+                    : synthetic
+                    ? 'Simulate customer consent for these quoted terms.'
+                    : 'Awaiting consent for this exact quote through the approved collection process.',
+              ),
+            ],
+          ),
+        ] else if (step == 4) ...[
+          _CustomerFact('Total payable', debit),
+          _CustomerFact(
+            'Payment evidence',
+            paid ? 'Verified' : 'Awaiting verification',
+          ),
+          _CustomerFact('Quote reference', q?['reference'] ?? '—'),
+        ] else ...[
+          _CustomerFact(
+            'KYC & screening',
+            review?['customerEligible'] == true
+                ? 'Eligible'
+                : 'Review required',
+          ),
+          _CustomerFact(
+            'Quote & consent',
+            currentQuote && consent ? 'Recorded' : 'Review required',
+          ),
+          _CustomerFact(
+            'Payment evidence',
+            paid ? 'Verified' : 'Awaiting verification',
+          ),
+          FutureBuilder<WorkspaceRow>(
+            future: walletSummary,
+            builder: (_, snapshot) => _CustomerFact(
+              'Available capacity',
+              snapshot.hasError
+                  ? 'Unavailable'
+                  : money(snapshot.data?['wallet']?['availableMinor']),
             ),
           ),
-        ),
-        if (review?['restricted'] == true)
-          const Text('Operations are restricted for this wallet.'),
-        if (q?['transferId'] == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'Save this as a draft for follow-up. It does not collect payment or submit a payout. Final transfer submission requires an enabled corridor, a current quote, recorded consent and independently verified payment evidence.',
+          _CustomerFact('Wallet debit', debit),
+          _CustomerFact('Recipient gets', received),
+          if (q?['transferId'] != null) ...[
+            _CustomerFact('Transfer reference', q!['transferId']),
+            _CustomerFact('Transfer status', titleCase(q['transferStatus'])),
+          ] else if (synthetic)
+            const Text(
+              'Confirm to finish the simulation and record it for the administrator.',
+            )
+          else
+            const Text(
+              'Payout submission is unavailable for this wallet route.',
             ),
+        ],
+        if (step > 2 && !currentQuote)
+          const Text(
+            'This quote is no longer current. Refresh the quote before continuing.',
           ),
-        if (saved == null && q?['transferId'] == null)
-          FilledButton(
-            onPressed: busy || !eligible ? null : save,
-            child: const Text('Save transfer draft'),
-          ),
-        OutlinedButton(
-          onPressed: busy ? null : check,
-          child: const Text('Refresh evidence'),
-        ),
       ],
     );
+  }
+
+  Widget walletAction() {
+    String label;
+    VoidCallback? action;
+    if (step == 2) {
+      label = currentQuote ? 'Review quote' : 'Get transfer quote';
+      action = currentQuote
+          ? () => setState(() => step = 3)
+          : () => check(issue: true);
+    } else if (synthetic && quote?['stage'] == 'SIMULATION_COMPLETE') {
+      label = 'Done';
+      action = () => Navigator.pop(context);
+    } else if (!currentQuote) {
+      label = 'Refresh quote';
+      action = () {
+        if (synthetic) key = widget.repo.api.key();
+        check(issue: true);
+      };
+    } else if (synthetic) {
+      label = switch (step) {
+        3 => 'Simulate consent',
+        4 => 'Simulate payment',
+        _ => 'Confirm synthetic transfer',
+      };
+      action = () => simulate(switch (step) {
+        3 => 'CONSENT_SIMULATED',
+        4 => 'PAYMENT_SIMULATED',
+        _ => 'SIMULATION_COMPLETE',
+      }, step == 3 ? 4 : 5);
+    } else if (step == 3 && quote?['hasConsent'] == true) {
+      label = 'Continue to payment evidence';
+      action = () => setState(() => step = 4);
+    } else if (step == 4 && quote?['paymentVerified'] == true) {
+      label = 'Review confirmation';
+      action = () => setState(() {
+        walletSummary = widget.repo.home();
+        step = 5;
+      });
+    } else {
+      label = step == 3
+          ? 'Refresh consent status'
+          : step == 4
+          ? 'Refresh payment evidence'
+          : 'Refresh transfer status';
+      action = () => refreshEvidence(step);
+    }
+    return TransferActionBar(
+      child: FilledButton(onPressed: busy ? null : action, child: Text(label)),
+    );
+  }
+
+  Future<void> refreshEvidence(int previousStep) async {
+    final reference = quote?['reference'];
+    await check();
+    if (!mounted ||
+        error != null ||
+        !currentQuote ||
+        quote?['reference'] != reference) {
+      return;
+    }
+    setState(() {
+      step = quote?['hasConsent'] != true
+          ? 3
+          : quote?['paymentVerified'] != true && previousStep > 3
+          ? 4
+          : previousStep;
+      if (step == 5) walletSummary = widget.repo.home();
+    });
   }
 
   @override
@@ -868,16 +1057,27 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
               : customer != null
               ? 'Send money'
               : 'Select customer',
-          direct ? 'Recipient details' : 'Select recipient',
+          direct && widget.route != 'PHP_GCASH'
+              ? 'Recipient details'
+              : 'Select recipient',
           'Amount & quote',
-          'Transfer review',
+          'Review & consent',
+          'Payment evidence',
+          'Confirm transfer',
         ][step],
       ),
     ),
-    bottomNavigationBar: step == 0 && customer != null
-        ? SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+    bottomNavigationBar: step >= 2
+        ? walletAction()
+        : step == 1 && direct && widget.route != 'PHP_GCASH'
+        ? TransferActionBar(
+            child: FilledButton(
+              onPressed: busy ? null : continueWithRecipient,
+              child: const Text('Continue to amount'),
+            ),
+          )
+        : step == 0 && customer != null
+        ? TransferActionBar(
             child: FilledButton(
               onPressed: !busy && customerReady(customer!)
                   ? () {
@@ -895,18 +1095,18 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
         : null,
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(step == 0 && customer != null ? 14 : 20),
         children: [
           if (busy)
             const NpayLoader()
-          else
-            LinearProgressIndicator(value: (step + 1) / 4),
-          const SizedBox(height: 16),
+          else if (step == 0 && customer == null)
+            LinearProgressIndicator(value: (step + 1) / 6),
+          SizedBox(height: step == 0 && customer != null ? 0 : 16),
           if (step == 0 && customer == null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                direct && widget.route == 'PHP_GCASH'
+                direct
                     ? 'Choose a recorded customer to view transactions and beneficiaries.'
                     : 'Choose an approved customer with verified contact and recorded consent.',
               ),
@@ -917,15 +1117,24 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
               error!,
               style: TextStyle(color: Theme.of(c).colorScheme.error),
             ),
-          if (step > 0 && saved == null)
+          if (step > 0 &&
+              quote?['stage'] != 'SIMULATION_COMPLETE' &&
+              (saved == null || step > 2))
             TextButton(
               onPressed: busy
                   ? null
                   : () => setState(() {
                       step--;
-                      review = null;
+                      if (step == 1 && widget.route == 'PHP_GCASH') {
+                        recipients = widget.repo.api.request(
+                          'mobile/workspace/customers/${customer!['id']}/beneficiaries',
+                        );
+                      }
+                      if (step < 2) {
+                        review = null;
+                        key = widget.repo.api.key();
+                      }
                       error = null;
-                      key = widget.repo.api.key();
                     }),
               child: const Text('Previous step'),
             ),
@@ -935,19 +1144,86 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
   );
 }
 
+// Provisional AED pricing. A current bound quote supplies its own fee and total.
+const _estimatedServiceFeeMinor = 500;
+
+class _AmountSummary extends StatelessWidget {
+  const _AmountSummary({
+    required this.currency,
+    required this.received,
+    required this.rate,
+    required this.fee,
+    required this.debit,
+    this.estimate = false,
+  });
+  final String currency, received, rate, fee, debit;
+  final bool estimate;
+
+  @override
+  Widget build(BuildContext c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xff183e32),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Recipient gets · $currency',
+              style: const TextStyle(color: Colors.white),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              received,
+              style: Theme.of(c).textTheme.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (estimate)
+              const Text('Estimate', style: TextStyle(color: Colors.white)),
+          ],
+        ),
+      ),
+      _CustomerFact('Exchange rate', rate),
+      _CustomerFact('Service fee', fee),
+      _CustomerFact('Total wallet debit', debit),
+    ],
+  );
+}
+
 class _CustomerFact extends StatelessWidget {
   const _CustomerFact(this.label, this.value);
   final String label, value;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
+    padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(
       children: [
         Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          flex: 5,
+          child: Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(fontSize: 13),
+          ),
         ),
-        const SizedBox(width: 12),
-        Expanded(child: Text(value, textAlign: TextAlign.end)),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 7,
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
       ],
     ),
   );
@@ -957,7 +1233,14 @@ class _TransferProgress extends StatelessWidget {
   const _TransferProgress({required this.step});
   final int step;
 
-  static const labels = ['Customer', 'Recipient', 'Amount', 'Review'];
+  static const labels = [
+    'Customer',
+    'Recipient',
+    'Amount',
+    'Consent',
+    'Payment',
+    'Confirmation',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1078,10 +1361,12 @@ class _CustomerTransferHistory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(route == null ? 'Transfer history' : 'Transaction history')),
+    appBar: AppBar(
+      title: Text(route == null ? 'Transfer history' : 'Transaction history'),
+    ),
     body: FutureBuilder<dynamic>(
       future: repo.api.request(
-        'mobile/workspace/transfers?customer=$customerId${route == null ? '' : '&currency=PHP'}',
+        'mobile/workspace/transfers?customer=$customerId${route == null ? '' : '&currency=${route!.split('_').first}'}',
       ),
       builder: (context, state) {
         if (state.connectionState == ConnectionState.waiting) {
@@ -1093,7 +1378,8 @@ class _CustomerTransferHistory extends StatelessWidget {
               onPressed: () => Navigator.pushReplacement(
                 context,
                 MaterialPageRoute<void>(
-                  builder: (_) => _CustomerTransferHistory(repo, customerId, route: route),
+                  builder: (_) =>
+                      _CustomerTransferHistory(repo, customerId, route: route),
                 ),
               ),
               icon: const Icon(Icons.refresh),

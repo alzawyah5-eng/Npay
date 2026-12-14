@@ -320,5 +320,26 @@
     "sha256": "19be11e8447b3e45c571e930fcd3a6962d007c5e2f58e0ada803151a0976feb3",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 50,
+    "filename": "050_private_agent_kyc_evidence.sql",
+    "sha256": "d567813adfd5c9483af51b6f8dc5d16947047ef3af22a721ea6835a889528db7",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 51,
+    "filename": "051_admin_wallet_transfer_draft_scope.sql",
+    "sha256": "4653e1aae2f9ef9c03227c1818743a0daf34063684336bea66ae55f05706efa0",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 52,
+    "filename": "052_mobile_transfer_customer.sql",
+    "sha256": "ac43136358fc87c549b861a886bb58a29b990df04426d9f756f27537b52ff6ef",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

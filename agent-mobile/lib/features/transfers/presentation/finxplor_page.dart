@@ -1,3 +1,6 @@
+import '../../agent_workspace/data/agent_workspace_repository.dart';
+import '../../agent_workspace/presentation/workspace_widgets.dart'
+    show RecordPanel, titleCase;
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,32 +10,33 @@ import '../../../shared/form_body.dart';
 import '../bloc/finxplor_cubit.dart';
 import '../bloc/agent_rate_cubit.dart';
 import '../data/finxplor_repository.dart';
-import '../bloc/practice_transfer_cubit.dart';
-import 'practice_transfer_page.dart';
+import 'delivery_logo.dart';
+import 'transfer_customer_picker.dart';
 
 class FinxplorPage extends StatefulWidget {
-  const FinxplorPage({
-    super.key,
-    required this.practiceWallet,
-    this.initialOptionId,
-  });
-  final PracticeWallet practiceWallet;
+  const FinxplorPage({super.key, this.initialOptionId});
   final String? initialOptionId;
   @override
   State<FinxplorPage> createState() => _FinxplorPageState();
 }
 
 class _FinxplorPageState extends State<FinxplorPage> {
-  final amount = TextEditingController(),
-      sender = TextEditingController(),
-      recipient = TextEditingController();
+  final amount = TextEditingController();
+  final recipientName = TextEditingController();
+  final recipientReference = TextEditingController();
+  final purpose = TextEditingController();
+  final instructionForm = GlobalKey<FormState>();
   String? selected, problem;
+  String? savedRecipient;
+  bool editingRecipient = false;
+  bool recipientReady = false;
+  WorkspaceRow? customer;
   late final AgentRateCubit rates;
   @override
   void initState() {
     super.initState();
     final cubit = context.read<FinxplorCubit>();
-    rates = AgentRateCubit(cubit.repo, cubit.country);
+    rates = AgentRateCubit(cubit.repo, cubit.country.currency);
     selected = widget.initialOptionId;
   }
 
@@ -40,25 +44,19 @@ class _FinxplorPageState extends State<FinxplorPage> {
   void dispose() {
     rates.close();
     amount.dispose();
-    sender.dispose();
-    recipient.dispose();
+    recipientName.dispose();
+    recipientReference.dispose();
+    purpose.dispose();
     super.dispose();
   }
 
-  void quote(FinxplorCubit cubit, bool estimateOnly) {
-    final minor = twoDecimalMinorUnits(amount.text),
-        s = sender.text.trim(),
-        r = recipient.text.trim();
-    final pattern = RegExp(r'^TEST-[A-Z0-9][A-Z0-9_-]{0,39}$');
+  void quote(FinxplorCubit cubit) {
+    final minor = twoDecimalMinorUnits(amount.text);
     setState(
       () => problem = selected == null
           ? 'Choose a delivery option.'
           : minor == null
           ? 'Enter a positive USD amount with up to two decimal places.'
-          : !estimateOnly &&
-                (s.isNotEmpty || r.isNotEmpty) &&
-                (!pattern.hasMatch(s) || !pattern.hasMatch(r))
-          ? 'Enter both TEST- references or leave both blank.'
           : null,
     );
     if (problem != null) return;
@@ -73,27 +71,133 @@ class _FinxplorPageState extends State<FinxplorPage> {
       rates.refresh();
       return;
     }
-    cubit.price(selected!, minor!, s, r, agentRateId: current.rate?.id);
+    cubit.price(
+      selected!,
+      minor!,
+      agentRateId: current.rate?.id,
+      customerId: customer!['id'] as String,
+    );
+  }
+
+  Future<void> chooseRecipient(FinxplorCubit cubit) async {
+    final rows = cubit.repo.api.request(
+      'mobile/finxplor/customers/${customer!['id']}/recipients?optionId=$selected',
+    );
+    final picked = await showModalBottomSheet<Map>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: FutureBuilder<dynamic>(
+          future: rows,
+          builder: (context, snapshot) {
+            if (snapshot.hasError)
+              return const ListTile(
+                title: Text('Could not load saved recipients.'),
+              );
+            if (!snapshot.hasData) return const Center(child: NpayLoader());
+            final items = snapshot.data['items'] as List;
+            if (items.isEmpty)
+              return const ListTile(
+                title: Text('No saved recipients for this delivery option.'),
+              );
+            return ListView(
+              shrinkWrap: true,
+              children: [
+                for (final item in items)
+                  ListTile(
+                    title: Text(item['legalName']),
+                    subtitle: Text(item['maskedReference']),
+                    onTap: () => Navigator.pop(sheet, item),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    if (mounted && picked != null)
+      setState(() {
+        savedRecipient = picked['id'];
+        recipientName.text = picked['legalName'];
+        recipientReference.text = picked['maskedReference'];
+      });
   }
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<FinxplorCubit>();
-    final practice = PracticeButton(switch (cubit.country) {
-      TransferCountry.bangladesh => PracticeRoute.bangladesh,
-      TransferCountry.pakistan => PracticeRoute.pakistan,
-      TransferCountry.india => PracticeRoute.india,
-    }, widget.practiceWallet);
+    if (customer == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Select customer')),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            TransferCustomerPicker(
+              AgentWorkspaceRepository(cubit.repo.api),
+              (c, row) {
+                final eligible =
+                    row['status'] == 'APPROVED' &&
+                    row['hasConsent'] == true &&
+                    (row['phoneVerified'] == true ||
+                        row['transferPhoneVerificationRequired'] == false);
+                return RecordPanel(
+                  icon: Icons.person_outline,
+                  title: 'UIN ending ${row['uinSuffix']}',
+                  subtitle: row['status'] == 'APPROVED' && !eligible
+                      ? 'Transfer requirements pending'
+                      : titleCase(row['status'] ?? 'Pending'),
+                  action: eligible
+                      ? () => setState(() => customer = row)
+                      : null,
+                );
+              },
+              empty: 'No assigned customers.',
+            ),
+          ],
+        ),
+      );
+    }
+    if (!editingRecipient) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Customer')),
+        body: FormBody(
+          children: [
+            Text('UIN ending ${customer!['uinSuffix']}'),
+            RecordPanel(
+              icon: Icons.receipt_long,
+              title: 'Transaction history',
+              subtitle:
+                  'View transfer requests for this customer and destination.',
+              action: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => DraftHistory(
+                    cubit.repo,
+                    cubit.country,
+                    customer!['id'] as String,
+                  ),
+                ),
+              ),
+            ),
+            RecordPanel(
+              icon: Icons.people_outline,
+              title: 'Beneficiaries',
+              subtitle: 'Choose a saved recipient or enter a new one.',
+              action: () => setState(() => editingRecipient = true),
+            ),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text('${cubit.country.name} · sandbox')),
       body: BlocBuilder<FinxplorCubit, FinxplorState>(
         builder: (context, state) {
           if (state.draft case final draft?) {
             return FormBody(
+              key: ValueKey(draft.id),
               children: [
                 DraftSummary(draft),
                 ReadinessButton(cubit.repo, draft),
-                practice,
                 FilledButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text('Done'),
@@ -101,8 +205,12 @@ class _FinxplorPageState extends State<FinxplorPage> {
               ],
             );
           }
+          final chosen = state.options
+              .where((o) => o.id == selected)
+              .firstOrNull;
           if (state.estimate case final estimate?) {
             return FormBody(
+              key: const ValueKey('recipient-review'),
               children: [
                 Text(
                   estimate.publishedSource == null
@@ -117,20 +225,149 @@ class _FinxplorPageState extends State<FinxplorPage> {
                 Text(
                   '${estimate.source} · 1 USD = ${estimate.rate} ${cubit.country.currency}',
                 ),
+                Text(chosen!.label),
+                Text('Customer UIN ending ${customer!['uinSuffix']}'),
                 const Text(
-                  'Finxplor lists this method. Destination permission is unverified. The fee and total debit are unknown.',
+                  'This is an indicative estimate. Saving for admin review does not collect payment or send funds.',
                 ),
-                practice,
+                Text('Recipient: ${recipientName.text}'),
+                Text('Purpose: ${purpose.text}'),
+                if (state.error != null) Text(state.error!),
+                FilledButton(
+                  onPressed: state.loading
+                      ? null
+                      : () {
+                          cubit.requestReview(
+                            recipientName.text,
+                            recipientReference.text,
+                            purpose.text,
+                            savedRecipient: savedRecipient,
+                          );
+                        },
+                  child: const Text('Save for admin review'),
+                ),
                 OutlinedButton(
-                  onPressed: cubit.editEstimate,
+                  onPressed: state.loading ? null : cubit.editEstimate,
                   child: const Text('Change estimate'),
                 ),
               ],
             );
           }
-          final chosen = state.options
-              .where((o) => o.id == selected)
+          final initial = state.options
+              .where((o) => o.id == widget.initialOptionId)
               .firstOrNull;
+          final branches = widget.initialOptionId == null
+              ? state.options
+              : state.options.where(
+                  (o) =>
+                      initial != null &&
+                      o.method == initial.method &&
+                      o.institution.trim().toLowerCase() ==
+                          initial.institution.trim().toLowerCase(),
+                );
+          final referenceLabel = switch (chosen?.method) {
+            'UPI' => 'Recipient UPI ID',
+            'COTC' => 'Recipient contact number for cash pickup',
+            _
+                when RegExp(
+                  r'jazz\s*cash|easy\s*paisa',
+                  caseSensitive: false,
+                ).hasMatch(chosen?.institution ?? '') =>
+              'Recipient mobile wallet number',
+            _ => 'Recipient bank account number',
+          };
+          if (!recipientReady) {
+            return FormBody(
+              key: const ValueKey('beneficiary'),
+              children: [
+                Text(
+                  'Delivery option',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                for (final option in branches)
+                  ListTile(
+                    selected: selected == option.id,
+                    leading: deliveryLogo(option),
+                    title: Text(option.label),
+                    subtitle: option.estimateOnly
+                        ? const Text('Estimate only')
+                        : null,
+                    trailing: Icon(
+                      selected == option.id
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                    ),
+                    onTap: state.loading
+                        ? null
+                        : () => setState(() {
+                            selected = option.id;
+                            savedRecipient = null;
+                            recipientName.clear();
+                            recipientReference.clear();
+                            problem = null;
+                          }),
+                  ),
+                if (state.loading) const NpayLoader(),
+                if (branches.isEmpty && !state.loading)
+                  OutlinedButton(
+                    onPressed: cubit.load,
+                    child: const Text('Refresh delivery options'),
+                  ),
+                if (chosen != null) ...[
+                  Form(
+                    key: instructionForm,
+                    child: Column(
+                      children: [
+                        TextButton(
+                          onPressed: state.loading
+                              ? null
+                              : () {
+                                  if (savedRecipient == null) {
+                                    chooseRecipient(cubit);
+                                    return;
+                                  }
+                                  setState(() {
+                                    savedRecipient = null;
+                                    recipientName.clear();
+                                    recipientReference.clear();
+                                  });
+                                },
+                          child: Text(
+                            savedRecipient == null
+                                ? 'Choose a saved beneficiary'
+                                : 'Enter a new beneficiary',
+                          ),
+                        ),
+                        for (final (label, controller, limit) in [
+                          ('Recipient legal name', recipientName, 120),
+                          (referenceLabel, recipientReference, 100),
+                          ('Transfer purpose', purpose, 120),
+                        ])
+                          TextFormField(
+                            controller: controller,
+                            maxLength: limit,
+                            enabled: !state.loading,
+                            readOnly:
+                                savedRecipient != null && controller != purpose,
+                            decoration: InputDecoration(labelText: label),
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Required'
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      if (instructionForm.currentState!.validate())
+                        setState(() => recipientReady = true);
+                    },
+                    child: const Text('Continue to amount'),
+                  ),
+                ],
+              ],
+            );
+          }
           final estimateOnly =
               chosen?.estimateOnly ??
               (state.options.isNotEmpty &&
@@ -165,31 +402,8 @@ class _FinxplorPageState extends State<FinxplorPage> {
                   );
                 },
               ),
-              Text(
-                'Delivery option',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              for (final option in state.options)
-                ListTile(
-                  selected: selected == option.id,
-                  title: Text(option.label),
-                  subtitle: option.estimateOnly
-                      ? const Text('Estimate only')
-                      : null,
-                  trailing: Icon(
-                    selected == option.id
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                  ),
-                  onTap: state.loading
-                      ? null
-                      : () => setState(() {
-                          selected = option.id;
-                          problem = null;
-                        }),
-                ),
               if (state.loading) const NpayLoader(),
-              if (state.options.isEmpty && !state.loading) ...[
+              if (branches.isEmpty && !state.loading) ...[
                 Text(
                   state.error ??
                       'Finxplor returned no usable delivery options for this country.',
@@ -199,7 +413,17 @@ class _FinxplorPageState extends State<FinxplorPage> {
                   child: const Text('Refresh options'),
                 ),
               ],
-              if (state.options.isNotEmpty) ...[
+              if (branches.isNotEmpty) ...[
+                ListTile(
+                  title: Text(recipientName.text),
+                  subtitle: Text(chosen!.label),
+                  trailing: TextButton(
+                    onPressed: state.loading
+                        ? null
+                        : () => setState(() => recipientReady = false),
+                    child: const Text('Change beneficiary'),
+                  ),
+                ),
                 TextField(
                   controller: amount,
                   enabled: !state.loading,
@@ -213,46 +437,23 @@ class _FinxplorPageState extends State<FinxplorPage> {
                 if (estimateOnly)
                   const Text(
                     'You can check the estimated receiving amount. Permission to send to this destination is unverified.',
-                  )
-                else
-                  ExpansionTile(
-                    title: const Text('Sandbox fixture references (optional)'),
-                    children: [
-                      TextField(
-                        controller: sender,
-                        enabled: !state.loading,
-                        decoration: const InputDecoration(
-                          labelText: 'Sender TEST- reference',
-                        ),
-                      ),
-                      TextField(
-                        controller: recipient,
-                        enabled: !state.loading,
-                        decoration: const InputDecoration(
-                          labelText: 'Recipient TEST- reference',
-                        ),
-                      ),
-                    ],
                   ),
                 if (problem != null || state.error != null)
                   Text(problem ?? state.error!),
                 FilledButton(
-                  onPressed: state.loading
-                      ? null
-                      : () => quote(cubit, estimateOnly),
-                  child: Text(
-                    estimateOnly
-                        ? 'Get estimate'
-                        : 'Get estimate and save draft',
-                  ),
+                  onPressed: state.loading ? null : () => quote(cubit),
+                  child: const Text('Get estimate'),
                 ),
               ],
-              practice,
               TextButton(
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) => DraftHistory(cubit.repo, cubit.country),
+                    builder: (_) => DraftHistory(
+                      cubit.repo,
+                      cubit.country,
+                      customer!['id'] as String,
+                    ),
                   ),
                 ),
                 child: const Text('Saved drafts'),
@@ -470,7 +671,8 @@ class _ReadinessButtonState extends State<ReadinessButton>
 }
 
 class DraftHistory extends StatefulWidget {
-  const DraftHistory(this.repo, this.country, {super.key});
+  const DraftHistory(this.repo, this.country, this.customerId, {super.key});
+  final String customerId;
   final FinxplorRepository repo;
   final TransferCountry country;
   @override
@@ -478,7 +680,10 @@ class DraftHistory extends StatefulWidget {
 }
 
 class _DraftHistoryState extends State<DraftHistory> {
-  late Future<List<SandboxDraft>> rows = widget.repo.history(widget.country);
+  late Future<List<SandboxDraft>> rows = widget.repo.history(
+    widget.country,
+    widget.customerId,
+  );
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -488,7 +693,10 @@ class _DraftHistoryState extends State<DraftHistory> {
           tooltip: 'Refresh drafts',
           icon: const Icon(Icons.refresh),
           onPressed: () {
-            final request = widget.repo.history(widget.country);
+            final request = widget.repo.history(
+              widget.country,
+              widget.customerId,
+            );
             setState(() {
               rows = request;
             });

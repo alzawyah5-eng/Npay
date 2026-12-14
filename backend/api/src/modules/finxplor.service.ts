@@ -1,3 +1,6 @@
+import {localUnverifiedPhoneTransferAllowed} from './phone-policy.js';
+import {createDecipheriv,createHash,createHmac} from 'node:crypto';
+import {onboardingKey,seal} from '../../../database/onboarding.mjs';
 import {HttpException, Inject, Injectable, Optional} from '@nestjs/common';
 import {createTrialWorkflow} from '../../../integrations/finxplorconnect/trial.mjs';
 import type {Pool,PoolClient} from 'pg';
@@ -10,21 +13,26 @@ import {currentAgentPrice,lockRate,publishRate,rateDirectory} from './agent-exch
 const error = (message:string, status:number) => new HttpException(message,status);
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const fixture = /^TEST-[A-Z0-9][A-Z0-9_-]{0,39}$/;
-const selectDraft = `SELECT d.id, d.request_key, d.option_id, d.institution, d.branch, d.delivery_method, d.source_minor::text,
+// Legacy sandbox fixtures have no customer. Customer-linked records require the
+// same administrator-to-agent ledger scope used for wallet drafts.
+const adminDraftScope = `CASE WHEN d.customer_id IS NULL THEN true ELSE EXISTS (
+  SELECT FROM npay_private.dashboard_wallet_draft_agents($1::uuid) scope WHERE scope.account_id=d.agent_id
+) END`;
+const selectDraft = `SELECT d.id, d.customer_id, d.request_key, d.option_id, d.institution, d.branch, d.delivery_method, d.source_minor::text,
     d.receive_currency, d.receive_minor::text, d.exchange_rate::text, d.sender_fixture, d.recipient_fixture,
-    d.observed_at, d.quote_observation_id, r.decision, r.reviewed_at, d.agent_rate_id,
+    d.observed_at, d.quote_observation_id, r.decision, r.reviewed_at, d.agent_rate_id,d.instruction_digest,
     p.source AS price_source,p.revision,trim_scale(p.rate)::text AS agent_rate,p.expires_at,
     round(d.source_minor*p.rate)::text AS agent_receive
   FROM npay_app.finxplor_sandbox_drafts d LEFT JOIN npay_app.finxplor_sandbox_reviews r ON r.draft_id=d.id
   LEFT JOIN npay_app.agent_exchange_rates p ON p.id=d.agent_rate_id`;
-type Row = {id:string; request_key:string; option_id:string; institution:string; branch:string; delivery_method:string;
+type Row = {id:string; instruction_digest:Buffer|null; customer_id:string|null; request_key:string; option_id:string; institution:string; branch:string; delivery_method:string;
   source_minor:string; receive_currency:string; receive_minor:string; exchange_rate:string; sender_fixture:string|null;
   recipient_fixture:string|null; quote_observation_id:string|null; observed_at:Date; decision:'REVIEWED'|'DECLINED'|null; reviewed_at:Date|null;
   agent_rate_id:string|null;price_source:string;revision:number;agent_rate:string;expires_at:Date;agent_receive:string};
 function present(r:Row) {
   const age=Date.now()-r.observed_at.getTime();
-  return {id:r.id, environment:'sandbox', status:r.decision==='DECLINED'?'DECLINED':'AWAITING_FIRM_QUOTE',
-    quoteOrigin:'Npay',npayQuoteId:r.quote_observation_id??r.id,providerQuoteId:null,customerPrice:null,
+  return {id:r.id, customerId:r.customer_id, environment:'sandbox', status:r.decision==='DECLINED'?'DECLINED':'AWAITING_FIRM_QUOTE',
+    recipientRecorded:!!r.instruction_digest,quoteOrigin:'Npay',npayQuoteId:r.quote_observation_id??r.id,providerQuoteId:null,customerPrice:null,
     agentPrice:r.agent_rate_id?{id:r.agent_rate_id,source:r.price_source,revision:r.revision,rate:r.agent_rate,
       expiresAt:r.expires_at,receive:{currency:r.receive_currency,amountMinor:r.agent_receive}}:null,
     observationFresh:age>=0&&age<readSettingsForFreshness()*1000,
@@ -38,9 +46,17 @@ function readSettingsForFreshness(){
   try{return readSettings(process.env).freshness;}catch{return 0;}
 }
 const record = (v:unknown):v is Record<string,unknown> => !!v && typeof v==='object' && !Array.isArray(v);
+function readInstruction(key:Buffer,row:{agent_id:string;request_key:string;recipient_instruction:Buffer}){
+  const bytes=row.recipient_instruction;
+  const cipher=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));
+  cipher.setAAD(Buffer.from(row.agent_id+'/'+row.request_key+'/delivery'));
+  cipher.setAuthTag(bytes.subarray(12,28));
+  const [legalName,reference,purpose]:string[]=JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString());
+  return {legalName,reference,purpose};
+}
 function draftInput(input:unknown,key:unknown) {
   if (typeof key!=='string'||!uuid.test(key)||!record(input)||
-      Object.keys(input).some(k=>!['currency','optionId','amountMinor','senderFixture','recipientFixture','agentRateId'].includes(k)))
+      Object.keys(input).some(k=>!['currency','optionId','amountMinor','senderFixture','recipientFixture','customerId','agentRateId'].includes(k)))
     throw error('Invalid sandbox transfer request.',400);
   const {currency,optionId,amountMinor,senderFixture=null,recipientFixture=null}=input;
   if ((currency!=='BDT'&&currency!=='PKR'&&currency!=='INR')||typeof optionId!=='string'||!/^[a-f0-9]{64}$/.test(optionId)||
@@ -49,10 +65,13 @@ function draftInput(input:unknown,key:unknown) {
       (senderFixture!==null&&(typeof senderFixture!=='string'||!fixture.test(senderFixture)))||
       (recipientFixture!==null&&(typeof recipientFixture!=='string'||!fixture.test(recipientFixture))))
     throw error('Supply both TEST- fixture references or leave both blank.',400);
+  const customerId=input.customerId??null;
+  if(customerId!==null && (typeof customerId!=='string'||!uuid.test(customerId)||senderFixture!==null))
+    throw error('Select an assigned customer.',400);
   const agentRateId=input.agentRateId;
   if(agentRateId!==undefined&&agentRateId!==null&&(typeof agentRateId!=='string'||!uuid.test(agentRateId)))
     throw error('Invalid published rate reference.',400);
-  return {key,currency,optionId,amountMinor,senderFixture,recipientFixture,agentRateId} as const;
+  return {customerId,key,currency,optionId,amountMinor,senderFixture,recipientFixture,agentRateId} as const;
 }
 
 type ReadClient = Pick<FinxplorReads,'merchantCatalogue'|'quote'>;
@@ -66,7 +85,7 @@ export class FinxplorService {
     @Inject('FINXPLOR_SANDBOX_READS') private readonly client:ReadClient|null,
     @Optional() @Inject('FINXPLOR_TRIAL') private readonly trial?:ReturnType<typeof createTrialWorkflow>) {}
   private catalogue?:{at:number; pending:ReturnType<ReadClient['merchantCatalogue']>};
-  pricing(actor:string,admin=false){return this.asOperator(actor,db=>rateDirectory(db,admin,readSettingsForFreshness()));}
+  pricing(actor:string,admin=false,baseCurrency='USD'){return this.asOperator(actor,db=>rateDirectory(db,admin,readSettingsForFreshness(),baseCurrency));}
   publish(actor:string,body:unknown){return this.asOperator(actor,db=>publishRate(db,actor,body,readSettingsForFreshness()));}
   async monitoring(actor:string){return {...await overview(this.pool),executionEnabled:this.trial?.enabled===true,
     openTrials:this.trial?await this.trial.openTrials(actor):[]};}
@@ -116,12 +135,39 @@ export class FinxplorService {
     return {environment:'sandbox',pricing:'indicative',source:{currency:'USD',amountMinor},optionId,agentPrice,
       receive:method.receive,exchangeRate:method.exchangeRate,fee:null,totalDebit:null};
   }
-  async create(agent:string,key:unknown,body:unknown) {
+  async create(agent:string,key:unknown,body:unknown,instruction?:unknown) {
     const input=draftInput(body,key);
+    let encrypted:Buffer|null=null,digest:Buffer|null=null,keyId:string|null=null;
+    let expectedReceive:string|undefined, method:string|undefined,recipientReference:string|undefined;
+    if(instruction!==undefined){
+      if(!input.customerId||!record(instruction))throw error('Select a customer and recipient.',400);
+      let {legalName,reference}=instruction;
+      const {purpose,deliveryMethod,receiveMinor,savedRecipient}=instruction;
+      const secret=await onboardingKey(this.pool);
+      if(savedRecipient!==undefined){
+        if(typeof savedRecipient!=='string'||!uuid.test(savedRecipient)||legalName!==undefined||reference!==undefined)
+          throw error('Invalid saved recipient.',400);
+        const row=await this.asOperator(agent,async db=>(await db.query(
+          'SELECT agent_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE agent_id=$1 AND customer_id=$2 AND option_id=$3 AND id=$4 AND recipient_instruction IS NOT NULL',
+          [agent,input.customerId,input.optionId,savedRecipient])).rows[0]);
+        if(!row)throw error('Recipient unavailable for this customer and route.',404);
+        ({legalName,reference}=readInstruction(secret,row));
+      }
+      const validText=(s:unknown,max:number):s is string=>typeof s==='string'&&s.trim().length>0&&s.length<=max;
+      if(!validText(legalName,120)||!validText(reference,100)||!validText(purpose,120)||!validText(deliveryMethod,40)||
+        typeof receiveMinor!=='string'||!/^\d{1,30}$/.test(receiveMinor))throw error('Enter the recipient details and review the estimate.',400);
+      keyId=createHash('sha256').update(secret).digest('hex');
+      const payload=JSON.stringify([legalName.trim(),reference.trim(),purpose.trim(),deliveryMethod,receiveMinor]);
+      encrypted=seal(secret,Buffer.from(payload),agent+'/'+input.key+'/delivery');
+      digest=createHmac('sha256',secret).update('npay/delivery/v1/'+payload).digest();
+      expectedReceive=receiveMinor;
+      method=deliveryMethod;
+      recipientReference=reference.trim();
+    }
     const replay=async(db:PoolClient)=>{
       const {rows:[row]}=await db.query<Row>(selectDraft+' WHERE d.agent_id=$1 AND d.request_key=$2',[agent,input.key]);
       if(!row)return;
-      if(row.option_id!==input.optionId||row.source_minor!==input.amountMinor||row.receive_currency!==input.currency||
+      if((row.instruction_digest?.toString('hex')??null)!==(digest?.toString('hex')??null)||row.customer_id!==input.customerId||row.option_id!==input.optionId||row.source_minor!==input.amountMinor||row.receive_currency!==input.currency||
          row.sender_fixture!==input.senderFixture||row.recipient_fixture!==input.recipientFixture||
          (input.agentRateId!==undefined&&row.agent_rate_id!==input.agentRateId))
         throw error('This request key already belongs to a different draft.',409);
@@ -130,34 +176,55 @@ export class FinxplorService {
     const previous=await this.asOperator(agent,replay);
     if(previous)return previous;
     const unavailable=()=>error('This sandbox delivery option is unavailable. Refresh the routes.',409);
-    if(this.catalogue && Date.now()-this.catalogue.at<30_000 &&
+    if(!digest && this.catalogue && Date.now()-this.catalogue.at<30_000 &&
        !(await this.catalogue.pending).options.some(o=>o.optionId===input.optionId&&o.currency===input.currency))throw unavailable();
-    const options=(await this.routes(true)).options.filter(o=>o.optionId===input.optionId&&o.currency===input.currency);
+    const catalogue=await this.routes(true);
+    const choices=digest?[...catalogue.options,...catalogue.estimateOptions]:catalogue.options;
+    const options=choices.filter(o=>o.optionId===input.optionId&&o.currency===input.currency);
     if(options.length!==1)throw unavailable();
     const option=options[0];
+    if(method && option.deliveryMethod!==method)throw unavailable();
+    if(recipientReference){
+      const format=option.deliveryMethod==='UPI'?/^[a-z0-9._+-]+@[a-z0-9.-]+$/i:
+        option.deliveryMethod==='COTC'||/jazz\s*cash|easy\s*paisa/i.test(option.label)?/^\+?\d(?:[ ()-]*\d){5,19}$/:
+        /^[a-z0-9][a-z0-9 -]{3,49}$/i;
+      if(!format.test(recipientReference))throw error('Check the recipient reference for this delivery method.',400);
+    }
     const quote=await this.read(c=>c.quote({currency:'USD',amountMinor:input.amountMinor},input.currency));
     const prices=quote.methods.filter(m=>m.deliveryMethod===option.deliveryMethod);
     if(prices.length!==1)throw error('The sandbox could not price the selected delivery method.',409);
     const price=prices[0];
     return this.asOperator(agent,async db=>{
+      if(input.customerId) {
+        await db.query("SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",[String(localUnverifiedPhoneTransferAllowed())]);
+        const {rows:[customer]}=await db.query("SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready",[agent,input.customerId]);
+        if(!customer.ready) throw error('Refresh the assigned customer and wallet eligibility before saving.',409);
+      }
       await lockRate(db,input.currency,true);
       const agentPrice=await currentAgentPrice(db,input.currency,input.amountMinor,input.agentRateId);
+      if(digest){
+        if((agentPrice?.receive.amountMinor??price.receive.amountMinor)!==expectedReceive)throw error('The estimate changed. Review a new estimate.',409);
+        const pin=await db.query('INSERT INTO npay_app.mobile_kyc_key(key_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET key_id=excluded.key_id WHERE npay_app.mobile_kyc_key.key_id=excluded.key_id RETURNING singleton',[keyId]);
+        if(pin.rowCount!==1)throw error('Recipient encryption unavailable.',503);
+      }
       await db.query(`INSERT INTO npay_app.finxplor_sandbox_drafts
         (agent_id,request_key,option_id,institution,branch,delivery_method,source_currency,source_minor,receive_currency,
-         receive_minor,exchange_rate,sender_fixture,recipient_fixture,quote_observation_id,observed_at,agent_rate_id)
-        VALUES ($1,$2,$3,$4,$5,$6,'USD',$7,$8,$9,trim_scale($10::numeric),$11,$12,$13,coalesce($14::timestamptz,clock_timestamp()),$15)
+         receive_minor,exchange_rate,sender_fixture,recipient_fixture,quote_observation_id,observed_at,agent_rate_id,customer_id,recipient_instruction,instruction_digest)
+        VALUES ($1,$2,$3,$4,$5,$6,'USD',$7,$8,$9,trim_scale($10::numeric),$11,$12,$13,coalesce($14::timestamptz,clock_timestamp()),$15,$16,$17,$18)
         ON CONFLICT(agent_id,request_key) DO NOTHING`,
         [agent,input.key,option.optionId,option.label,option.branch,option.deliveryMethod,input.amountMinor,input.currency,
          price.receive.amountMinor,price.exchangeRate,input.senderFixture,input.recipientFixture,
-         'npayQuoteId' in quote?quote.npayQuoteId:null,'observedAt' in quote?quote.observedAt:null,agentPrice?.id??null]);
+         'npayQuoteId' in quote?quote.npayQuoteId:null,'observedAt' in quote?quote.observedAt:null,agentPrice?.id??null,input.customerId,encrypted,digest]);
       return (await replay(db))!;
     });
   }
-  async list(actor:string,currency?:string,all=false) {
+  async list(actor:string,currency?:string,all=false,customerId?:string) {
     if(currency!==undefined&&!['BDT','PKR','INR'].includes(currency))throw error('Unknown transfer destination.',400);
+    if(customerId!==undefined && (typeof customerId!=='string'||!uuid.test(customerId)))throw error('Invalid customer reference.',400);
+    const scope=all ? adminDraftScope : 'd.agent_id=$1';
     const {rows}=await this.asOperator(actor,db=>db.query<Row>(selectDraft+
-      ' WHERE ($1::uuid IS NULL OR d.agent_id=$1) AND ($2::text IS NULL OR d.receive_currency=$2) ORDER BY d.observed_at DESC,d.id DESC LIMIT 50',
-      [all?null:actor,currency??null]));
+      ` WHERE ${scope} AND ($2::text IS NULL OR d.receive_currency=$2) AND ($3::uuid IS NULL OR d.customer_id=$3) ORDER BY d.observed_at DESC,d.id DESC LIMIT 50`,
+      [actor,currency??null,customerId??null]));
     return rows.map(present);
   }
   async find(id:string,agent:string) {
@@ -166,12 +233,41 @@ export class FinxplorService {
     if(!row)throw error('Transfer draft not found.',404);
     return present(row);
   }
+  async savedRecipients(agent:string,customer:string,option:string){
+    if(!uuid.test(customer)||!/^[a-f0-9]{64}$/.test(option))throw error('Choose a customer and delivery option.',400);
+    return this.asOperator(agent,async db=>{
+      await db.query("SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",[String(localUnverifiedPhoneTransferAllowed())]);
+      const {rows:[eligibility]}=await db.query('SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready',[agent,customer]);
+      if(!eligibility.ready)throw error('Customer unavailable.',404);
+      const {rows}=await db.query('SELECT id,agent_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE agent_id=$1 AND customer_id=$2 AND option_id=$3 AND recipient_instruction IS NOT NULL ORDER BY observed_at DESC,id DESC LIMIT 100',[agent,customer,option]);
+      if(!rows.length)return [];
+      const key=await onboardingKey(db), seen=new Set<string>();
+      return rows.flatMap(row=>{
+        const {legalName,reference}=readInstruction(key,row);
+        const identity=JSON.stringify([legalName,reference]);
+        if(seen.has(identity))return [];
+        seen.add(identity);
+        return [{id:row.id,legalName,maskedReference:'•••• '+reference.slice(-4)}];
+      });
+    });
+  }
+  async recipientSummary(id:string,admin:string){
+    if(!uuid.test(id))throw error('Request not found.',404);
+    const row=await this.asOperator(admin,async db=>(await db.query(
+      `SELECT d.agent_id,d.request_key,d.recipient_instruction FROM npay_app.finxplor_sandbox_drafts d
+       WHERE d.id=$2 AND d.recipient_instruction IS NOT NULL AND ${adminDraftScope}`,[admin,id])).rows[0]);
+    if(!row)throw error('Request not found.',404);
+    const {legalName,reference,purpose}=readInstruction(await onboardingKey(this.pool),row);
+    return {legalName,maskedReference:'•••• '+reference.slice(-4),purpose};
+  }
   async review(id:string,admin:string,body:unknown) {
     if(!record(body)||Object.keys(body).length!==1||(body.decision!=='REVIEWED'&&body.decision!=='DECLINED'))
       throw error('Choose a valid review decision.',400);
     if(!uuid.test(id))throw error('Transfer draft not found.',404);
     return this.asOperator(admin,async db=>{
       await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[id]);
+      const authorized=await db.query(`SELECT 1 FROM npay_app.finxplor_sandbox_drafts d WHERE d.id=$2 AND ${adminDraftScope}`,[admin,id]);
+      if(!authorized.rowCount)throw error('Transfer draft not found.',404);
       if(this.trial&&(await db.query('SELECT 1 FROM npay_app.finxplor_trial_orders WHERE draft_id=$1',[id])).rowCount)
         throw error('This draft has entered the transfer approval workflow.',409);
       await db.query(`INSERT INTO npay_app.finxplor_sandbox_reviews(draft_id,agent_id,reviewer_id,decision)
@@ -186,6 +282,7 @@ export class FinxplorService {
   }
   async readiness(id:string,agent:string){
     const draft=await this.find(id,agent);
+    if(draft.customerId)return {id,environment:'sandbox',submittable:false,blockers:['CUSTOMER_PAYOUT_UNAVAILABLE']};
     if(this.trial){
       const previous=await this.trial.status(id,agent);
       if(previous)return {id,environment:'sandbox',trial:previous,submittable:false,blockers:[]};

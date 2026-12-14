@@ -72,11 +72,11 @@ export function Reports({
       <div className="report-filters">
         <label>
           {t("From", "من")}
-          <DateWheelField value={start} onChange={setStart} ariaLabel={t("From", "Ù…Ù†")} />
+          <DateWheelField value={start} onChange={setStart} ariaLabel={t("From", "من")} />
         </label>
         <label>
           {t("Through", "إلى")}
-          <DateWheelField value={end} min={start || undefined} onChange={setEnd} ariaLabel={t("Through", "Ø¥Ù„Ù‰")} />
+          <DateWheelField value={end} min={start || undefined} onChange={setEnd} ariaLabel={t("Through", "إلى")} />
         </label>
         <label>
           {t("Corridor", "المسار")}

@@ -1,5 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
 import '../data/finxplor_repository.dart';
 
 class FinxplorState {
@@ -21,7 +21,8 @@ class FinxplorCubit extends Cubit<FinxplorState> {
   FinxplorCubit(this.repo, this.country) : super(const FinxplorState());
   final FinxplorRepository repo;
   final TransferCountry country;
-  Map<String, dynamic>? previous;
+  Map<String, dynamic>? estimateInput;
+  String? previous;
   String? requestKey;
   String message(Object error) => error is StateError
       ? error.message.toString()
@@ -46,10 +47,9 @@ class FinxplorCubit extends Cubit<FinxplorState> {
 
   Future<void> price(
     String optionId,
-    String amountMinor,
-    String sender,
-    String recipient, {
+    String amountMinor, {
     String? agentRateId,
+    required String customerId,
   }) async {
     if (state.loading) return;
     final options = state.options;
@@ -61,32 +61,57 @@ class FinxplorCubit extends Cubit<FinxplorState> {
       'amountMinor': amountMinor,
       'agentRateId': agentRateId,
     };
-    if (matches.single.estimateOnly) {
-      update(FinxplorState(options: options, loading: true));
-      try {
-        final estimate = await repo.estimate(body);
-        update(FinxplorState(options: options, estimate: estimate));
-      } catch (e) {
-        update(FinxplorState(options: options, error: message(e)));
-      }
-      return;
+    update(FinxplorState(options: options, loading: true));
+    try {
+      final estimate = await repo.estimate(body);
+      estimateInput = {...body, 'customerId': customerId};
+      update(FinxplorState(options: options, estimate: estimate));
+    } catch (e) {
+      update(FinxplorState(options: options, error: message(e)));
     }
-    if (sender.isNotEmpty) body['senderFixture'] = sender;
-    if (recipient.isNotEmpty) body['recipientFixture'] = recipient;
-    if (!mapEquals(body, previous)) {
-      previous = body;
+  }
+
+  Future<void> requestReview(
+    String name,
+    String reference,
+    String purpose, {
+    String? savedRecipient,
+  }) async {
+    final estimate = state.estimate,
+        input = estimateInput,
+        options = state.options;
+    if (state.loading || estimate == null || input == null) return;
+    final option = options.singleWhere((o) => o.id == input['optionId']);
+    final body = {
+      ...input,
+      'recipient': {
+        if (savedRecipient == null) ...{
+          'legalName': name.trim(),
+          'reference': reference.trim(),
+        } else
+          'savedRecipient': savedRecipient,
+        'purpose': purpose.trim(),
+        'deliveryMethod': option.method,
+        'receiveMinor': estimate.receiveMinor,
+      },
+    };
+    final signature = jsonEncode(body);
+    if (signature != previous) {
+      previous = signature;
       requestKey = repo.api.key();
     }
-    update(FinxplorState(options: options, loading: true));
+    update(FinxplorState(options: options, estimate: estimate, loading: true));
     try {
       update(
         FinxplorState(
           options: options,
-          draft: await repo.create(body, requestKey!),
+          draft: await repo.requestReview(body, requestKey!),
         ),
       );
     } catch (e) {
-      update(FinxplorState(options: options, error: message(e)));
+      update(
+        FinxplorState(options: options, estimate: estimate, error: message(e)),
+      );
     }
   }
 }

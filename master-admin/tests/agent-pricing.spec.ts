@@ -31,6 +31,7 @@ test("administrator publishes manual and provider rates and withdraws a rate", a
     active: boolean;
   };
   let publication: Publication | null = null;
+  let aedPublication: Publication | null = null;
   await page.route("**/v1/admin/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/me"))
@@ -45,9 +46,18 @@ test("administrator publishes manual and provider rates and withdraws a rate", a
     if (path.endsWith("/pricing")) {
       if (route.request().method() === "GET")
         return route.fulfill({
-          json: { pairs: [{ currency: "INR", provider, publication }] },
+          json: { pairs: [
+            {baseCurrency: "USD", currency: "INR", provider, publication},
+            {baseCurrency: "AED", currency: "INR", provider: null, publication: aedPublication},
+          ] },
         });
       const body = route.request().postDataJSON();
+      if (body.baseCurrency === "AED") {
+        expect(body).toMatchObject({currency:"INR", source:"MANUAL", expectedRevision:0, rate:"23.45"});
+        aedPublication = {source:"MANUAL", revision:1, active:true, rate:body.rate, expiresAt};
+        return route.fulfill({json:aedPublication});
+      }
+      expect(body.baseCurrency).toBe("USD");
       expect(body.currency).toBe("INR");
       expect(body.expectedRevision).toBe(publication?.revision ?? 0);
       expect(body.requestId).toMatch(/^[a-f0-9-]{36}$/);
@@ -90,7 +100,7 @@ test("administrator publishes manual and provider rates and withdraws a rate", a
     name: "Exchange rates",
     exact: true,
   });
-  await expect(rates.getByRole("row")).toHaveCount(2);
+  await expect(rates.getByRole("row")).toHaveCount(3);
   await expect(rates.getByRole("columnheader")).toHaveCount(8);
   await expect(rates.getByRole("columnheader")).toHaveText([
     "Currency pair",
@@ -109,6 +119,13 @@ test("administrator publishes manual and provider rates and withdraws a rate", a
     }),
   ).toHaveCount(0);
   const row = page.getByRole("row").filter({ hasText: "USD/INR" });
+  const aedRow = page.getByRole("row").filter({ hasText: "AED/INR" });
+  await aedRow.getByRole("button", {name:"Manage rate"}).click();
+  const aedDialog = page.getByRole("dialog");
+  await expect(aedDialog.locator('option[value="PROVIDER"]')).toHaveCount(0);
+  await aedDialog.getByLabel("Rate per 1 AED").fill("23.45");
+  await aedDialog.getByRole("button", {name:"Publish to agents"}).click();
+  await expect(aedRow.locator(".published-agent-rate strong")).toHaveText("23.45");
   await expect(row.getByRole("cell").nth(1)).toHaveText("82.75");
   await expect(row.getByText("Shown to agents", { exact: true })).toHaveCount(
     0,

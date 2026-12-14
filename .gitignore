@@ -17,6 +17,8 @@ kyc-uploads/
 node_modules/
 dist/
 .next/
+.open-next/
+.wrangler/
 master-admin/public/pdfjs/
 .dart_tool/
 build/

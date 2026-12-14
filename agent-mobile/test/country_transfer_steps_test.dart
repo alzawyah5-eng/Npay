@@ -14,11 +14,18 @@ void main() {
   for (final route in PracticeRoute.values) {
     for (final method in route.methods) {
       testWidgets(
-        '${route.country} $method from country selection to practice receipt',
+        '${route.country} $method selects the provider method and registered customer',
         (tester) async {
           final cubit = TransferCubit();
+          if (route == PracticeRoute.philippines) {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = const Size(320, 700);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            addTearDown(tester.view.resetPhysicalSize);
+          }
           addTearDown(cubit.close);
           final calls = <String>[];
+          final sbi = route == PracticeRoute.india && method == 'Bank account';
           final providerMethod = method == 'Bank account'
               ? 'BankAccount'
               : method == 'UPI'
@@ -36,13 +43,59 @@ void main() {
                       'currency': route.destination,
                       'optionId': 'fixture',
                       'deliveryMethod': providerMethod,
-                      'label': 'Fixture institution',
+                      'label': sbi
+                          ? 'STATE BANK OF INDIA'
+                          : 'Fixture institution',
                       'branch': '',
                     },
+                    if (sbi) ...[
+                      {
+                        'currency': 'INR',
+                        'deliveryMethod': 'BankAccount',
+                        'label': 'STATE BANK OF INDIA',
+                        'branch': 'Mumbai',
+                        'optionId': 'sbi-mumbai',
+                      },
+                      {
+                        'currency': 'INR',
+                        'deliveryMethod': 'UPI',
+                        'label': 'UPI Transactions India',
+                        'branch': '',
+                        'optionId': 'upi',
+                      },
+                    ],
                   ],
                 };
+              } else if (req.url.path.endsWith('/customers')) {
+                reply = {
+                  'items': [
+                    {
+                      'id': 'customer-1',
+                      'uinSuffix': '12345678',
+                      'status': 'APPROVED',
+                      'hasConsent': true,
+                      'phoneVerified': true,
+                    },
+                  ],
+                  'next': null,
+                };
               } else if (req.url.path.endsWith('/pricing')) {
-                reply = {'rates': []};
+                reply = {
+                  'rates': [
+                    if (req.url.queryParameters['baseCurrency'] == 'AED')
+                      {
+                        'id': 'fixture-aed',
+                        'baseCurrency': 'AED',
+                        'currency': route.destination,
+                        'source': 'MANUAL',
+                        'rate': '23.125',
+                        'expiresAt': DateTime.now()
+                            .toUtc()
+                            .add(const Duration(hours: 1))
+                            .toIso8601String(),
+                      },
+                  ],
+                };
               } else if (req.url.path.endsWith('/estimates')) {
                 expect(jsonDecode(req.body), {
                   'currency': route.destination,
@@ -91,60 +144,60 @@ void main() {
             await tester.pumpAndSettle();
           }
 
-          await tap(
-            route == PracticeRoute.bkash ? 'Bangladesh · bKash' : route.country,
-          );
-          final walletRoute =
+          await tap(route.country);
+          if (sbi) {
+            final bank = find.widgetWithText(Card, 'Bank account');
+            final upi = find.widgetWithText(Card, 'UPI');
+            expect(bank, findsOneWidget);
+            expect(upi, findsOneWidget);
+            expect(tester.getRect(upi).top - tester.getRect(bank).bottom, 16);
+          }
+          expect(find.textContaining('Indicative rate'), findsNothing);
+          expect(find.text('Estimate in AED'), findsNothing);
+          expect(calls.any((path) => path.endsWith('/pricing')), isFalse);
+          final wallet =
               route == PracticeRoute.philippines ||
               route == PracticeRoute.bkash;
-          if (!walletRoute) {
-            expect(find.text('Estimate only'), findsOneWidget);
-            await tap(
-              '${providerMethod == 'BankAccount' ? 'Bank account' : providerMethod} · Fixture institution',
+          if (route == PracticeRoute.philippines) {
+            final tile = find.widgetWithText(
+              ListTile,
+              'Registered customer · PHP',
             );
+            expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
+          }
+          await tap(
+            route == PracticeRoute.philippines
+                ? 'Registered customer · PHP'
+                : wallet
+                ? 'Send for a registered customer'
+                : providerMethod == 'BankAccount'
+                ? 'Bank account'
+                : providerMethod,
+          );
+          expect(find.text('Select customer'), findsOneWidget);
+          expect(find.text('Add customer'), findsOneWidget);
+          expect(
+            tester.getTopLeft(find.text('Add customer')).dy,
+            greaterThan(tester.getBottomLeft(find.byType(TextField).first).dy),
+          );
+          if (!wallet) {
+            await tap('UIN ending 12345678');
+            await tap('Beneficiaries');
+            final inputs = find.byType(TextFormField);
+            await tester.enterText(inputs.at(0), 'Test Recipient');
+            await tester.enterText(
+              inputs.at(1),
+              providerMethod == 'UPI' ? 'demo@upi' : '1234567890',
+            );
+            await tester.enterText(inputs.at(2), 'Family support');
+            await tap('Continue to amount');
             await tester.enterText(find.byType(TextField).first, '1.00');
             await tap('Get estimate');
             expect(find.text('${route.destination} 32.10'), findsOneWidget);
             expect(find.text('Get estimate and save draft'), findsNothing);
           }
-          await tap('Practice a transfer');
-          await tap(method);
-          await tap('Test recipient A');
-          await tap('Test recipient B');
-          await tester.enterText(find.byType(TextField), '100');
-          await tap('Review practice transfer');
-          expect(
-            find.text('The amount and fee exceed your practice balance.'),
-            findsOneWidget,
-          );
-          await tester.enterText(find.byType(TextField), '1.01');
-          await tap('Review practice transfer');
-          expect(
-            find.text('Total practice debit: ${route.source} 1.26'),
-            findsOneWidget,
-          );
-          await tap('Edit details');
-          expect(find.text('1.01'), findsOneWidget);
-          await tap('Review practice transfer');
-          if (walletRoute) {
-            await tap('Record sample sender consent');
-            await tap('Attach sample payment evidence');
-          }
-          await tap('Confirm practice transfer');
-          expect(find.text('Practice receipt'), findsOneWidget);
-          expect(
-            cubit.practiceWallet.last(route)!.quote.beneficiary,
-            PracticeRecipient.b,
-          );
-          expect(find.text('DEMO-${route.destination}-1'), findsOneWidget);
-          expect(cubit.practiceWallet.available(route), BigInt.from(9874));
-          await tap('Done');
-          await tap('Practice a transfer');
-          expect(
-            find.textContaining('Last practice receipt: DEMO-'),
-            findsOneWidget,
-          );
-          expect(calls.length, walletRoute ? 0 : 3);
+          expect(find.text('Practice a transfer'), findsNothing);
+          expect(calls.any((p) => p.endsWith('/drafts')), isFalse);
         },
       );
     }

@@ -17,18 +17,9 @@ void main() {
       tester,
     ) async {
       final id = 'abc', submitted = <String>[];
-      var qualified = false, trialRequests = 0;
-      final terms = {
-        'digest': 'signed-test-digest',
-        'feeMinor': '10',
-        'debitMinor': '110',
-        'maxDebitMinor': '110',
-        'currency': currency,
-        'receiveMinor': '12000',
-        'expiresAt': '2031-01-01T00:00:00Z',
-      };
       final draft = {
         'id': 'test-id',
+        'customerId': 'customer-id',
         'source': {'currency': 'USD', 'amountMinor': '100'},
         'receive': {'currency': currency, 'amountMinor': '12000'},
         'institution': 'Test institution',
@@ -64,10 +55,24 @@ void main() {
                 'reservedMinor': '0',
               },
             };
+          } else if (path.endsWith('/finxplor/estimates')) {
+            result = draft;
           } else if (path.endsWith('/finxplor/drafts') &&
               request.method == 'GET' &&
               request.url.query.isEmpty) {
             result = {'drafts': []};
+          } else if (path.endsWith('/workspace/customers')) {
+            result = {
+              'items': [
+                {
+                  'id': 'customer-id',
+                  'uinSuffix': '98765432',
+                  'phoneVerified': true,
+                  'status': 'APPROVED',
+                  'hasConsent': true,
+                },
+              ],
+            };
           } else if (path.endsWith('/finxplor/routes')) {
             result = {
               'options': [
@@ -92,41 +97,29 @@ void main() {
                 },
               ],
             };
-          } else if (path.endsWith('/finxplor/drafts') &&
+          } else if (path.endsWith('/finxplor/delivery-requests') &&
               request.method == 'POST') {
             expect(jsonDecode(request.body), {
               'optionId': id,
               'amountMinor': '100',
               'currency': currency,
               'agentRateId': 'published-id',
+              'customerId': 'customer-id',
+              'recipient': {
+                'legalName': 'Test Recipient',
+                'reference': method == 'UPI' ? 'demo@upi' : '1234567890',
+                'purpose': 'Family support',
+                'deliveryMethod': method,
+                'receiveMinor': '12000',
+              },
             });
             submitted.add(request.headers['Idempotency-Key']!);
             result = draft;
           } else if (path.endsWith('/test-id/readiness')) {
             result = {
-              'submittable': qualified && trialRequests == 0,
-              'blockers': qualified ? [] : ['FIRM_PRICING_REQUIRED'],
-              if (qualified && trialRequests == 0) 'terms': terms,
-              if (trialRequests > 0)
-                'trial': {
-                  ...terms,
-                  'state': 'COMPLETED',
-                  'providerReference': 'SYNTHETIC-REF',
-                  'actual': {
-                    'fee': {'currency': 'USD', 'amountMinor': '10'},
-                    'totalDebit': {'currency': 'USD', 'amountMinor': '110'},
-                    'walletDebit': {'currency': 'USD', 'amountMinor': '110'},
-                    'receive': {'currency': currency, 'amountMinor': '12000'},
-                  },
-                },
+              'submittable': false,
+              'blockers': ['CUSTOMER_PAYOUT_UNAVAILABLE'],
             };
-          } else if (path.endsWith('/test-id/submit')) {
-            expect(request.headers['Idempotency-Key'], 'test-id');
-            expect(jsonDecode(request.body), {
-              'termsDigest': 'signed-test-digest',
-            });
-            trialRequests++;
-            result = {...terms, 'state': 'AWAITING_CHECKER'};
           } else if (path.endsWith('/finxplor/drafts')) {
             expect(request.url.queryParameters['currency'], currency);
             result = {
@@ -147,6 +140,13 @@ void main() {
         final target = text == 'Sign in'
             ? find.widgetWithText(FilledButton, text)
             : find.text(text);
+        if (target.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            target,
+            180,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await tester.ensureVisible(target);
         await tester.pumpAndSettle();
         await tester.tap(target);
@@ -161,31 +161,31 @@ void main() {
       await tap('Sign in');
       await tap('Send money');
       await tap(country);
-      expect(find.text('1 USD = 120 $currency'), findsOneWidget);
-      await tap(
-        '${method == 'BankAccount' ? 'Bank account' : method} · Test institution',
+      await tap(method == 'BankAccount' ? 'Bank account' : method);
+      await tap('UIN ending 98765432');
+      await tap('Beneficiaries');
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Test Recipient');
+      await tester.enterText(
+        fields.at(1),
+        method == 'UPI' ? 'demo@upi' : '1234567890',
       );
+      await tester.enterText(fields.at(2), 'Family support');
+      await tap('Continue to amount');
+      expect(find.text('1 USD = 120 $currency'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '1.00');
-      await tap('Get estimate and save draft');
+      await tap('Get estimate');
+      await tap('Save for admin review');
       expect(find.text('$currency 120.00'), findsOneWidget);
       expect(find.text('Draft saved'), findsOneWidget);
       await tap('Check submission requirements');
       expect(
-        find.text('A binding fee and final USD debit are required.'),
+        find.text(
+          'This sandbox route can estimate pricing. Customer payout terms and execution are unavailable.',
+        ),
         findsOneWidget,
       );
-      qualified = true;
-      await tap('Check submission requirements');
-      await tap('Submit for checker approval');
-      expect(find.text('Transfer status · AWAITING_CHECKER'), findsOneWidget);
-      await tap('Refresh transfer status');
-      expect(find.text('Finxplor reference SYNTHETIC-REF'), findsOneWidget);
-      expect(find.text('Wallet debit · USD 1.10'), findsOneWidget);
-      expect(trialRequests, 1);
-      await tap('Done');
-      await tap(country);
-      await tap('Saved drafts');
-      expect(find.text('Npay reference test-id'), findsOneWidget);
+      expect(find.text('Submit for checker approval'), findsNothing);
       expect(submitted, hasLength(1));
     });
   }

@@ -7,6 +7,21 @@ import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/main.dart';
 
 void main() {
+  testWidgets('all three account pages open from sign-in', (tester) async {
+    await tester.pumpWidget(const NpayApp());
+    await tester.pumpAndSettle();
+    for (final title in ['Privacy policy', 'Terms and conditions', 'Delete account']) {
+      final link = find.widgetWithText(TextButton, title);
+      await tester.dragUntilVisible(link.hitTestable(), find.byType(Scrollable).first, const Offset(0, -220));
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, title), findsOneWidget);
+      expect(find.text('Submit deletion request'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
   for (final role in ['admin', 'agent']) {
     testWidgets('$role mobile home', (tester) async {
       final api = NpayApi(
@@ -92,48 +107,25 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Philippines'));
         await tester.pumpAndSettle();
-        expect(find.text('Sender details'), findsOneWidget);
-        expect(find.textContaining('Philippines · GCash'), findsOneWidget);
-        await tester.enterText(find.byType(TextFormField).first, 'Test Sender');
-        await tester.enterText(find.byType(TextFormField).last, 'UIN-123');
-        Future<void> press(String label) async {
-          final button = find.text(label);
-          if (button.evaluate().isEmpty) {
-            await tester.scrollUntilVisible(
-              button,
-              180,
-              scrollable: find.byType(Scrollable).first,
-            );
-          }
-          await Scrollable.ensureVisible(
-            tester.element(button),
-            alignment: 0.5,
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(button);
-          await tester.pumpAndSettle();
+        expect(find.text('Choose a delivery option'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Transfers').last);
+        await tester.pumpAndSettle();
+        final start = find.text('New transfer');
+        await tester.ensureVisible(start);
+        await tester.tap(start);
+        await tester.pumpAndSettle();
+        for (final country in [
+          'India',
+          'Pakistan',
+          'Philippines',
+          'Bangladesh',
+        ]) {
+          expect(find.text(country), findsOneWidget);
         }
-
-        await press('Continue');
-        await tester.enterText(
-          find.byType(TextFormField).first,
-          'Test Recipient',
-        );
-        await tester.enterText(find.byType(TextFormField).last, '09123456789');
-        await press('Continue');
-        await tester.enterText(find.byType(TextFormField).first, '20.05');
-        await press('Review details');
-        expect(find.text('Review transfer'), findsOneWidget);
-        expect(find.text('AED 20.05'), findsOneWidget);
-        await press('Keep draft');
-        expect(find.text('Draft · not submitted'), findsOneWidget);
-        await press('Back to home');
-        await press('Send money');
-        expect(find.text('Draft · not submitted'), findsOneWidget);
-        await press('Start a new transfer');
-        await press('Bangladesh');
-        expect(find.text('Bangladesh · sandbox'), findsOneWidget);
-        expect(find.text('Test Sender'), findsNothing);
       }
       api.close();
     });

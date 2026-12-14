@@ -12,6 +12,9 @@ test('administrator reviews an indicative Finxplor draft and independently reser
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/me'))return route.fulfill({json:{id:'admin',name:'Test admin',email:'admin@example.invalid',role:'admin'}});
     if(path.endsWith('/agents'))return route.fulfill({json:{agents:[]}});
+    if(path.endsWith('/wallet-transfer-drafts'))return route.fulfill({json:{items:[{
+      id:'test-wallet-draft',agent:'Test agent',route:'PHP_GCASH',amountMinor:'1500',createdAt:draft.observedAt,
+    }]}});
     if(path.endsWith('/alerts'))return route.fulfill({json:{alerts:[]}});
     if(path.endsWith('/drafts/monitoring')){
       const zero={currency:'USD',amountMinor:'0'};
@@ -46,6 +49,9 @@ test('administrator reviews an indicative Finxplor draft and independently reser
   await expect(page.getByText('TEST-PRIOR-PAGE',{exact:false})).toBeVisible();
   await expect(page.getByText('Conflicting provider statuses require review',{exact:false})).toBeVisible();
   await page.getByRole('link',{name:'Transfers',exact:true}).click();
+  const walletDraft=page.getByRole('row').filter({hasText:'test-wallet-draft'});
+  await expect(walletDraft).toContainText('GCash');
+  await expect(walletDraft).toContainText('15.00');
   const entry=page.locator('summary',{hasText:'INR 83.62'});
   await entry.click();
   await expect(page.getByText('1 USD = 83.6242 INR')).toBeVisible();

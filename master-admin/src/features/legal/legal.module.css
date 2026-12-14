@@ -1,0 +1,8 @@
+.page { max-width: 52rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem) 1.25rem; color: var(--ink); }
+.page header { margin-bottom: 1.25rem; }
+.page article { background: white; border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1.25rem, 5vw, 3rem); }
+.page h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 1.5rem; }
+.page h2 { font-size: 1.2rem; margin: 1.5rem 0 .4rem; }
+.page p { font-size: 1.05rem; line-height: 1.65; margin: .4rem 0; overflow-wrap: anywhere; }
+.page nav { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; padding: 1rem 0; }
+.page a { color: var(--teal); text-decoration: underline; text-underline-offset: .18em; }

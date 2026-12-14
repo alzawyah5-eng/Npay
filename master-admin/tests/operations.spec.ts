@@ -207,7 +207,7 @@ test("seeded admin reads all four operational registers through the running back
     );
     await page.getByRole("link", { name: label, exact: true }).click();
     expect((await response).status()).toBe(200);
-    await expect(page.getByText(/^Ledger organization · /)).toBeVisible();
+    await expect(page.locator(".cardhead small")).toHaveCount(0);
     await expect(page.getByText("Awaiting an admin API")).toHaveCount(0);
     if (endpoint === "topups")
       await expect(page.getByRole("columnheader", { name: "Actions", exact: true })).toBeVisible();
@@ -502,7 +502,7 @@ test("wallet enrollment, top-up decisions and incomplete KYC in the connected UI
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Agent wallets", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Agent capacity wallets" }),
+    page.getByRole("heading", { name: "All wallets", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "KYC review", exact: true }).click();
   await page.getByRole("button", { name: /abcde123/ }).click();

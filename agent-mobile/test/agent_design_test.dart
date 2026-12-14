@@ -97,7 +97,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Transfer review'), findsOneWidget);
+      expect(find.text('Amount & quote'), findsOneWidget);
       expect(find.text('Recipient changed'), findsOneWidget);
       expect(find.text('Save transfer draft'), findsNothing);
       expect(reads, 1);
@@ -127,6 +127,8 @@ void main() {
             );
           }
           if (request.url.path.endsWith('/beneficiaries')) {
+            if (request.method == 'GET')
+              return http.Response('{"items":[]}', 200);
             expect(request.method, 'POST');
             expect(jsonDecode(request.body)['purpose'], 'Family support');
             return http.Response(
@@ -200,6 +202,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('1234abcd'));
       await tester.pumpAndSettle();
+      expect(find.text('New beneficiary'), findsNothing);
+      await tester.tap(find.text('Beneficiaries'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add beneficiary'));
+      await tester.pumpAndSettle();
       expect(find.text('Recipient details'), findsOneWidget);
       final fields = find.byType(TextField);
       for (final (index, value) in [
@@ -211,17 +218,6 @@ void main() {
         await tester.enterText(fields.at(index), value);
       }
       final next = find.text('Continue to amount');
-      await tester.ensureVisible(next);
-      await tester.tap(next);
-      await tester.pumpAndSettle();
-      expect(find.text('Local practice code: 123456'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      await tester.enterText(fields.last, '123456');
-      final confirm = find.text('Confirm practice code');
-      await tester.ensureVisible(confirm);
-      await tester.tap(confirm);
-      await tester.pumpAndSettle();
       await tester.ensureVisible(next);
       await tester.tap(next);
       await tester.pumpAndSettle();
@@ -279,6 +275,257 @@ void main() {
       expect(paths, ['/v1/mobile/workspace/customers/case']);
     },
   );
+  testWidgets(
+    'saved GCash selection opens amount and reviews the same revision',
+    (tester) async {
+      const recipient = '00000000-0000-4000-8000-000000000001';
+      final writes = <String>[];
+      final api = NpayApi(
+        client: MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/mobile/finxplor/pricing')) {
+            expect(request.url.queryParameters['baseCurrency'], 'AED');
+            return http.Response(
+              jsonEncode({
+                'rates': [
+                  {
+                    'id': 'fixture-rate',
+                    'baseCurrency': 'AED',
+                    'currency': 'PHP',
+                    'rate': '17.45',
+                    'source': 'MANUAL',
+                    'expiresAt': DateTime.now()
+                        .toUtc()
+                        .add(const Duration(hours: 1))
+                        .toIso8601String(),
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (request.method == 'POST') {
+            writes.add(path);
+            final stage = path.endsWith('/steps')
+                ? jsonDecode(request.body)['stage']
+                : 'QUOTED';
+            if (stage == 'QUOTED')
+              expect(jsonDecode(request.body), {
+                'customerId': 'fixture',
+                'beneficiaryId': recipient,
+                'amountMinor': '125',
+                'revision': 4,
+              });
+            return http.Response(
+              jsonEncode({
+                'revision': 4,
+                'customerEligible': true,
+                'restricted': false,
+                'route': 'PHP_GCASH',
+                'quote': {
+                  'synthetic': true,
+                  'stage': stage,
+                  'reference': 'fixture-quote',
+                  'currency': 'PHP',
+                  'sendMinor': '125',
+                  'feeMinor': '10',
+                  'totalMinor': '135',
+                  'receiveMinor': '6250',
+                  'rate': '50',
+                  'expired': false,
+                  'expiresAt': DateTime.now()
+                      .toUtc()
+                      .add(const Duration(minutes: 2))
+                      .toIso8601String(),
+                  'hasConsent': writes.length >= 2,
+                  'paymentVerified': writes.length >= 3,
+                },
+              }),
+              200,
+            );
+          }
+          if (path.endsWith('/home')) {
+            return http.Response(
+              jsonEncode({
+                'wallet': {'availableMinor': '10000'},
+              }),
+              200,
+            );
+          }
+          final beneficiaryList = path.endsWith('/beneficiaries');
+          return http.Response(
+            jsonEncode({
+              'items': [
+                if (beneficiaryList)
+                  {
+                    'id': recipient,
+                    'route': 'PHP_GCASH',
+                    'version': 4,
+                    'editable': true,
+                  }
+                else
+                  {
+                    'id': 'fixture',
+                    'uinSuffix': 'abcd',
+                    'status': 'APPROVED',
+                    'phoneVerified': true,
+                    'hasConsent': true,
+                  },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CustomerWalletTransfer(
+            AgentWorkspaceRepository(api),
+            route: 'PHP_GCASH',
+            directToRecipient: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final text in ['abcd', 'Beneficiaries', 'Philippines']) {
+        await tester.tap(find.textContaining(text).first);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Amount & quote'), findsOneWidget);
+      expect(find.text('AED 5.00'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '100');
+      await tester.pump();
+      expect(find.text('PHP 1745.00'), findsOneWidget);
+      expect(find.text('1 AED = 17.45 PHP'), findsOneWidget);
+      expect(find.text('AED 105.00'), findsOneWidget);
+      expect(find.text('Estimate'), findsOneWidget);
+      expect(find.textContaining('Estimated receipt'), findsNothing);
+      expect(find.textContaining('Indicative rate'), findsNothing);
+      expect(find.text('Review quote'), findsNothing);
+      await tester.enterText(find.byType(TextField), '1.25');
+      await tester.tap(find.text('Get transfer quote'));
+      await tester.pumpAndSettle();
+      expect(find.text('Estimate'), findsNothing);
+      expect(find.text('AED 0.10'), findsOneWidget);
+      expect(find.text('AED 1.35'), findsOneWidget);
+      expect(find.text('PHP 62.50'), findsOneWidget);
+      for (final action in [
+        'Simulate consent',
+        'Simulate payment',
+        'Confirm synthetic transfer',
+      ]) {
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Confirm transfer'), findsOneWidget);
+      expect(find.text('AED 100.00'), findsOneWidget);
+      expect(find.text('AED 1.35'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      expect(writes, [
+        '/v1/mobile/agent-requests/wallet-quotes',
+        ...List.filled(
+          3,
+          '/v1/mobile/agent-requests/wallet-quotes/fixture-quote/steps',
+        ),
+      ]);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('GCash saves all four recipient fields and continues to amount', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    var saved = 0;
+    final api = NpayApi(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/customers')) {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'fixture',
+                  'uinSuffix': 'abc456',
+                  'status': 'APPROVED',
+                  'phoneVerified': true,
+                  'hasConsent': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        expect(request.url.path, endsWith('/fixture/beneficiaries'));
+        if (request.method == 'GET') return http.Response('{"items":[]}', 200);
+        expect(jsonDecode(request.body), {
+          'walletRef': '+639000000000',
+          'route': 'PHP_GCASH',
+          'version': 0,
+          'legalName': 'Test recipient',
+          'relationship': 'Family',
+          'purpose': 'Family support',
+        });
+        saved++;
+        return http.Response('{"id":"fixture-beneficiary","version":1}', 200);
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerWalletTransfer(
+          AgentWorkspaceRepository(api),
+          route: 'PHP_GCASH',
+          directToRecipient: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in ['abc456', 'Beneficiaries', 'Add beneficiary']) {
+      await tester.tap(find.textContaining(label).first);
+      await tester.pumpAndSettle();
+    }
+    final next = find.widgetWithText(FilledButton, 'Continue to amount');
+    final fieldEdges = tester.getRect(find.byType(TextField).first);
+    final button = tester.getRect(next);
+    expect(button.left, fieldEdges.left);
+    expect(button.right, fieldEdges.right);
+    expect(844 - 48 - button.bottom, 12);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    tester.view.padding = const FakeViewPadding();
+    await tester.pumpAndSettle();
+    expect(844 - 300 - tester.getRect(next).bottom, 12);
+    for (final (label, value) in [
+      ('Recipient legal name', 'Test recipient'),
+      ('GCash registered mobile', '880000000'),
+      ('Relationship', 'Family'),
+      ('Purpose of transfer', 'Family support'),
+    ]) {
+      final input = find.widgetWithText(TextField, label);
+      await tester.ensureVisible(input);
+      await tester.enterText(input, value);
+    }
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    final mobileError = find.textContaining('Enter the GCash mobile as');
+    expect(mobileError, findsOneWidget);
+    expect(saved, 0);
+    final mobileField = find.widgetWithText(
+      TextField,
+      'GCash registered mobile',
+    );
+    await tester.ensureVisible(mobileField);
+    await tester.enterText(mobileField, '+63 900 000 0000');
+    await tester.pumpAndSettle();
+    expect(mobileError, findsNothing);
+    await tester.tap(find.text('Continue to amount'));
+    await tester.pumpAndSettle();
+    expect(saved, 1);
+    expect(find.text('Amount & quote'), findsOneWidget);
+  });
   testWidgets('approved customer details continue to recipient selection', (
     tester,
   ) async {
@@ -370,6 +617,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Find a scenario'), findsOneWidget);
   });
+  testWidgets(
+    'account deletion asks for confirmation and returns the support reference',
+    (tester) async {
+      var requests = 0;
+      final api = NpayApi(
+        client: MockClient((request) async {
+          requests++;
+          expect(request.url.path, endsWith('/mobile/agent-requests/support'));
+          expect(jsonDecode(request.body), {
+            'category': 'account',
+            'description':
+                'Please delete my Npay Agent account and associated personal data.',
+          });
+          return http.Response('{"id":"fixture-deletion-reference"}', 200);
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(home: SupportPage(api, deletion: true)),
+      );
+      expect(requests, 0);
+      await tester.tap(find.text('Submit deletion request'));
+      await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(find.text('fixture-deletion-reference'), findsOneWidget);
+      expect(find.text('Submit deletion request'), findsNothing);
+    },
+  );
   testWidgets(
     'support retries identical content under its original reference',
     (tester) async {

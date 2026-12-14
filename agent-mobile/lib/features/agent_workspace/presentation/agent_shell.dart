@@ -5,6 +5,7 @@ import '../../receipts/receipt_preview.dart';
 import '../../practice/presentation/agent_guide.dart';
 import '../../support/presentation/support_page.dart';
 import '../../accounts/presentation/agent_access.dart';
+import '../../accounts/presentation/account_policy.dart';
 import '../../transfers/presentation/customer_wallet_transfer.dart';
 import 'transfer_filters.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,7 +14,6 @@ import '../../accounts/data/account_repository.dart';
 import '../../accounts/bloc/session_bloc.dart';
 import '../../wallet/bloc/top_up_cubit.dart';
 import '../../wallet/presentation/top_up_page.dart';
-import '../../transfers/bloc/transfer_cubit.dart';
 import '../../transfers/presentation/country_page.dart';
 import '../data/agent_workspace_repository.dart';
 import '../bloc/workspace_cubit.dart';
@@ -29,11 +29,11 @@ class AgentShell extends StatefulWidget {
 
 class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
   int tab = 0, generation = 0;
+  bool openingTransfer = false;
   Map<String, String> filters = {};
   late final accounts = context.read<AccountRepository>();
   late final repo = AgentWorkspaceRepository(accounts.api);
   late final workspace = WorkspaceCubit(repo);
-  late final transfers = TransferCubit();
 
   @override
   void initState() {
@@ -46,7 +46,6 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     workspace.close();
-    transfers.close();
     super.dispose();
   }
 
@@ -71,16 +70,30 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
   }
 
   Future<void> send() async {
-    await workspace.refresh();
-    final s = workspace.state;
-    if (!mounted ||
-        !s.current ||
-        s.summary?['wallet']?['restricted'] != false) {
-      return;
+    if (openingTransfer) return;
+    openingTransfer = true;
+    try {
+      await workspace.refresh();
+      if (!mounted) return;
+      final s = workspace.state;
+      if (!s.current || s.summary?['wallet']?['restricted'] != false) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              s.error ??
+                  t(
+                    'Wallet access is unavailable. Refresh and try again.',
+                    'تعذر الوصول إلى المحفظة. حدّث الصفحة وحاول مرة أخرى.',
+                  ),
+            ),
+          ),
+        );
+        return;
+      }
+      await open(const CountryPage());
+    } finally {
+      openingTransfer = false;
     }
-    await open(
-      BlocProvider.value(value: transfers, child: const CountryPage()),
-    );
   }
 
   void topup() => open(
@@ -373,9 +386,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                               SizedBox(
                                 width: double.infinity,
                                 child: FilledButton(
-                                  onPressed: current
-                                      ? () => open(CustomerWalletTransfer(repo))
-                                      : null,
+                                  onPressed: current ? send : null,
                                   child: Text(t('New transfer', 'تحويل جديد')),
                                 ),
                               ),
@@ -464,33 +475,22 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
             return;
           }
           if (r['status'] == 'REJECTED') {
-            try {
-              final detail = await repo.customerDetail(r['caseId'] as String);
-              if (!c.mounted) return;
-              await showDialog<void>(
-                context: c,
-                builder: (dialogContext) => AlertDialog(
-                  title: const Text('Customer onboarding status'),
-                  content: Text(
-                    '${titleCase((detail['status'] ?? r['status'] ?? 'PENDING').toString())}'
-                    '${(detail['decisionReason'] ?? '').toString().trim().isEmpty ? '' : '\n\n${detail['decisionReason']}'}'
-                    '${detail['status'] == 'REJECTED' ? '\n\nThis case is closed. Contact compliance before creating another application.' : '\n\nTransfers are available after compliance approves the customer.'}',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('Close'),
-                    ),
-                  ],
+            if (!c.mounted) return;
+            await showDialog<void>(
+              context: c,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Customer onboarding status'),
+                content: const Text(
+                  'This application is closed. Contact the Npay administrator for next steps.',
                 ),
-              );
-            } catch (e) {
-              if (c.mounted) {
-                ScaffoldMessenger.of(
-                  c,
-                ).showSnackBar(SnackBar(content: Text(errorText(e))));
-              }
-            }
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            );
             return;
           }
           await open(CustomerWalletTransfer(repo, customer: r));
@@ -888,6 +888,7 @@ class _ProfileState extends State<_Profile> {
             ),
           ),
         ),
+        const AccountPolicyLinks(),
         RecordPanel(
           icon: Icons.school_outlined,
           title: tr(c, 'Guided practice', 'تدريب إرشادي'),

@@ -85,6 +85,18 @@ export type Page = {
 };
 type RecoveryRow = { id: string; kind: "RECOVER"; agent: string; amountMinor: string; status: string; version: number; createdAt: string; journalId: string | null; walletAgentId: string; availableActions: string[] };
 type FundingAction = "prepare" | "approve" | "post" | "reject";
+const requirements = [
+  ["profile_name","Legal name","name"],["profile_phone","Mobile number","phone"],
+  ["profile_emirates_id","Emirates ID number","emiratesId"],["profile_nationality","Nationality","nationality"],
+  ["profile_residence","Country of residence","residence"],["profile_date_of_birth","Date of birth","dateOfBirth"],
+  ["profile_issue_date","ID issue date","issueDate"],["profile_expiry_date","ID expiry date","expiryDate"],
+  ["profile_address","Residential address","address"],["profile_occupation","Occupation (optional)","occupation"],
+  ["front_document","Front ID image","front"],["back_document","Back ID image","back"],
+  ["government_id","Government ID check",null],["aml_review","AML review",null],
+  ["identity_match","Identity details match",null],["sanctions_screening","Sanctions screening",null],
+  ["phone_verification","Phone verification (optional under current local policy)",null],["consent","Customer consent",null],
+] as const;
+const checklistRows = requirements.filter(([key])=>key!=="consent");
 function fundingLabels(t: ReturnType<typeof useLanguage>["t"], status: string) {
   return {
     prepare: t("Prepare allocation", "إعداد التخصيص"),
@@ -199,7 +211,7 @@ export function OperationalWorkspace({
     customer = item as Customer | undefined,
     kyc = item as Case | undefined;
   const heading = {
-    wallets: t("Agent capacity wallets", "محافظ الوكلاء"),
+    wallets: t("All wallets", "جميع المحافظ"),
     topups: t("Top-up requests", "طلبات الشحن"),
     customers: t("Customer directory", "دليل العملاء"),
     kyc: t("Identity review queue", "قائمة مراجعة الهوية"),
@@ -305,14 +317,7 @@ export function OperationalWorkspace({
     >
       {busy && <NpayLoader compact label={t("Saving…", "جارٍ الحفظ…")} />}
       <div className="cardhead">
-        <div>
-          <h2>{heading}</h2>
-          {page && (
-            <small>
-              {t("Ledger organization", "مؤسسة السجل")} · {page.organization}
-            </small>
-          )}
-        </div>
+        <h2>{heading}</h2>
         <button disabled={loading || busy} onClick={() => read()}>
           <Icon name="reconciliation" />
           {t("Refresh", "تحديث")}
@@ -647,20 +652,8 @@ function CaseReview({
   const [requirementResults, setRequirementResults] = useState<Record<string,string>>({});
   const [checklistSaveStatus, setChecklistSaveStatus] = useState("");
   const proofField = useRef<HTMLInputElement>(null);
-  const requirements = [
-    ["profile_name","Legal name","name"],["profile_phone","Mobile number","phone"],
-    ["profile_emirates_id","Emirates ID number","emiratesId"],["profile_nationality","Nationality","nationality"],
-    ["profile_residence","Country of residence","residence"],["profile_date_of_birth","Date of birth","dateOfBirth"],
-    ["profile_issue_date","ID issue date","issueDate"],["profile_expiry_date","ID expiry date","expiryDate"],
-    ["profile_address","Residential address","address"],["profile_occupation","Occupation (optional)","occupation"],
-    ["front_document","Front ID image","front"],["back_document","Back ID image","back"],
-    ["government_id","Government ID check",null],["aml_review","AML review",null],
-    ["identity_match","Identity details match",null],["sanctions_screening","Sanctions screening",null],
-    ["phone_verification","Phone verification (optional under current local policy)",null],["consent","Customer consent",null],
-  ] as const;
   // AML and sanctions are explicit compliance checklist items. Consent remains
   // a recorded customer fact and phone verification is optional under local policy.
-  const checklistRows = requirements.filter(([key])=>key!=='consent');
   useEffect(()=>{
     setRequirementResults(Object.fromEntries(requirements.map(([key])=>{
       if(key==="aml_review")return [key,r.requirementResults?.[key]??(r.checks.includes("AML")?"PASS":"REVIEW")];
@@ -872,8 +865,8 @@ function CaseReview({
           </label>
           {decision==="CHANGES_REQUIRED"&&<fieldset className="form-stack kyc-correction-section">
             <legend>{t("Select exactly what the agent must correct", "Select exactly what the agent must correct")}</legend>
-            {[["name","Legal name"],["phone","Mobile number"],["emiratesId","Emirates ID number"],["nationality","Nationality"],["residence","Country of residence"],["dateOfBirth","Date of birth"],["issueDate","ID issue date"],["expiryDate","ID expiry date"],["address","Residential address"],["occupation","Occupation"]].map(([key,label])=>{const id="PROFILE_FIELD:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);e.target.checked?next.add(id):next.delete(id);return next;})}/>{label}</label>;})}
-            {[["front","Front of Emirates ID"],["back","Back of Emirates ID"]].map(([key,label])=>{const id="DOCUMENT_SIDE:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);e.target.checked?next.add(id):next.delete(id);return next;})}/>{label}</label>;})}
+            {[["name","Legal name"],["phone","Mobile number"],["emiratesId","Emirates ID number"],["nationality","Nationality"],["residence","Country of residence"],["dateOfBirth","Date of birth"],["issueDate","ID issue date"],["expiryDate","ID expiry date"],["address","Residential address"],["occupation","Occupation"]].map(([key,label])=>{const id="PROFILE_FIELD:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);if(e.target.checked)next.add(id);else next.delete(id);return next;})}/>{label}</label>;})}
+            {[["front","Front of Emirates ID"],["back","Back of Emirates ID"]].map(([key,label])=>{const id="DOCUMENT_SIDE:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);if(e.target.checked)next.add(id);else next.delete(id);return next;})}/>{label}</label>;})}
             {!corrections.size&&<p className="error">{t("Select at least one field or image side.", "Select at least one field or image side.")}</p>}
           </fieldset>}
           <OperatorField role="compliance" />

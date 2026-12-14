@@ -40,10 +40,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     };
     on<SessionExpired>(
       (event, emit) {
-        if (state.account != null) {
-          emit(SessionState(
-            account: state.account,
-            error: 'Your server session expired. Sign out and sign in again.',
+        if (state.account != null && repository.api.token == null) {
+          emit(const SessionState(
+            error: 'Your server session expired. Sign in again.',
           ));
         }
       },

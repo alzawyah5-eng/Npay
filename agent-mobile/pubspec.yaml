@@ -19,7 +19,9 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   flutter_svg: ^2.6.0
   flutter_secure_storage: ^11.2.0
+  camera: ^0.12.2
 dev_dependencies:
+  file_selector_platform_interface: ^2.7.0
   flutter_test:
     sdk: flutter
   flutter_lints: 6.0.0

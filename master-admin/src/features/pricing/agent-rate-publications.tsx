@@ -8,6 +8,7 @@ import { Grid, Modal } from "../workspace/ui";
 
 type Source = "MANUAL" | "PROVIDER" | "WITHDRAWN";
 type Pair = {
+  baseCurrency: string;
   currency: string;
   publication: {
     revision: number;
@@ -48,6 +49,7 @@ function RateEditor({
     event.preventDefault();
     if (busy) return;
     const body = {
+      baseCurrency: pair.baseCurrency,
       currency: pair.currency,
       expectedRevision: pair.publication?.revision ?? 0,
       source,
@@ -79,7 +81,7 @@ function RateEditor({
   return (
     <Modal
       title={
-        t("Manage agent rate", "إدارة سعر الوكلاء") + " · USD/" + pair.currency
+        t("Manage agent rate", "إدارة سعر الوكلاء") + " · " + pair.baseCurrency + "/" + pair.currency
       }
       close={() => {
         if (!busy) close();
@@ -94,9 +96,9 @@ function RateEditor({
             onChange={(e) => setSource(e.target.value as Source)}
           >
             <option value="MANUAL">{t("Manual rate", "سعر يدوي")}</option>
-            <option value="PROVIDER" disabled={!eligible}>
+            {pair.baseCurrency === "USD" && <option value="PROVIDER" disabled={!eligible}>
               {t("Finxplor provider rate", "سعر مزود فين إكسبلور")}
-            </option>
+            </option>}
             {pair.publication?.active && (
               <option value="WITHDRAWN">
                 {t("Withdraw published rate", "سحب السعر المنشور")}
@@ -104,7 +106,7 @@ function RateEditor({
             )}
           </select>
         </label>
-        {!eligible && (
+        {pair.baseCurrency === "USD" && !eligible && (
           <small>
             {t(
               "Provider publishing requires a fresh observation with a confirmed expiry.",
@@ -115,7 +117,7 @@ function RateEditor({
         )}
         {source === "MANUAL" && (
           <label>
-            {t("Rate per 1 USD", "السعر لكل دولار أمريكي") +
+            {t("Rate per 1 " + pair.baseCurrency, "السعر لكل 1 " + pair.baseCurrency) +
               " (" +
               pair.currency +
               ")"}
@@ -214,7 +216,7 @@ export function AgentRatePublications({
         request.signal,
       );
       if (!request.signal.aborted) {
-        setPairs(data.pairs);
+        setPairs(data.pairs.map(pair => ({...pair, baseCurrency: pair.baseCurrency ?? "USD"})));
         setNow(Date.now());
       }
     } catch (e) {
@@ -241,7 +243,7 @@ export function AgentRatePublications({
     return () => clearTimeout(timer);
   }, [pairs, now]);
   const publications = new Map(
-    pairs.map((pair) => ["USD/" + pair.currency, pair]),
+    pairs.map((pair) => [pair.baseCurrency + "/" + pair.currency, pair]),
   );
   const observations = new Map(
     (monitor?.jobs ?? [])

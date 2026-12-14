@@ -62,6 +62,9 @@ export function useConnected(enabled: boolean, section: Section) {
     enabled && ["overview", "transfers", "pricing", "reconciliation", "reports", "staff"].includes(section),
     revision,
   );
+  const walletDrafts = useAdminRead<{ items: Array<{
+    id: string; agent: string; route: string; amountMinor: string; createdAt: string; status?: string;
+  }> }>("wallet-transfer-drafts", enabled && section === "transfers", revision);
   const agents = directory.value?.agents ?? [];
   const loaded = directory.value !== null;
   const monitor = monitoring.value;
@@ -93,6 +96,7 @@ export function useConnected(enabled: boolean, section: Section) {
   return {
     agents,
     loaded,
+    walletDrafts,
     monitor,
     busy,
     errors,
@@ -209,6 +213,15 @@ export function ConnectedSection({
               )}
             />
           )}
+        </section>
+        <section className="card">
+          <div className="cardhead"><h2>{t("Wallet transfer activity","نشاط تحويلات المحفظة")}</h2></div>
+          {data.walletDrafts.busy ? <SectionLoading /> : data.walletDrafts.failed ?
+            <p role="alert">{t("Could not load wallet transfer activity.","تعذر تحميل المسودات.")}</p> :
+            <Grid label={t("Wallet transfer activity","نشاط تحويلات المحفظة")} headers={[t("Reference","المرجع"),t("Agent","الوكيل"),t("Delivery method","طريقة التسليم"),t("Amount","المبلغ"),t("Status","الحالة"),t("Created","تاريخ الإنشاء")]}
+              rows={(data.walletDrafts.value?.items ?? []).map(row => ({key:row.id, cells:[
+                row.id,row.agent,row.route === "BDT_BKASH" ? "bKash" : "GCash",amount(row.amountMinor),row.status??"DRAFT",stamp(row.createdAt,locale)
+              ]}))} empty={t("No wallet transfer activity.","لا توجد مسودات تحويل.")} />}
         </section>
         <div className="card legacy">
           <FinxplorDrafts />

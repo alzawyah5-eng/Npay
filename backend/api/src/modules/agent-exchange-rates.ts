@@ -3,12 +3,12 @@ import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { sandboxAccount } from "../../../integrations/finxplorconnect/monitor.mjs";
 
-const currencies = ["BDT", "INR", "PKR"];
+const destinations = { USD: ["BDT", "INR", "PKR"], AED: ["BDT", "INR", "PKR", "PHP"] };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const conflict = (message: string) => new HttpException(message, 409);
-const fields = `id,currency,revision,source,trim_scale(rate)::text AS rate,
+const fields = `id,base_currency AS "baseCurrency",currency,revision,source,trim_scale(rate)::text AS rate,
   published_at AS "publishedAt",expires_at AS "expiresAt",expires_at > statement_timestamp() AS active`;
-const latest = `SELECT DISTINCT ON (currency) ${fields} FROM npay_app.agent_exchange_rates ORDER BY currency,revision DESC`;
+const latest = `SELECT DISTINCT ON (base_currency,currency) ${fields} FROM npay_app.agent_exchange_rates ORDER BY base_currency,currency,revision DESC`;
 
 // Start from the latest inquiry, including errors. Never revive an older successful observation.
 const candidates = `SELECT j.subject AS pair,e.id,r.observation_id,trim_scale(r.rate)::text AS rate,
@@ -28,20 +28,23 @@ export async function rateDirectory(
   db: PoolClient,
   admin: boolean,
   freshness: number,
+  baseCurrency = "USD",
 ) {
+  if (baseCurrency !== "USD" && baseCurrency !== "AED")
+    throw new HttpException("Unsupported base currency.", 400);
   const { rows } = await db.query(latest);
-  if (!admin) return { rates: rows.filter((r) => r.active) };
+  if (!admin) return { rates: rows.filter((r) => r.baseCurrency === baseCurrency && r.active) };
   await db.query("SELECT set_config('npay.finxplor_account',$1,true)", [
     sandboxAccount,
   ]);
   const providers = await db.query(candidates, [sandboxAccount, freshness]);
   return {
-    pairs: currencies.map((currency) => ({
-      currency,
-      publication: rows.find((r) => r.currency === currency) ?? null,
-      provider:
-        providers.rows.find((r) => r.pair === "USD/" + currency) ?? null,
-    })),
+    pairs: Object.entries(destinations).flatMap(([baseCurrency, currencies]) =>
+      currencies.map((currency) => ({
+        baseCurrency, currency,
+        publication: rows.find((r) => r.baseCurrency === baseCurrency && r.currency === currency) ?? null,
+        provider: providers.rows.find((r) => r.pair === baseCurrency + "/" + currency) ?? null,
+      }))),
   };
 }
 
@@ -49,10 +52,11 @@ export async function lockRate(
   db: PoolClient,
   currency: string,
   shared = false,
+  baseCurrency = "USD",
 ) {
   const fn = shared ? "pg_advisory_xact_lock_shared" : "pg_advisory_xact_lock";
   await db.query("SELECT " + fn + "(hashtextextended($1,0))", [
-    "npay:agent-rate:USD/" + currency,
+    "npay:agent-rate:" + baseCurrency + "/" + currency,
   ]);
 }
 
@@ -69,11 +73,13 @@ export async function publishRate(
     );
   if (!body || typeof body !== "object" || Array.isArray(body)) throw invalid();
   const input = body as Record<string, unknown>;
-  const { currency, source, expectedRevision, requestId } = input;
-  const allowed = ["currency", "source", "expectedRevision", "requestId"];
+  const { baseCurrency = "USD", currency, source, expectedRevision, requestId } = input;
+  const allowed = ["baseCurrency", "currency", "source", "expectedRevision", "requestId"];
   if (
     typeof currency !== "string" ||
-    !currencies.includes(currency) ||
+    (baseCurrency !== "USD" && baseCurrency !== "AED") ||
+    !destinations[baseCurrency].includes(currency) ||
+    (baseCurrency === "AED" && source === "PROVIDER") ||
     typeof requestId !== "string" ||
     !uuid.test(requestId) ||
     typeof expectedRevision !== "number" ||
@@ -122,7 +128,7 @@ export async function publishRate(
     .update(
       JSON.stringify([
         actor,
-        currency,
+        baseCurrency === "USD" ? currency : baseCurrency + "/" + currency,
         source,
         expectedRevision,
         manual,
@@ -131,7 +137,7 @@ export async function publishRate(
       ]),
     )
     .digest();
-  await lockRate(db, currency);
+  await lockRate(db, currency, false, baseCurrency);
   const previous = await db.query(
     `SELECT ${fields},request_digest FROM npay_app.agent_exchange_rates WHERE id=$1`,
     [requestId],
@@ -145,8 +151,8 @@ export async function publishRate(
     return result;
   }
   const current = await db.query(
-    "SELECT revision,source FROM npay_app.agent_exchange_rates WHERE currency=$1 ORDER BY revision DESC LIMIT 1",
-    [currency],
+    "SELECT revision,source FROM npay_app.agent_exchange_rates WHERE base_currency=$2 AND currency=$1 ORDER BY revision DESC LIMIT 1",
+    [currency, baseCurrency],
   );
   if ((current.rows[0]?.revision ?? 0) !== expectedRevision)
     throw conflict(
@@ -162,8 +168,8 @@ export async function publishRate(
       rows: [published],
     } = await db.query(
       `INSERT INTO npay_app.agent_exchange_rates
-      (id,currency,revision,source,rate,publisher_id,expires_at,request_digest)
-      VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $7::integer>0 THEN statement_timestamp()+$7::int*interval '1 minute' END,$8)
+      (id,currency,revision,source,rate,publisher_id,expires_at,request_digest,base_currency)
+      VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $7::integer>0 THEN statement_timestamp()+$7::int*interval '1 minute' END,$8,$9)
       RETURNING ${fields}`,
       [
         requestId,
@@ -174,6 +180,7 @@ export async function publishRate(
         actor,
         minutes,
         digest,
+        baseCurrency,
       ],
     );
     return published;
@@ -217,7 +224,7 @@ export async function currentAgentPrice(
     rows: [row],
   } = await db.query(
     `SELECT id,source,rate,revision,"expiresAt",round($2::numeric * rate::numeric)::text AS amount
-    FROM (${latest}) prices WHERE currency=$1 AND active`,
+    FROM (${latest}) prices WHERE "baseCurrency"='USD' AND currency=$1 AND active`,
     [currency, minor],
   );
   if (expected !== undefined && (row?.id ?? null) !== expected)

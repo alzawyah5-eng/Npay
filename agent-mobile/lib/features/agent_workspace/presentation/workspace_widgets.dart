@@ -51,12 +51,14 @@ class RecordPanel extends StatelessWidget {
     this.subtitle,
     this.subtitleColor,
     this.action,
+    this.trailing,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
   final VoidCallback? action;
+  final Widget? trailing;
   @override
   Widget build(BuildContext c) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
@@ -72,7 +74,9 @@ class RecordPanel extends StatelessWidget {
         subtitle: subtitle == null
             ? null
             : Text(subtitle!, style: TextStyle(color: subtitleColor)),
-        trailing: action == null ? null : const Icon(Icons.chevron_right),
+        trailing:
+            trailing ??
+            (action == null ? null : const Icon(Icons.chevron_right)),
         onTap: action,
       ),
     ),
