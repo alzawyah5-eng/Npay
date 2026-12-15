@@ -30,24 +30,25 @@ Rules:
 Resources:
   Network:
     Type: AWS::EC2::VPC
-    Properties: {CidrBlock: 10.84.0.0/16, EnableDnsHostnames: true, EnableDnsSupport: true}
+    Properties: {CidrBlock: 10.84.0.0/16, EnableDnsHostnames: true, EnableDnsSupport: true, Tags: [{Key: NpayEnvironment, Value: staging}]}
   InternetGateway:
     Type: AWS::EC2::InternetGateway
+    Properties: {Tags: [{Key: NpayEnvironment, Value: staging}]}
   Attachment:
     Type: AWS::EC2::VPCGatewayAttachment
     Properties: {VpcId: !Ref Network, InternetGatewayId: !Ref InternetGateway}
   WebSubnet:
     Type: AWS::EC2::Subnet
-    Properties: {VpcId: !Ref Network, CidrBlock: 10.84.1.0/24, AvailabilityZone: !Ref AppAz}
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.84.1.0/24, AvailabilityZone: !Ref AppAz, Tags: [{Key: NpayEnvironment, Value: staging}]}
   DataA:
     Type: AWS::EC2::Subnet
-    Properties: {VpcId: !Ref Network, CidrBlock: 10.84.10.0/24, AvailabilityZone: !Ref AppAz}
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.84.10.0/24, AvailabilityZone: !Ref AppAz, Tags: [{Key: NpayEnvironment, Value: staging}]}
   DataB:
     Type: AWS::EC2::Subnet
-    Properties: {VpcId: !Ref Network, CidrBlock: 10.84.11.0/24, AvailabilityZone: !Ref SecondDbAz}
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.84.11.0/24, AvailabilityZone: !Ref SecondDbAz, Tags: [{Key: NpayEnvironment, Value: staging}]}
   PublicRoutes:
     Type: AWS::EC2::RouteTable
-    Properties: {VpcId: !Ref Network}
+    Properties: {VpcId: !Ref Network, Tags: [{Key: NpayEnvironment, Value: staging}]}
   InternetRoute:
     Type: AWS::EC2::Route
     DependsOn: Attachment
@@ -60,6 +61,7 @@ Resources:
     Properties:
       GroupDescription: Npay HTTPS and ACME
       VpcId: !Ref Network
+      Tags: [{Key: NpayEnvironment, Value: staging}]
       SecurityGroupIngress:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref OperatorIPv4}
         - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref OperatorIPv4}
@@ -70,6 +72,7 @@ Resources:
     Properties:
       GroupDescription: PostgreSQL only from Npay EC2
       VpcId: !Ref Network
+      Tags: [{Key: NpayEnvironment, Value: staging}]
       SecurityGroupIngress:
         - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WebSecurity}
       # Suppress EC2's allow-all default. Established inbound sessions receive stateful replies.
@@ -128,6 +131,9 @@ Resources:
   HostSettings:
     Type: AWS::EC2::LaunchTemplate
     Properties:
+      TagSpecifications:
+        - ResourceType: launch-template
+          Tags: [{Key: NpayEnvironment, Value: staging}]
       LaunchTemplateName: npay-staging-host
       LaunchTemplateData:
         CreditSpecification: {CpuCredits: standard}
@@ -145,11 +151,12 @@ Resources:
       BlockDeviceMappings:
         - DeviceName: /dev/sda1
           Ebs: {VolumeSize: 24, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
-      Tags: [{Key: Name, Value: npay-staging}]
+      PropagateTagsToVolumeOnCreation: true
+      Tags: [{Key: Name, Value: npay-staging}, {Key: NpayEnvironment, Value: staging}]
   PublicAddress:
     Type: AWS::EC2::EIP
     DependsOn: Attachment
-    Properties: {Domain: vpc, InstanceId: !Ref Host}
+    Properties: {Domain: vpc, InstanceId: !Ref Host, Tags: [{Key: NpayEnvironment, Value: staging}]}
 Outputs:
   RdsHost: {Value: !GetAtt Database.Endpoint.Address}
   InstanceId: {Value: !Ref Host}
