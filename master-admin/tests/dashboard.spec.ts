@@ -86,8 +86,21 @@ test('Add agent opens in a populated directory and preserves both agents after a
   }
   await pickDate('Emirates ID expiry date');
   await next.click();
+  await dialog.getByLabel('Company / shop name').fill('Temporary company');
+  // A draft written by the previous release must also be removed on refresh.
+  await page.evaluate(() => sessionStorage.setItem('npay.agent-onboarding.v1', JSON.stringify({owner:'admin',step:1})));
   await page.reload();
-  await expect(dialog.getByText('Step 2 of 4')).toBeVisible();
+  await expect(add).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('npay.agent-onboarding.v1'))).toBeNull();
+  await add.click();
+  await expect(dialog.getByText('Step 1 of 4')).toBeVisible();
+  for(const label of Object.keys(fields)) await expect(dialog.getByLabel(label,{exact:true})).toHaveValue('');
+  await expect(dialog.locator('input[name=idExpiry]')).toHaveValue('');
+  await expect(dialog.locator('input[name=company]')).toHaveValue('');
+  for(const [label,value] of Object.entries(fields))await dialog.getByLabel(label,{exact:true}).fill(value);
+  await pickDate('Emirates ID expiry date');
+  await next.click();
   await dialog.getByRole('button',{name:'Back'}).click();
   await expect(dialog.getByLabel('Full name')).toHaveValue('TEST AGENT');
   await expect(dialog.getByLabel('Email address')).toHaveValue('agent@example.invalid');
@@ -103,13 +116,6 @@ test('Add agent opens in a populated directory and preserves both agents after a
   await dialog.getByRole('button',{name:'Back'}).click();
   await next.click();
   await expect(dialog.getByText('agent@example.invalid',{exact:true})).toBeVisible();
-  await dialog.getByLabel('Agent password').fill('test app password');
-  await page.reload();
-  await expect(dialog.getByText('Step 3 of 4')).toBeVisible();
-  await expect(dialog.locator('input[name="password"]')).toHaveValue('');
-  for(const label of ['Emirates ID front','Emirates ID back','Trade license','Signed agent agreement'])
-    await dialog.getByLabel(label,{exact:true}).setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-test')});
-  await next.click();
   await dialog.getByLabel('Agent password').fill('test app password');
   await dialog.getByRole('button',{name:'Add agent',exact:true}).click();
   await expect(dialog).toHaveCount(0);

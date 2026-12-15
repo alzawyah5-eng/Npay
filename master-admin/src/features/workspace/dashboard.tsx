@@ -1,5 +1,4 @@
 "use client";
-import { clearAgentDraft } from "../agents/onboarding-draft";
 import { NpayLoader } from "./npay-loader";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
@@ -139,21 +138,20 @@ function Dashboard() {
     [loading, wait] = useState(true),
     [error, fail] = useState("");
   useEffect(() => {
+    // Remove drafts left in this tab by earlier dashboard releases.
+    try { sessionStorage.removeItem("npay.agent-onboarding.v1"); } catch { /* Storage can be disabled. */ }
     const c = new AbortController();
     adminRequest<Account>("me", undefined, c.signal)
       .then((a) => {
         if (!c.signal.aborted && a.role === "admin") setActor(a);
       })
       .catch((e) => {
-        if (c.signal.aborted) return;
-        if (e.status === 401) clearAgentDraft();
-        else fail(e.message);
+        if (!c.signal.aborted && e.status !== 401) fail(e.message);
       })
       .finally(() => {
         if (!c.signal.aborted) wait(false);
       });
     function expired() {
-      clearAgentDraft();
       setActor(null);
       fail("Your session expired. Sign in again.");
     }
@@ -168,7 +166,6 @@ function Dashboard() {
     return (
       <Login
         login={(a) => {
-          clearAgentDraft();
           fail("");
           setActor(a);
         }}
@@ -183,7 +180,6 @@ function Dashboard() {
       actor={actor}
       exit={async () => {
         await adminRequest("logout", {});
-        clearAgentDraft();
         setActor(null);
         fail("");
         history.replaceState(null, "", location.pathname);

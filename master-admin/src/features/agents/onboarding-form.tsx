@@ -5,13 +5,6 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Account, adminRequest } from "../accounts/api";
 import { DateWheelField } from "../workspace/date-wheel-field";
 
-import {
-  type AgentDraft,
-  type AgentField,
-  emptyFields,
-  saveAgentDraft,
-} from "./onboarding-draft";
-
 const steps = [
   "Personal information",
   "Business information",
@@ -36,14 +29,10 @@ function fileContent(file: File): Promise<string> {
 }
 
 type Props = {
-  owner: string;
-  initialDraft: AgentDraft;
   onCreated: (agent: Account) => void;
   onDismiss: () => void;
 };
 export function OnboardingForm({
-  owner,
-  initialDraft,
   onCreated,
   onDismiss,
 }: Props) {
@@ -51,35 +40,17 @@ export function OnboardingForm({
   const labelFor = (text: string) => translated(text, locale);
   const dialog = useRef<HTMLDialogElement>(null);
   const stepTitle = useRef<HTMLHeadingElement>(null);
-  const [draft, setDraft] = useState(initialDraft);
-  const current = useRef(initialDraft);
-  const { fields, step } = draft;
+  const [step, setStep] = useState(0);
+  const [email, setEmail] = useState("");
+  const [idExpiry, setIdExpiry] = useState("");
+  const [licenseExpiry, setLicenseExpiry] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  function update(next: AgentDraft) {
-    current.current = next;
-    setDraft(next);
-    saveAgentDraft(owner, next);
-  }
-  function setStep(step: number) {
-    update({ ...current.current, step });
-  }
-  function changeField(key: AgentField, value: string) {
-    update({
-      ...current.current,
-      fields: { ...current.current.fields, [key]: value },
-    });
-  }
   function edit(input: EventTarget | null) {
-    if (
-      !(input instanceof HTMLInputElement) ||
-      !Object.hasOwn(emptyFields, input.name)
-    )
-      return;
-    const key = input.name as AgentField;
+    if (!(input instanceof HTMLInputElement) || !["email", "text"].includes(input.type)) return;
     const normalize = (text: string) =>
-      key === "email" ? text.toLowerCase() : text.toUpperCase();
+      input.type === "email" ? text.toLowerCase() : text.toUpperCase();
     const before = input.value;
     const value = normalize(before);
     if (value !== before) {
@@ -93,7 +64,7 @@ export function OnboardingForm({
         );
       }
     }
-    changeField(key, value);
+    if (input.type === "email") setEmail(value);
   }
   const saving = useRef(false);
   const last = step === steps.length - 1;
@@ -115,11 +86,7 @@ export function OnboardingForm({
     for (const input of form.querySelectorAll<HTMLInputElement>(
       "fieldset:not([hidden]) input",
     )) {
-      if (
-        Object.hasOwn(emptyFields, input.name) &&
-        input.value !== current.current.fields[input.name as AgentField]
-      )
-        edit(input);
+      edit(input);
       const value = input.value.trim();
       input.setCustomValidity("");
       if (input.type === "hidden" && input.required && !value) {
@@ -235,7 +202,7 @@ export function OnboardingForm({
             {labelFor("Full name")}
             <input
               name="name"
-              defaultValue={initialDraft.fields.name}
+
               required
               maxLength={100}
             />
@@ -244,7 +211,7 @@ export function OnboardingForm({
             {labelFor("Email address")}
             <input
               name="email"
-              defaultValue={initialDraft.fields.email}
+
               type="email"
               required
               maxLength={254}
@@ -254,7 +221,7 @@ export function OnboardingForm({
             {labelFor("Mobile number")}
             <input
               name="mobile"
-              defaultValue={initialDraft.fields.mobile}
+
               type="tel"
               required
               maxLength={32}
@@ -264,7 +231,7 @@ export function OnboardingForm({
             {labelFor("Nationality")}
             <input
               name="nationality"
-              defaultValue={initialDraft.fields.nationality}
+
               required
               maxLength={100}
             />
@@ -273,7 +240,7 @@ export function OnboardingForm({
             {labelFor("Emirates ID number")}
             <input
               name="emiratesId"
-              defaultValue={initialDraft.fields.emiratesId}
+
               required
               maxLength={24}
               placeholder="784-0000-0000000-0"
@@ -283,8 +250,8 @@ export function OnboardingForm({
             {labelFor("Emirates ID expiry date")}
             <DateWheelField
               name="idExpiry"
-              value={fields.idExpiry}
-              onChange={(v) => changeField("idExpiry", v)}
+              value={idExpiry}
+              onChange={setIdExpiry}
               required
               ariaLabel={labelFor("Emirates ID expiry date")}
             />
@@ -293,7 +260,7 @@ export function OnboardingForm({
             {labelFor("Address")}
             <input
               name="address"
-              defaultValue={initialDraft.fields.address}
+
               required
               maxLength={500}
             />
@@ -304,7 +271,7 @@ export function OnboardingForm({
             {labelFor("Company / shop name")}
             <input
               name="company"
-              defaultValue={initialDraft.fields.company}
+
               required
               maxLength={200}
             />
@@ -313,7 +280,7 @@ export function OnboardingForm({
             {labelFor("Trade license number")}
             <input
               name="licenseNumber"
-              defaultValue={initialDraft.fields.licenseNumber}
+
               required
               maxLength={100}
             />
@@ -322,8 +289,8 @@ export function OnboardingForm({
             {labelFor("Trade license expiry date")}
             <DateWheelField
               name="licenseExpiry"
-              value={fields.licenseExpiry}
-              onChange={(v) => changeField("licenseExpiry", v)}
+              value={licenseExpiry}
+              onChange={setLicenseExpiry}
               required
               ariaLabel={labelFor("Trade license expiry date")}
             />
@@ -332,21 +299,13 @@ export function OnboardingForm({
             {labelFor("Business address")}
             <input
               name="businessAddress"
-              defaultValue={initialDraft.fields.businessAddress}
+
               required
               maxLength={500}
             />
           </label>
         </fieldset>
         <fieldset hidden={step !== 2} aria-label={steps[2]}>
-          {initialDraft.step === 2 && (
-            <p className="hint">
-              {t(
-                "Your details were restored. Select the documents again to continue.",
-                "تمت استعادة التفاصيل. اختر المستندات مرة أخرى للمتابعة.",
-              )}
-            </p>
-          )}
           <p className="hint">
             {t(
               "PDF, JPEG or PNG. Up to 2 MiB per file.",
@@ -368,7 +327,7 @@ export function OnboardingForm({
         <fieldset hidden={!last} aria-label={steps[3]}>
           <p className="hint">
             {t("Mobile sign-in email", "البريد لتسجيل الدخول إلى الهاتف")}:{" "}
-            <strong>{fields.email}</strong>
+            <strong>{email}</strong>
           </p>
           <label>
             {labelFor("Agent password")}
