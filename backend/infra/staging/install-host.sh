@@ -35,3 +35,8 @@ systemctl enable --now npay-api npay-worker npay-web
 systemctl enable --now nginx
 systemctl reload nginx
 /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c "file:$src/cloudwatch.json"
+for unit in npay-secrets npay-api npay-worker npay-web nginx amazon-cloudwatch-agent; do
+  systemctl is-active --quiet "$unit"
+done
+curl --fail --silent --show-error --retry 10 --retry-connrefused \
+  --retry-delay 1 http://127.0.0.1:4100/v1/health >/dev/null

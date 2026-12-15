@@ -5,12 +5,21 @@ import {accountInput,hashPassword} from './accounts.mjs';
 
 const files = new URL(import.meta.url.includes('/dist/database/')?'../../database/accounts/':'./accounts/',import.meta.url);
 const sha = data=>createHash('sha256').update(data).digest('hex');
+// The first hosted bootstrap read one CRLF line from each of these two Windows
+// files. Both SQL bodies were applied verbatim. Pin both complete byte hashes
+// so validation on Linux preserves the original ledger and detects SQL edits.
+const firstBootstrap = new Map([
+  ['001_accounts.sql', ['ec16e4c7d3c0fe2d4bc48b8121a539c624bdc2fe6a25cd3989f88e8895bc43ad',
+                        'b5d04a23c2e0b7ad106c5b05549adf070046a49375885e8af545c9a6bcdd216d']],
+  ['002_agent_onboarding.sql', ['0e6ed7d081d4fb22d9f48d1727626c6894f2a93e672dd780f4bb79ac650e9ee2',
+                                '4f935458fe72ac69e8d658bb235365f8a024264713e767c047fa181282f5260d']],
+]);
 export async function stagingPlan() {
   const plan=[];
   for(const [index,name] of (await readdir(files)).filter(n=>n.endsWith('.sql')).sort().entries()){
     if(!name.startsWith(String(index+1).padStart(3,'0')+'_'))throw Error('Invalid account migration sequence');
-    const data=await readFile(new URL(name,files));
-    const sql=data.toString('utf8').replace(/current_database\(\)\s*<>\s*'npay_local' OR current_user\s*<>\s*'npay_accounts'/g,
+    const data=(await readFile(new URL(name,files),'utf8')).replaceAll('\r\n','\n');
+    const sql=data.replace(/current_database\(\)\s*<>\s*'npay_local' OR current_user\s*<>\s*'npay_accounts'/g,
       "current_database()<>'npay_staging' OR current_user<>'npay_app_owner'");
     plan.push({kind:'accounts',name,source:sha(data),sql,rendered:sha(sql)});
   }
@@ -29,7 +38,11 @@ async function installed(client,plan) {
     const expected=plan.filter(f=>f.kind===kind);
     for(const [i,row] of rows.filter(r=>r.kind===kind).entries()){
       const f=expected[i];
-      if(!f||row.name!==f.name||row.source!==f.source||row.rendered!==f.rendered)throw Error('Staging migration history mismatch');
+      if(!f || row.name!==f.name)throw Error('Staging migration sequence mismatch');
+      if(row.source===f.source && row.rendered===f.rendered)continue;
+      const pinned=kind==='accounts' && firstBootstrap.get(f.name);
+      if(!pinned || f.source!==pinned[0] || f.rendered!==pinned[0] ||
+         row.source!==pinned[1] || row.rendered!==pinned[1])throw Error('Staging migration history mismatch: '+row.name);
     }
   }
   return new Set(rows.map(r=>r.kind+'/'+r.name));
