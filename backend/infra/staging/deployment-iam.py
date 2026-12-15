@@ -61,9 +61,13 @@ def documents():
               "ec2:DescribeSecurityGroupRules ec2:DescribeLaunchTemplates ec2:DescribeLaunchTemplateVersions "
               "ec2:DescribeInstances ec2:DescribeInstanceAttribute ec2:DescribeInstanceStatus ec2:DescribeImages "
               "ec2:DescribeAddresses ec2:DescribeVolumes ec2:DescribeTags ec2:DescribeNetworkInterfaces "
-              "ec2:DescribeInstanceCreditSpecifications", "*"),
+              "ec2:DescribeInstanceCreditSpecifications ec2:DescribeIamInstanceProfileAssociations "
+              "ec2:DescribeAccountAttributes ec2:DescribeNetworkAcls ec2:DescribeVpcEncryptionControls", "*"),
         allow("iam:PassRole", role(HOST), {"StringEquals": {"iam:PassedToService": "ec2.amazonaws.com"}}),
         allow("iam:GetInstanceProfile", IAM + "instance-profile" + PATH + HOST),
+        allow("iam:CreateServiceLinkedRole", IAM + "role/aws-service-role/rds.amazonaws.com/AWSServiceRoleForRDS",
+              {"StringEquals": {"iam:AWSServiceName": "rds.amazonaws.com"}}),
+        allow("iam:GetRole", IAM + "role/aws-service-role/rds.amazonaws.com/AWSServiceRoleForRDS"),
     ]
     for resource, noun in network:
         execution.extend([allow("ec2:Create" + resource, EC2 + noun + "/*", creating),
@@ -73,7 +77,8 @@ def documents():
               EC2 + "vpc/*", project),
         allow("ec2:AttachInternetGateway ec2:DetachInternetGateway",
               [EC2 + "vpc/*", EC2 + "internet-gateway/*"], project),
-        allow("ec2:AssociateRouteTable ec2:DisassociateRouteTable ec2:CreateRoute ec2:DeleteRoute",
+        allow("ec2:ModifySubnetAttribute", EC2 + "subnet/*", project),
+        allow("ec2:AssociateRouteTable ec2:DisassociateRouteTable ec2:ReplaceRouteTableAssociation ec2:CreateRoute ec2:DeleteRoute",
               [EC2 + "route-table/*", EC2 + "subnet/*"], project),
         allow("ec2:AuthorizeSecurityGroupIngress ec2:RevokeSecurityGroupIngress ec2:AuthorizeSecurityGroupEgress "
               "ec2:RevokeSecurityGroupEgress", EC2 + "security-group/*", project),
@@ -91,7 +96,8 @@ def documents():
         allow("ec2:AssociateAddress ec2:DisassociateAddress ec2:ReleaseAddress",
               [EC2 + n + "/*" for n in ("elastic-ip", "instance")], project),
         allow("rds:DescribeDBInstances rds:DescribeDBSubnetGroups rds:DescribeDBParameterGroups "
-              "rds:DescribeDBParameters rds:DescribeDBSnapshots", "*"),
+              "rds:DescribeDBParameters rds:DescribeDBSnapshots rds:DescribeEngineDefaultParameters "
+              "rds:DescribeDBInstanceAutomatedBackups rds:DescribeEvents", "*"),
         allow("rds:CreateDBInstance rds:DeleteDBInstance rds:CreateDBSubnetGroup rds:DeleteDBSubnetGroup "
               "rds:CreateDBParameterGroup rds:DeleteDBParameterGroup rds:ModifyDBParameterGroup "
               "rds:ListTagsForResource rds:AddTagsToResource rds:RemoveTagsFromResource rds:CreateDBSnapshot",
@@ -101,13 +107,21 @@ def documents():
               "secretsmanager:DescribeSecret secretsmanager:UntagResource", services),
         allow("secretsmanager:CreateSecret secretsmanager:TagResource",
               SECRET + "rds!db-*", {"ForAnyValue:StringEquals": {"aws:CalledVia": "rds.amazonaws.com"}}),
+        allow("kms:DescribeKey", f"arn:aws:kms:{REGION}:{ACCOUNT}:key/*",
+              {"ForAnyValue:StringEquals": {"kms:ResourceAliases": ["alias/aws/rds", "alias/aws/secretsmanager"]}}),
+        allow("kms:CreateGrant", f"arn:aws:kms:{REGION}:{ACCOUNT}:key/*", {
+            "Bool": {"kms:GrantIsForAWSResource": "true"},
+            "StringEquals": {"kms:ViaService": [f"rds.{REGION}.amazonaws.com", f"secretsmanager.{REGION}.amazonaws.com"]},
+            "ForAnyValue:StringEquals": {"kms:ResourceAliases": ["alias/aws/rds", "alias/aws/secretsmanager"]}}),
         allow("logs:DescribeLogGroups", "*"),
         allow("logs:CreateLogGroup logs:DeleteLogGroup logs:PutRetentionPolicy logs:TagResource "
               "logs:ListTagsForResource logs:UntagResource", [LOG, LOG + ":*"]),
     ]
-    for entry in execution + runtime:
-        if not entry["Action"][0].startswith("iam:"):
-            entry.setdefault("Condition", {}).setdefault("StringEquals", {})["aws:RequestedRegion"] = REGION
+    for statements in (execution, runtime):
+        services_in_policy = sorted({action.split(":")[0] + ":*" for entry in statements
+                                     for action in entry["Action"] if not action.startswith("iam:")})
+        statements.append({"Effect": "Deny", "Action": services_in_policy, "Resource": "*",
+                           "Condition": {"StringNotEquals": {"aws:RequestedRegion": REGION}}})
     deployment = [
         allow("cloudformation:CreateChangeSet", CF + "stack/" + STACK + "/*",
               {"StringEquals": {"cloudformation:RoleArn": role(EXEC)},
