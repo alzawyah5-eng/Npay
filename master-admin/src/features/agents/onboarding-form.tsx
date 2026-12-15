@@ -4,6 +4,7 @@ import { translated } from "../workspace/labels";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Account, adminRequest } from "../accounts/api";
 import { DateWheelField } from "../workspace/date-wheel-field";
+import { DocumentUploads, documentFields, type DocumentKey } from "./document-uploads";
 
 const steps = [
   "Personal information",
@@ -11,12 +12,6 @@ const steps = [
   "Document uploads",
   "Mobile sign-in",
 ];
-const documentFields = {
-  idFront: "Emirates ID front",
-  idBack: "Emirates ID back",
-  tradeLicense: "Trade license",
-  agreement: "Signed agent agreement",
-};
 
 function fileContent(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -41,6 +36,7 @@ export function OnboardingForm({
   const dialog = useRef<HTMLDialogElement>(null);
   const stepTitle = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(0);
+  const [activeDocument, setActiveDocument] = useState<DocumentKey>("idFront");
   const [email, setEmail] = useState("");
   const [idExpiry, setIdExpiry] = useState("");
   const [licenseExpiry, setLicenseExpiry] = useState("");
@@ -120,19 +116,18 @@ export function OnboardingForm({
       ) {
         input.setCustomValidity("Enter a valid mobile number.");
       }
-      if (!input.reportValidity()) return;
       if (input.type === "file") {
-        const file = input.files?.[0];
-        if (!file || !file.size || file.size > 2 * 1024 * 1024) {
-          setError(
-            "Choose a non-empty file of up to 2 MiB for " +
-              documentFields[input.name as keyof typeof documentFields] +
-              ".",
-          );
-          input.focus();
+        if (!input.files?.length) {
+          const key = input.name as DocumentKey;
+          setActiveDocument(key);
+          const label = labelFor(documentFields[key]);
+          setError(t("Choose a file for " + label + ".", "اختر ملفاً لـ" + label + "."));
+          requestAnimationFrame(() => form.querySelector<HTMLButtonElement>(".attachment-empty")?.focus());
           return;
         }
+        continue;
       }
+      if (!input.reportValidity()) return;
     }
     if (!last) {
       setStep(step + 1);
@@ -306,23 +301,7 @@ export function OnboardingForm({
           </label>
         </fieldset>
         <fieldset hidden={step !== 2} aria-label={steps[2]}>
-          <p className="hint">
-            {t(
-              "PDF, JPEG or PNG. Up to 2 MiB per file.",
-              "PDF أو JPEG أو PNG. الحد لكل ملف ٢ ميبيبايت.",
-            )}
-          </p>
-          {Object.entries(documentFields).map(([key, label]) => (
-            <label key={key}>
-              {labelFor(label)}
-              <input
-                type="file"
-                name={key}
-                accept=".pdf,.jpg,.jpeg,.png"
-                required
-              />
-            </label>
-          ))}
+          <DocumentUploads active={activeDocument} select={setActiveDocument} report={setError} />
         </fieldset>
         <fieldset hidden={!last} aria-label={steps[3]}>
           <p className="hint">

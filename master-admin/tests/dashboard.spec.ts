@@ -37,6 +37,11 @@ test('Add agent opens in a populated directory and preserves both agents after a
   const existing={id:'existing',name:'Existing Agent',email:'existing@example.invalid',role:'agent'};
   let saved:{id:string;name:string;email:string;role:string}|null=null;
   let posts=0;
+  const fixture = await page.context().newPage();
+  await fixture.setContent('<p>Attachment preview test</p><p style="break-before:page">Second page</p>');
+  const pdf = await fixture.pdf();
+  const png = await fixture.screenshot({clip:{x:0,y:0,width:180,height:50}});
+  await fixture.close();
   await page.route('**/v1/admin/agent-support',r=>r.fulfill({json:{items:[]}}));
   await page.route('**/v1/admin/agent-access/recovery',r=>r.fulfill({json:{items:[]}}));
   await page.route('**/v1/admin/finxplor/drafts/monitoring',r=>r.fulfill({json:{environment:'sandbox',executionEnabled:false,jobs:[],audit:[],transfers:[]}}));
@@ -52,7 +57,8 @@ test('Add agent opens in a populated directory and preserves both agents after a
       expect(body.licenseNumber).toBe('TEST');
       expect(body.password).toBe('test app password');
       expect(Object.keys(body.documents).sort()).toEqual(['agreement','idBack','idFront','tradeLicense']);
-      expect(Object.values(body.documents).every(value=>value===Buffer.from('%PDF-test').toString('base64'))).toBeTruthy();
+      expect(body.documents.idFront).toBe(png.toString('base64'));
+      for(const key of ['idBack','tradeLicense','agreement'])expect(body.documents[key]).toBe(pdf.toString('base64'));
       saved={id:'agent',name:body.name,email:body.email,role:'agent'};
     }
     await route.fulfill({json:{agent:saved}});
@@ -110,8 +116,33 @@ test('Add agent opens in a populated directory and preserves both agents after a
     await dialog.getByLabel(label,{exact:true}).fill(value);
   await pickDate('Trade license expiry date');
   await next.click();
-  for(const label of ['Emirates ID front','Emirates ID back','Trade license','Signed agent agreement'])
-    await dialog.getByLabel(label,{exact:true}).setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-test')});
+  await dialog.getByRole('button',{name:'Agreement',exact:true}).click();
+  await next.click();
+  await expect(dialog.getByRole('button',{name:'ID front',exact:true})).toHaveAttribute('aria-pressed','true');
+  const front = dialog.locator('input[name=idFront]');
+  await front.setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('test')});
+  await expect(dialog.getByRole('alert')).toContainText('PDF, JPEG or PNG');
+  await front.setInputFiles({name:'front.png',mimeType:'image/png',buffer:png});
+  await expect(dialog.getByRole('img',{name:'Emirates ID front'})).toBeVisible();
+  await expect.poll(()=>dialog.locator('.attachment-preview img').evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(180);
+  await dialog.getByRole('button',{name:'Next document'}).click();
+  await dialog.locator('input[name=idBack]').setInputFiles({name:'back.pdf',mimeType:'application/pdf',buffer:pdf});
+  await expect(dialog.locator('.attachment-preview canvas')).toBeVisible();
+  await dialog.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(dialog.getByText('Page 2 of 2')).toBeVisible();
+  await dialog.getByRole('button',{name:'Previous document'}).click();
+  await expect(dialog.getByText('front.png')).toBeVisible();
+  const chooser=page.waitForEvent('filechooser');
+  await dialog.getByRole('button',{name:'Replace',exact:true}).click();
+  await (await chooser).setFiles({name:'updated.png',mimeType:'image/png',buffer:png});
+  await expect(dialog.getByText('updated.png')).toBeVisible();
+  for(const [key,tab] of [['tradeLicense','License'],['agreement','Agreement']]){
+    await dialog.getByRole('button',{name:tab,exact:true}).click();
+    await dialog.locator('input[name='+key+']').setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:pdf});
+  }
+  await expect(dialog.getByText('4 of 4 attached')).toBeVisible();
+  await page.setViewportSize({width:375,height:740});
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await next.click();
   await dialog.getByRole('button',{name:'Back'}).click();
   await next.click();

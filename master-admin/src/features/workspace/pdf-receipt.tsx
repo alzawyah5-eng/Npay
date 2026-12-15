@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useLanguage } from "./language";
 
-export function PdfReceipt({ file, onReady, onError }: {
-  file: Blob; onReady: () => void; onError: () => void;
+export function PdfReceipt({ file, label, onReady, onError }: {
+  file: Blob; label?: string; onReady: () => void; onError: () => void;
 }) {
   const { t } = useLanguage();
   const surface = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export function PdfReceipt({ file, onReady, onError }: {
 
   return <>
     <div className="receipt-sheet" ref={surface} role="img"
-      aria-label={t("Receipt page " + pageNumber, "صفحة الإيصال " + pageNumber)} />
+      aria-label={label ? label + " · " + t("Page " + pageNumber, "صفحة " + pageNumber) : t("Receipt page " + pageNumber, "صفحة الإيصال " + pageNumber)} />
     {visiblePage !== pageNumber && <small role="status">{<NpayLoader compact label={t("Opening page…", "جارٍ فتح الصفحة…")} />}</small>}
     {pdf && pdf.numPages > 1 && <div className="receipt-pages">
       <button type="button" disabled={pageNumber === 1} onClick={() => setPageNumber(n => n - 1)}>{t("Previous", "السابق")}</button>
