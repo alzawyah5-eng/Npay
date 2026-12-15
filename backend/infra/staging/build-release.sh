@@ -18,7 +18,7 @@ git archive "$commit" backend master-admin | tar -x -C "$work"
 (
   cd "$work/master-admin"
   npm ci --include=dev
-  NPAY_SAME_ORIGIN_PROXY=true npm run build
+  NEXT_PUBLIC_NPAY_STAGING=true NPAY_SAME_ORIGIN_PROXY=true npm run build
 )
 if [[ ${NPAY_TEST_RELEASE:-0} == 1 ]]; then
   (cd "$work/master-admin" && npm exec -- playwright install --with-deps chromium)
@@ -32,7 +32,7 @@ tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owne
   --exclude='*/.next/cache' --exclude='*/.next/diagnostics' --exclude='*/.next/trace*' \
   --exclude='*.bak' --exclude='*.backup' \
   -czf "$output" RELEASE_COMMIT backend/{dist,node_modules,package.json,api/package.json,worker/package.json} \
-  backend/database/*.mjs backend/database/accounts/[0-9]*.sql backend/database/dedicated/[0-9]*.sql \
+  backend/database/*.mjs backend/database/fixtures backend/database/accounts/[0-9]*.sql backend/database/dedicated/[0-9]*.sql \
   backend/database/dedicated/manifest.json backend/scripts/staging \
   backend/scripts/local/{bootstrap-dedicated,dedicated-container}.mjs backend/infra/staging \
   master-admin/{.next,node_modules,public,package.json,next.config.mjs}

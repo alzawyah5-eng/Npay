@@ -1,5 +1,6 @@
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
+import {applyStagingWorkflows,seedStagingWalletPool} from './staging-workflows.mjs';
 import {readPlan} from './migrations.mjs';
 import {accountInput,hashPassword} from './accounts.mjs';
 
@@ -54,6 +55,11 @@ export async function assertStagingReady(pool) {
   const plan=await stagingPlan();
   if((await installed(pool,plan)).size!==plan.length)throw Error('Staging migrations pending');
   if(!(await pool.query("SELECT 1 FROM npay_app.accounts WHERE role='admin'")).rowCount)throw Error('Staging admin initialization pending');
+  const {rows:[capabilities]}=await pool.query(`SELECT bool_and(coalesce(has_function_privilege('npay_accounts',to_regprocedure(signature),'EXECUTE'),false)) AS ready
+    FROM unnest(ARRAY['npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[])',
+      'npay_app.reset_staging_agent(uuid,text,bytea)','npay_private.dashboard_open_wallet(uuid,uuid,uuid,bigint)',
+      'npay_private.register_staging_fixture(uuid,uuid,bytea,bytea,bytea,bytea,bytea,bytea,bytea,bytea,date,date,date,uuid,boolean)']) signature`);
+  if(!capabilities.ready)throw Error('Staging workflow migration pending');
 }
 async function transaction(pool,fn) {
   const client=await pool.connect();
@@ -120,6 +126,7 @@ export async function migrateStaging(pool) {
         npay_private.dashboard_topups(uuid,timestamptz,uuid),npay_private.dashboard_wallet_activity(uuid,uuid),
         npay_private.dashboard_recovery_requests(uuid),npay_private.dashboard_agent_wallets(uuid,uuid[],timestamptz,uuid)
         TO npay_accounts`);
+    await applyStagingWorkflows(c,plan.find(f=>f.kind==='dedicated' && f.sequence===33).sql);
     return plan.length-done.size;
   });
 }
@@ -137,5 +144,9 @@ export async function seedStagingAdmin(pool,env) {
       await c.query('INSERT INTO npay.organizations(id,name) VALUES($1,$2)',[org,'Npay staging']);
       await c.query('INSERT INTO npay_private.dashboard_scopes(admin_id,organization_id) VALUES($1,$2)',[id,org]);
     }
+    await c.query(`INSERT INTO npay.branches(organization_id,name,country)
+      SELECT organization_id,'Staging test branch','AE' FROM npay_private.dashboard_scopes s
+      WHERE admin_id=$1 AND NOT EXISTS(SELECT FROM npay.branches WHERE organization_id=s.organization_id)`,[id]);
+    await seedStagingWalletPool(c);
   });
 }

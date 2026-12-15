@@ -3,6 +3,7 @@ import {HttpException,Module} from '@nestjs/common';
 import type {Request,Response,NextFunction} from 'express';
 import {NestFactory} from '@nestjs/core';
 import type {NestExpressApplication} from '@nestjs/platform-express';
+import {stagingRoutes} from './modules/staging-routes.js';
 import {AgentAccessController,AdminAgentAccessController} from './modules/agent-access.controller.js';
 import {AgentRequestsController,AdminWalletTransferDraftsController,AdminAgentSupportController} from './modules/agent-requests.controller.js';
 import {AgentWorkspaceController} from './modules/agent-workspace.controller.js';
@@ -38,17 +39,14 @@ export async function start(port=Number(process.env.PORT??4100)){
     allowedHeaders:['Content-Type','Authorization','Idempotency-Key'],
   });
   const express=app.getHttpAdapter().getInstance();
-  if(staging)express.use((req:Request,res:Response,next:NextFunction)=>{
-    const safeRead=req.method==='GET' && req.path.startsWith('/v1/admin/') &&
-      !/^\/v1\/admin\/workspace\/topups\/[^/]+\/receipt\/?$/i.test(req.path);
-    const sessionWrite=req.method==='POST' && ['/v1/admin/login','/v1/admin/logout'].includes(req.path);
-    if(!(req.method==='GET' && req.path==='/v1/health')&&!safeRead&&!sessionWrite)return res.status(403).json({message:'Disabled in staging.'});
-    if(sessionWrite&&req.get('origin')!==process.env.NPAY_ADMIN_ORIGIN)return res.sendStatus(403);
-    next();
-  });
+  if(staging)express.use(stagingRoutes);
   express.use('/v1',localRequestLimit());
   if(!staging)registerNotificationHandler(express,pool,process.env);
   const {json}=await import('express');
+  if(staging)express.post('/v1/admin/agent',async(req:Request,res:Response,next:NextFunction)=>{
+    try { await authenticatedAccount(pool,req,'admin');next(); }
+    catch(e){res.status(e instanceof HttpException?e.getStatus():503).json({message:e instanceof HttpException?e.message:'Sign-in service unavailable.'});}
+  });
   express.post(['/v1/admin/agent','/v1/mobile/agent'],json({limit:'12mb',strict:true,inflate:false}));
   express.post(['/v1/mobile/top-ups','/v1/mobile/top-ups/:id/receipt'],
     async (req:Request,res:Response,next:NextFunction)=>{

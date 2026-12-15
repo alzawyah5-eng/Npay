@@ -94,6 +94,13 @@ class AgentWorkspaceRepository {
     );
   }
 
+  Future<String> registerStagingCustomer(String key, String? revision) async {
+    final result = await api.request('mobile/workspace/staging-customer', {
+      'revision': ?revision,
+    }, key);
+    return result['caseId'] as String;
+  }
+
   Future<String> registerCustomer(
     String requestId,
     Map<String, String> profile,

@@ -15,7 +15,7 @@ import {
 import type { Request } from "express";
 import type { Pool, PoolClient } from "pg";
 import { createHash } from "node:crypto";
-import { authenticatedAccount } from "./accounts.controller.js";
+import { authenticatedAccount, dashboardOrigin } from "./accounts.controller.js";
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const time =
@@ -135,9 +135,7 @@ export class AdminWorkspaceController {
   ) {
     if (
       write &&
-      (!["http://localhost:3000", "http://127.0.0.1:3000"].includes(
-        req.get("Origin") ?? "",
-      ) ||
+      (!dashboardOrigin(req) ||
         !req.is("application/json"))
     )
       throw fail("Use the registered Npay dashboard origin.", 403);
@@ -469,6 +467,7 @@ export class AdminWorkspaceController {
       if (
         !(
           await db.query(
+            process.env.NPAY_ENV === "staging" ? "SELECT id FROM npay_app.lock_staging_agent($1,NULL)" :
             "SELECT id FROM npay_app.accounts WHERE id=$1 AND role='agent' FOR SHARE",
             [b.accountId],
           )

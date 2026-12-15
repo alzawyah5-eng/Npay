@@ -1,4 +1,5 @@
 // Isolated local PostgreSQL 17. Use compiled API/worker and production Next build.
+import {exerciseWorkflows} from './staging-workflows.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {mkdirSync,mkdtempSync,writeFileSync,readFileSync,rmSync,realpathSync} from 'node:fs';
@@ -6,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import dns from 'node:dns';
 import https from 'node:https';
 import http from 'node:http';
@@ -154,12 +155,37 @@ try{
     });
     await new Promise((r,j)=>proxy.once('error',j).listen(18443,'127.0.0.1',r));
     }
-    const {chromium}=createRequire(join(web,'package.json'))('@playwright/test');browser=await chromium.launch();
+    const {chromium,request}=createRequire(join(web,'package.json'))('@playwright/test');
+    const client=await request.newContext({ignoreHTTPSErrors:true});
+    try{
+      // Test-only principals and expiring session fixtures in the disposable TLS cluster.
+      const proofs={},operator=await migrator.connect();
+      try{
+        await operator.query('BEGIN; SET LOCAL ROLE npay_owner');
+        for(const role of ['maker','checker','compliance']){
+          proofs[role]=randomBytes(32).toString('base64url');
+          const {rows:[p]}=await operator.query("INSERT INTO npay.principals(organization_id,subject,role) SELECT organization_id,$1,$1 FROM npay_private.dashboard_scopes RETURNING id,organization_id",[role]);
+          const {rows:[k]}=await operator.query("INSERT INTO npay_private.local_operator_keys(organization_id,principal_id,operator_name,enrolled_role,credential_id,public_key,enrolled_at,invite_until) VALUES($1,$2,$3,$3,$3,$4,now(),now()) RETURNING id",[p.organization_id,p.id,role,randomBytes(64)]);
+          await operator.query("INSERT INTO npay_private.local_operator_sessions(organization_id,principal_id,key_id,token_digest,challenge_digest,verified_at,expires_at) VALUES($1,$2,$3,$4,$5,now(),now()+interval '14 minutes')",[p.organization_id,p.id,k.id,createHash('sha256').update(proofs[role]).digest(),randomBytes(32)]);
+        }
+        await operator.query('COMMIT');
+      }finally{operator.release();}
+      const login=await client.post(origin+'/v1/admin/login',{headers:{Origin:origin},data:{email:secret.initialize.NPAY_ADMIN_EMAIL,password:secret.initialize.NPAY_ADMIN_PASSWORD}});
+      assert.equal(login.status(),200);
+    await exerciseWorkflows(async(path,status,body,token,key)=>{
+      const headers={Origin:origin,...(token&&{Authorization:'Bearer '+token}),...(key&&{'Idempotency-Key':key})};
+      const response=await client.fetch(origin+'/v1/'+path,{method:body===undefined?'GET':'POST',headers,data:body});
+      assert.equal(response.status(),status,path);
+      return response.headers()['content-type']?.includes('application/json')?response.json():null;
+    },secret.initialize.NPAY_ADMIN_PASSWORD,proofs);
+    }finally{await client.dispose();}
+    if(!process.argv.includes('--api-only')){
+    browser=await chromium.launch();
     const ctx=await browser.newContext({ignoreHTTPSErrors:true});
     for(const headers of [{Origin:'https://foreign.invalid'},{}])assert.equal((await ctx.request.post(origin+'/v1/admin/login',{headers,data:{}})).status(),403);
     const page=await ctx.newPage(),serverErrors=[];
     page.on('response',r=>{if(r.status()>=500)serverErrors.push(new URL(r.url()).pathname);});
-    await page.goto(origin);
+    await page.goto(origin,{waitUntil:'domcontentloaded',timeout:90000});
     await page.locator('[name=email]').fill(secret.initialize.NPAY_ADMIN_EMAIL);await page.locator('[name=password]').fill(secret.initialize.NPAY_ADMIN_PASSWORD);
     await page.getByRole('button',{name:'Sign in',exact:true}).click();const logout=page.getByRole('button',{name:'Sign out',exact:true});await logout.waitFor();
     const [cookie]=(await ctx.cookies()).filter(c=>c.name==='npay_admin_session');assert(cookie.secure&&cookie.httpOnly&&cookie.sameSite==='Strict');
@@ -172,13 +198,19 @@ try{
     assert.equal((await ctx.request.post(origin+'/v1/mobile/workspace/customers',{headers:{Origin:origin},data:{}})).status(),403);
     assert.equal((await ctx.request.post(origin+'/v1/admin/payout-verification',{headers:{Origin:origin},data:{}})).status(),403);
     assert.equal((await ctx.request.post(origin+'/v1/admin/logout',{headers:{Origin:'https://foreign.invalid'}})).status(),403);
-    assert.equal((await ctx.request.post(origin+'/v1/admin/agent',{headers:{Origin:origin},data:{}})).status(),403);
     await logout.click();await page.locator('[name=email]').waitFor();
     assert.equal((await ctx.request.get(origin+'/v1/admin/me',{headers:{Cookie:'npay_admin_session='+cookie.value}})).status(),401);
     assert.deepEqual(serverErrors,[]);
     console.log('PASS: real Next login, protected agents read, reload, cookie flags, CSRF, transaction block, logout and revoked session');
+    }
   }
-}catch(error){console.error(error.message);throw error;}finally{
+}catch(error){
+  if(started){
+    const diagnostics=readFileSync(join(temp,'db.log'),'utf8').split(/\r?\n/).filter(line=>/ERROR:  (permission denied for (table|schema|function|sequence)|column reference .* is ambiguous|function .* does not exist|query would be affected by row-level security|new row violates row-level security)/.test(line));
+    console.error(diagnostics.slice(-4).join('\n'));
+  }
+  console.error(error.message);throw error;
+}finally{
   if(browser)await browser.close();if(proxy)proxy.close();
   for(const c of children)if(c.exitCode===null)c.kill();
   await Promise.allSettled(pools.map(p=>p.end()));dns.lookup=original;

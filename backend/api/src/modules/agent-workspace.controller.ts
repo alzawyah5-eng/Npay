@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {Controller,Get,Post,Req,Query,Param,HttpException,Inject,HttpCode} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
@@ -72,7 +73,7 @@ export class AgentWorkspaceController {
   @Get('customer-onboarding/config')
   async customerOnboardingConfig(@Req() req:Request){
     await authenticatedAccount(this.pool,req,'agent');
-    return {enabled:realCustomerDataEnabled(),phoneVerificationRequired:customerPhoneVerificationEnabled,
+    return {enabled:realCustomerDataEnabled(),synthetic:process.env.NPAY_ENV==='staging',phoneVerificationRequired:customerPhoneVerificationEnabled,
       phoneVerificationAvailable:realCustomerDataEnabled()&&phoneSmsConfigured(),
       transferPhoneVerificationRequired:!localUnverifiedPhoneTransferAllowed()};
   }
@@ -317,10 +318,33 @@ export class AgentWorkspaceController {
     await this.pool.query('INSERT INTO npay_app.mobile_preferences(account_id,language) VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET language=excluded.language,updated_at=now()',[actor.id,language]);
     return {language};
   }
+  @Post('staging-customer') @HttpCode(200)
+  async stagingCustomer(@Req() req:Request){
+    if(process.env.NPAY_ENV!=='staging'||realCustomerDataEnabled())throw bad('Staging fixtures unavailable.',403);
+    if(!req.body||Object.keys(req.body).some(k=>k!=='revision')||
+       (req.body.revision!==undefined&&!uuid.test(req.body.revision)))throw bad('Only a synthetic case reference is accepted.');
+    const actor=await authenticatedAccount(this.pool,req,'agent'),id=req.get('Idempotency-Key');
+    if(!id||!uuid.test(id))throw bad('A registration request reference is required.');
+    const reference=id.slice(0,8).toUpperCase(), revision=req.body.revision;
+    const files=new URL(import.meta.url.includes('/dist/')?'../../../../database/fixtures/':'../../../database/fixtures/',import.meta.url);
+    const [front,back]=await Promise.all(['front','back'].map(side=>readFile(new URL('staging-'+side+'.png',files))));
+    const body={consent:true,revision,profile:{name:'STAGING CUSTOMER '+reference,phone:'+12025550100',
+      emiratesId:'7840000'+String(parseInt(reference,16)%100000000).padStart(8,'0'),nationality:'AE',residence:'AE',
+      dateOfBirth:'1990-01-01',issueDate:'2025-01-01',expiryDate:'2035-01-01',address:'NPAY TEST ADDRESS',occupation:'STAGING TESTER'},
+      front:front.toString('base64'),back:back.toString('base64')};
+    if(revision){
+      const previous=await this.customerRevision(req,revision);
+      Object.assign(body.profile,previous.profile);
+    }
+    return this.saveCustomer(actor.id,id,body,true);
+  }
   @Post('customers') @HttpCode(200)
   async register(@Req() req:Request){
     const actor=await authenticatedAccount(this.pool,req,'agent'),id=req.get('Idempotency-Key'),body=req.body;
     if(!realCustomerDataEnabled())throw bad('Real customer onboarding is disabled for this environment.',503);
+    return this.saveCustomer(actor.id,id,body,false);
+  }
+  private async saveCustomer(accountId:string,id:string|undefined,body:Request['body'],fixture:boolean){
     if(!id||!uuid.test(id)||!body||body.consent!==true||Object.keys(body).some(k=>!['consent','profile','front','back','revision'].includes(k))||
       (body.revision!=null&&(typeof body.revision!=='string'||!uuid.test(body.revision))))throw bad('Confirm customer consent and both real ID images.');
     const profile=realProfile(body.profile),front=image(body.front),back=image(body.back);
@@ -328,9 +352,9 @@ export class AgentWorkspaceController {
     const key=await onboardingKey(this.pool),mac=(domain:string,s:string|Buffer)=>createHmac('sha256',key).update(domain+'\0').update(s).digest();
     let preservedPhoneVerification=false;
     if(body.revision){
-      const {rows:[previous]}=await this.pool.query('SELECT * FROM npay_private.mobile_case_revision_data($1,$2)',[actor.id,body.revision]);
+      const {rows:[previous]}=await this.pool.query('SELECT * FROM npay_private.mobile_case_revision_data($1,$2)',[accountId,body.revision]);
       if(!previous)throw bad('This correction request is no longer open. Refresh the customer record.',409);
-      const context=actor.id+'/'+previous.request_id+'/';
+      const context=accountId+'/'+previous.request_id+'/';
       const oldProfile=decryptMobileKycProfile(key,previous.profile_ciphertext,context+'profile');
       const oldFront=decryptMobileKycDocument(key,previous.front_ciphertext,previous.front_digest,context+'front');
       const oldBack=decryptMobileKycDocument(key,previous.back_ciphertext,previous.back_digest,context+'back');
@@ -349,26 +373,26 @@ export class AgentWorkspaceController {
     const db=await this.pool.connect();
     try {
       await db.query('BEGIN');
-      let phoneVerified=preservedPhoneVerification;
-      if(customerPhoneVerificationEnabled){
-        const verified=await db.query('SELECT 1 FROM npay_app.customer_phone_challenges WHERE account_id=$1 AND request_id=$2 AND phone_digest=$3 AND verified_at IS NOT NULL AND expires_at>now()',[actor.id,id,phoneDigest]);
+      let phoneVerified=fixture||preservedPhoneVerification;
+      if(customerPhoneVerificationEnabled&&!fixture){
+        const verified=await db.query('SELECT 1 FROM npay_app.customer_phone_challenges WHERE account_id=$1 AND request_id=$2 AND phone_digest=$3 AND verified_at IS NOT NULL AND expires_at>now()',[accountId,id,phoneDigest]);
         if(!verified.rowCount)throw bad('Verify this customer phone by SMS before submitting.',409);
         phoneVerified=true;
       }
       const requestDigest=mac('npay/mobile/customer-submission/v3',JSON.stringify([profile,body.revision??null,front.bytes,back.bytes,true,phoneVerified]));
-      const prior=await db.query('SELECT case_id AS "caseId" FROM npay_app.mobile_case_profiles WHERE account_id=$1 AND request_id=$2 AND payload_digest=$3',[actor.id,id,requestDigest]);
+      const prior=await db.query('SELECT case_id AS "caseId" FROM npay_app.mobile_case_profiles WHERE account_id=$1 AND request_id=$2 AND payload_digest=$3',[accountId,id,requestDigest]);
       if(prior.rowCount){await db.query('COMMIT');return prior.rows[0];}
       const fingerprint=hash(key).toString('hex');
       const pin=await db.query('INSERT INTO npay_app.mobile_kyc_key(key_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET key_id=excluded.key_id WHERE npay_app.mobile_kyc_key.key_id=excluded.key_id RETURNING singleton',[fingerprint]);
       if(pin.rowCount!==1)throw bad('Customer encryption unavailable.',503);
-      const {rows:[row]}=await db.query('SELECT npay_private.mobile_register_customer($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS "caseId"',
-        [actor.id,id,requestDigest,mac('npay/mobile/customer-identifier/v1',profile.emiratesId),
-        seal(key,Buffer.from(JSON.stringify(profile)),actor.id+'/'+id+'/profile'),seal(key,Buffer.from(profile.phone),actor.id+'/'+id+'/phone'),
-        seal(key,front.bytes,actor.id+'/'+id+'/front'),seal(key,back.bytes,actor.id+'/'+id+'/back'),hash(front.bytes),hash(back.bytes),
+      const {rows:[row]}=await db.query('SELECT npay_private.'+(fixture?'register_staging_fixture':'mobile_register_customer')+'($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS "caseId"',
+        [accountId,id,requestDigest,mac('npay/mobile/customer-identifier/v1',profile.emiratesId),
+        seal(key,Buffer.from(JSON.stringify(profile)),accountId+'/'+id+'/profile'),seal(key,Buffer.from(profile.phone),accountId+'/'+id+'/phone'),
+        seal(key,front.bytes,accountId+'/'+id+'/front'),seal(key,back.bytes,accountId+'/'+id+'/back'),hash(front.bytes),hash(back.bytes),
         profile.dateOfBirth,profile.issueDate,profile.expiryDate,body.revision??null,phoneVerified]);
       await db.query('INSERT INTO npay_app.mobile_case_profiles(account_id,request_id,case_id,payload_digest,profile_ciphertext) VALUES($1,$2,$3,$4,$5) ON CONFLICT(account_id,request_id) DO NOTHING',
-        [actor.id,id,row.caseId,requestDigest,seal(key,Buffer.from(JSON.stringify(profile)),actor.id+'/'+id+'/profile')]);
-      await db.query('UPDATE npay_app.customer_phone_challenges SET expires_at=now() WHERE account_id=$1 AND request_id=$2',[actor.id,id]);
+        [accountId,id,row.caseId,requestDigest,seal(key,Buffer.from(JSON.stringify(profile)),accountId+'/'+id+'/profile')]);
+      if(!fixture)await db.query('UPDATE npay_app.customer_phone_challenges SET expires_at=now() WHERE account_id=$1 AND request_id=$2',[accountId,id]);
       await db.query('COMMIT');return row;
     }catch(e){
       await db.query('ROLLBACK');

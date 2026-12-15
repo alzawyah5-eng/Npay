@@ -43,6 +43,7 @@ function present(r:Row) {
     senderFixture:r.sender_fixture,recipientFixture:r.recipient_fixture};
 }
 function readSettingsForFreshness(){
+  if(process.env.NPAY_ENV==='staging')return 300;
   try{return readSettings(process.env).freshness;}catch{return 0;}
 }
 const record = (v:unknown):v is Record<string,unknown> => !!v && typeof v==='object' && !Array.isArray(v);
@@ -76,6 +77,19 @@ function draftInput(input:unknown,key:unknown) {
 
 type ReadClient = Pick<FinxplorReads,'merchantCatalogue'|'quote'>;
 export function sandboxReadClient(pool:Pool):ReadClient|null {
+  if(process.env.NPAY_ENV==='staging'){
+    const rates={BDT:120,INR:84,PKR:275,PHP:56};
+    const options=(['BDT','INR','PKR'] as const).map(currency=>({
+      currency,deliveryMethod:currency==='BDT'?'COTC':'BankAccount',label:'Npay mock '+currency,branch:'Staging',
+      optionId:createHash('sha256').update('npay/staging/mock/'+currency).digest('hex'),
+    }));
+    return {
+      async merchantCatalogue(){return {options,estimateOptions:[]};},
+      async quote(source,destination){return {kind:'indicative',source,destination,
+        methods:options.filter(o=>o.currency===destination).map(o=>({deliveryMethod:o.deliveryMethod,
+          exchangeRate:String(rates[destination]),receive:{currency:destination,amountMinor:String(BigInt(source.amountMinor)*BigInt(rates[destination]))}}))};},
+    };
+  }
   try{return configuredReads(process.env,pool);}catch{return null;}
 }
 

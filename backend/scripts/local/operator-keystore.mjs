@@ -18,14 +18,14 @@ function dpapi(data,protect){
   }
   catch{throw Error('Unable to access the Windows user-protected issuer key.');}
 }
-export async function operatorKey(create=false){
-  await mkdir(directory,{recursive:true});
+export async function operatorKey(create=false,keyFile=path){
+  if(keyFile===path)await mkdir(directory,{recursive:true});
   let encrypted;
-  try{encrypted=await readFile(path);}catch(e){
+  try{encrypted=await readFile(keyFile);}catch(e){
     if(e.code!=='ENOENT'||!create)throw Error('Local issuer key unavailable. Use auth:init under its Windows account.');
     const secret=randomBytes(32);
-    try{await writeFile(path,dpapi(secret,true),{flag:'wx',mode:0o600});return secret;}
-    catch(err){if(err.code!=='EEXIST')throw err;encrypted=await readFile(path);}
+    try{await writeFile(keyFile,dpapi(secret,true),{flag:'wx',mode:0o600});return secret;}
+    catch(err){if(err.code!=='EEXIST')throw err;encrypted=await readFile(keyFile);}
   }
   const secret=dpapi(encrypted,false);
   if(secret.length!==32)throw Error('Invalid local issuer key.');

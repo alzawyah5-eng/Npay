@@ -23,10 +23,15 @@ if(process.env.NODE_ENV==='production'){
   try{parsed=new URL(adminOrigin);}catch{}
   if(!parsed||parsed.origin!==adminOrigin||parsed.protocol!=='https:')throw new Error('NPAY_ADMIN_ORIGIN must be a bare HTTPS origin in production.');
 }
+export function dashboardOrigin(req:Request){
+  const origin=req.get('Origin');
+  return process.env.NPAY_ENV==='staging' ? origin===adminOrigin :
+    origin==='http://localhost:3000'||origin==='http://127.0.0.1:3000';
+}
 export function channelGuard(req:Request){
   const origin=req.get('Origin');
-  if(process.env.NPAY_ENV==='staging' && isWeb(req)){
-    if(origin!==adminOrigin && (origin || !['GET','HEAD','OPTIONS'].includes(req.method)))throw invalid('Origin denied.',403);
+  if(process.env.NPAY_ENV==='staging'){
+    if(origin!==adminOrigin && (origin || (isWeb(req) && !['GET','HEAD','OPTIONS'].includes(req.method))))throw invalid('Origin denied.',403);
     return;
   }
   if (!origin) return;
@@ -94,7 +99,7 @@ export class AccountsController implements OnModuleInit {
     if(typeof email!=='string'||email.length>254||typeof password!=='string'||!password||password.length>128)throw invalid('Invalid email or password.',401);
     const {rows:[row]}=await this.pool.query('SELECT '+publicFields+',password_hash FROM npay_app.accounts WHERE email=$1',[email.trim().toLowerCase()]);
     const matches=await matchesPassword(password,row?.password_hash??this.dummy);
-    if(!row||!matches||(isWeb(req)&&row.role!=='admin'))throw invalid('Invalid email or password.',401);
+    if(!row||!matches||(isWeb(req)&&row.role!=='admin')||(process.env.NPAY_ENV==='staging'&&!isWeb(req)&&row.role!=='agent'))throw invalid('Invalid email or password.',401);
     const token=randomBytes(32).toString('base64url');
     const refreshToken=!isWeb(req)&&row.role==='agent'&&req.body?.refreshSession===true
       ?randomBytes(32).toString('base64url'):undefined;

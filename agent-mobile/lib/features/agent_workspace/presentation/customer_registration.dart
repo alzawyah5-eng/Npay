@@ -120,7 +120,9 @@ class _RegistrationState extends State<CustomerRegistration> {
   int step = 0;
   String reviewSide = 'front';
   bool consent = false, codeSent = false, phoneVerified = false, busy = false;
-  bool configurationLoaded = false, onboardingEnabled = false;
+  bool configurationLoaded = false,
+      onboardingEnabled = false,
+      synthetic = false;
   bool phoneVerificationRequired = false;
   String phoneCode = '', error = '', smsInfo = '';
   String? caseId, smsMessageId;
@@ -385,6 +387,7 @@ class _RegistrationState extends State<CustomerRegistration> {
       if (!mounted) return;
       setState(() {
         onboardingEnabled = config['enabled'] == true;
+        synthetic = config['synthetic'] == true;
         phoneVerificationRequired = config['phoneVerificationRequired'] == true;
         configurationLoaded = true;
       });
@@ -779,7 +782,37 @@ class _RegistrationState extends State<CustomerRegistration> {
                   child: const Text('Retry'),
                 ),
               ],
-            ] else if (!onboardingEnabled) ...[
+            ] else if (synthetic && caseId == null) ...[
+              const Text(
+                'Staging creates a sample customer and two marked test documents for compliance review.',
+              ),
+              if (error.isNotEmpty) Text(error),
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setState(() {
+                          busy = true;
+                          error = '';
+                        });
+                        try {
+                          final id = await widget.repo.registerStagingCustomer(
+                            requestId,
+                            widget.revision,
+                          );
+                          if (mounted) {
+                            setState(() => caseId = id);
+                            widget.onSubmitted?.call();
+                          }
+                        } catch (e) {
+                          if (mounted) setState(() => error = errorText(e));
+                        } finally {
+                          if (mounted) setState(() => busy = false);
+                        }
+                      },
+                child: const Text('Submit synthetic customer'),
+              ),
+            ] else if (!onboardingEnabled && !synthetic) ...[
               Text(
                 error.isNotEmpty
                     ? error

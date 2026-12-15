@@ -6,7 +6,7 @@ export const hash=value=>createHash('sha256').update(value).digest();
 export const opaque=()=>randomBytes(32).toString('base64url');
 const fail=()=>{throw Error('Operator authentication failed');};
 
-export function operatorCeremonies(db,issuerKey,origin) {
+export function operatorCeremonies(db,issuerKey,origin,rpName='Npay local') {
   const challenges=new Map();
   const expectedRPID='localhost',supportedAlgorithmIDs=[-7,-257];
   async function row(sql,args){return (await db.query(sql,args)).rows[0];}
@@ -30,7 +30,7 @@ export function operatorCeremonies(db,issuerKey,origin) {
       const invite=hash(invitation);
       const user=await row('SELECT * FROM npay_private.local_passkey_invite($1,$2)',[issuerKey,invite]);
       if(!user)fail();
-      const options=await generateRegistrationOptions({rpName:'Npay local',rpID:expectedRPID,
+      const options=await generateRegistrationOptions({rpName,rpID:expectedRPID,
         userID:Buffer.from(user.id),userName:user.operator_name,userDisplayName:user.operator_name,
         attestationType:'none',supportedAlgorithmIDs,timeout:120000,authenticatorSelection:{residentKey:'required',userVerification:'required'}});
       return remember(options,'enroll',{handle:user.id,invite});

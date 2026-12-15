@@ -1,6 +1,12 @@
 # Npay AWS staging
 
-The staging site runs the master-admin dashboard and a read-only admin API. Login and logout are the two enabled writes at the HTTP boundary. Agent enrollment, document upload, SMS, cash collection, payout and provider callbacks are closed. PostgreSQL stores hashed admin passwords and opaque session digests. The worker uses the dedicated worker role and mock configuration. Use the confirmed Npay project in the existing active AWS Free Plan and a separate Npay VPC.
+The dashboard and mobile API support synthetic staging operations. Use invented agent details and marked sample attachments. Customer registration generates its own sample profile and images. Rates and transfer estimates use the in-process mock provider. Real registration, SMS, external transfer execution, cash collection and callbacks stay disabled.
+
+### Windows staging operator
+
+From the Npay checkout, run `node backend/scripts/staging/operator.mjs invite` in PowerShell. Select a role and enter the verified tester's work email. The single-use enrollment link is copied to the clipboard. Run `node backend/scripts/staging/operator.mjs serve` and let that operator open the link on the authorized workstation and register their own passkey. During later reviews, open `http://localhost:4111` with the server running to obtain a short-lived proof. Use separate people for maker and checker. Close the server with Ctrl+C before inviting another operator. Port 15433 is reserved for this command's temporary SSM tunnel. The command uses the npay-staging AWS CLI profile and the staging RDS CA in the Windows OperatorTools directory.
+
+A maintainer runs `node backend/scripts/staging/operator.mjs migrate` before deploying a release that changes staging permissions. On the dedicated host verify the new site's Nginx configuration and reload it after release activation. Build the Android tester app with `flutter build apk --debug --dart-define=NPAY_API_URL=https://npay.nukhbapay.com/v1`. Connect through the approved tester network.
 
 ## Local acceptance
 

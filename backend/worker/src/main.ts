@@ -10,13 +10,17 @@ async function runDedicatedWorker() {
   config(process.env,'worker');
   const repository=new Persistence('worker'),app=await NestFactory.createApplicationContext(WorkerModule,{logger:['error','warn']});
   const sandbox=sandboxRuntime();
-  let stopped=false;
+  let stopped=false, nextSnapshot=0;
   for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{stopped=true;});
   while(!stopped){
     try{
       await repository.ready();
       const principals=await scopes(repository);
       if(process.argv.includes('--check')) { console.log('Npay worker database ready');break; }
+      if(process.env.NPAY_ENV==='staging' && Date.now()>=nextSnapshot){
+        await repository.pool.query('SELECT npay_private.refresh_staging_mock_balance()');
+        nextSnapshot=Date.now()+60000;
+      }
       for(const principal of principals){
         await drain(repository,principal);
         await dispatchSandbox(repository,principal,sandbox);

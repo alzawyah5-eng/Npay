@@ -193,6 +193,9 @@ export function OnboardingForm({
         onCompositionEnd={(e) => edit(e.target)}
       >
         <fieldset hidden={step !== 0} aria-label={steps[0]}>
+          {process.env.NEXT_PUBLIC_NPAY_STAGING === "true" && (
+            <p className="hint">{t("Staging enrollment. Use synthetic details and sample documents.", "تسجيل تجريبي. استخدم بيانات ووثائق اختبار فقط.")}</p>
+          )}
           <label>
             {labelFor("Full name")}
             <input
@@ -304,6 +307,11 @@ export function OnboardingForm({
           <DocumentUploads active={activeDocument} select={setActiveDocument} report={setError} />
         </fieldset>
         <fieldset hidden={!last} aria-label={steps[3]}>
+          {process.env.NEXT_PUBLIC_NPAY_STAGING === "true" && (
+            <label><input type="checkbox" name="syntheticConfirmation" value="confirmed" required />
+              {t("I confirm that all details and attachments are synthetic.", "أؤكد أن جميع البيانات والمرفقات تجريبية.")}
+            </label>
+          )}
           <p className="hint">
             {t("Mobile sign-in email", "البريد لتسجيل الدخول إلى الهاتف")}:{" "}
             <strong>{email}</strong>

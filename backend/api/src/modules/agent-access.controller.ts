@@ -108,7 +108,7 @@ export class AgentAccessController {
       const {
         rows: [account],
       } = await db.query(
-        "SELECT password_hash FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
+        process.env.NPAY_ENV === "staging" ? "SELECT password_hash FROM npay_app.lock_staging_agent($1,NULL)" : "SELECT password_hash FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
         [a.id],
       );
       if (!(await matchesPassword(req.body?.password, account.password_hash)))
@@ -135,7 +135,7 @@ export class AgentAccessController {
     const token = req.get("Authorization")!.slice(7);
     await transaction(this.db, async (db) => {
       await db.query(
-        "SELECT id FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
+        process.env.NPAY_ENV === "staging" ? "SELECT id FROM npay_app.lock_staging_agent($1,NULL)" : "SELECT id FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
         [a.id],
       );
       await verifyAgentFactor(db, a.id, key, req.body?.code, true);
@@ -181,7 +181,7 @@ export class AgentAccessController {
       const {
         rows: [a],
       } = await db.query(
-        "SELECT id FROM npay_app.accounts WHERE email=$1 AND role='agent' FOR UPDATE",
+        process.env.NPAY_ENV === "staging" ? "SELECT id FROM npay_app.lock_staging_agent(NULL,$1)" : "SELECT id FROM npay_app.accounts WHERE email=$1 AND role='agent' FOR UPDATE",
         [b.email.trim().toLowerCase()],
       );
       if (!a) throw bad("Invitation or recovery reference unavailable.", 400);
@@ -192,16 +192,16 @@ export class AgentAccessController {
       if (!used.rowCount)
         throw bad("Invitation or recovery reference unavailable.", 400);
       await verifyAgentFactor(db, a.id, key, b.code);
-      await db.query(
-        "UPDATE npay_app.accounts SET password_hash=$2 WHERE id=$1",
-        [a.id, await hashPassword(password)],
-      );
+      const passwordHash=await hashPassword(password);
+      if(process.env.NPAY_ENV==="staging")
+        await db.query("SELECT npay_app.reset_staging_agent($1,$2,$3)",[a.id,passwordHash,digest(b.reference)]);
+      else await db.query("UPDATE npay_app.accounts SET password_hash=$2 WHERE id=$1",[a.id,passwordHash]);
       await db.query(
         "DELETE FROM npay_app.sessions WHERE account_id=$1 AND channel='mobile'",
         [a.id],
       );
       await db.query(
-        "DELETE FROM npay_app.agent_recovery_requests WHERE account_id=$1",
+        process.env.NPAY_ENV === "staging" ? "SELECT npay_app.clear_staging_recovery($1)" : "DELETE FROM npay_app.agent_recovery_requests WHERE account_id=$1",
         [a.id],
       );
       if (b.purpose === "activation") {
@@ -307,7 +307,7 @@ export class AdminAgentAccessController {
       throw bad("Wallet settings apply only to activation.");
     return transaction(this.db, async (db) => {
       const account = await db.query(
-        "SELECT id FROM npay_app.accounts WHERE id=$1 AND role='agent' FOR UPDATE",
+        process.env.NPAY_ENV === "staging" ? "SELECT id FROM npay_app.lock_staging_agent($1,NULL)" : "SELECT id FROM npay_app.accounts WHERE id=$1 AND role='agent' FOR UPDATE",
         [id],
       );
       if (!account.rowCount) throw bad("Agent unavailable.", 404);

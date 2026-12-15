@@ -4,9 +4,9 @@ import {once} from 'node:events';
 import {operatorCeremonies} from '../../packages/security/local-passkeys.mjs';
 
 const style='*{box-sizing:border-box}body{font:17px/1.5 Inter,Segoe UI,sans-serif;background:#f4f7f7;color:#142e37;margin:0}main{max-width:32rem;margin:10vh auto;padding:2rem;background:white;border:1px solid #ccd9db;border-radius:12px}.brand{color:#176953;font-weight:700}h1{font-size:1.9rem;line-height:1.2}button{font:inherit;background:#155c49;color:white;border:0;border-radius:6px;padding:.6rem .9rem;cursor:pointer;margin:.15rem .35rem .15rem 0}button:disabled{opacity:.6}button:focus-visible{outline:3px solid #0b7598;outline-offset:3px}';
-export async function startOperatorServer(db,key,port=4110,onError=()=>{}) {
+export async function startOperatorServer(db,key,port=4110,onError=()=>{},name='Npay local') {
   const [html,js]=await Promise.all(['operator-page.html','operator-page.js'].map(p=>readFile(new URL(p,import.meta.url))));
-  const assets=new Map([['/',['text/html; charset=utf-8',html]],['/operator.js',['text/javascript; charset=utf-8',js]],['/style.css',['text/css',style]]]);
+  const assets=new Map([['/',['text/html; charset=utf-8',name==='Npay staging'?html.toString().replace('class="brand">Npay','class="brand">Npay staging'):html]],['/operator.js',['text/javascript; charset=utf-8',js]],['/style.css',['text/css',style]]]);
   let origin,api,attempts=0,reset=0;
   const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -33,6 +33,6 @@ export async function startOperatorServer(db,key,port=4110,onError=()=>{}) {
   });
   server.listen(port,'127.0.0.1');await once(server,'listening');
   origin='http://localhost:'+server.address().port;
-  api=operatorCeremonies(db,key,origin);
+  api=operatorCeremonies(db,key,origin,name);
   return {origin,close:()=>new Promise((resolve,reject)=>{server.close(err=>err?reject(err):resolve());server.closeIdleConnections();})};
 }

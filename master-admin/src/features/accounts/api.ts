@@ -43,6 +43,8 @@ export async function adminRequest<T>(
     );
   if (response.status === 403 && !path.startsWith("workspace/"))
     throw Object.assign(new Error("Access denied."), { status: 403 });
+  if (response.status === 413)
+    throw Object.assign(new Error("The upload exceeds the request size limit. Use files of up to 2 MiB each."), { status: 413 });
   if (!response.ok)
     throw Object.assign(
       new Error(

@@ -54,7 +54,13 @@ export function seal(key,bytes,context){
   return Buffer.concat([iv,cipher.getAuthTag(),data]);
 }
 
+export const insertAgent = "WITH account AS (INSERT INTO npay_app.accounts(id,name,email,password_hash,role) VALUES ($1,$2,$3,$4,'agent') ON CONFLICT (email) DO NOTHING RETURNING id,name,email,role), "+
+    "profile AS (INSERT INTO npay_app.agent_onboarding(account_id,created_by,profile_ciphertext,key_id) SELECT id,$5,$6,$7 FROM account RETURNING account_id), "+
+    "docs AS (INSERT INTO npay_app.agent_documents(account_id,kind,mime_type,ciphertext) SELECT p.account_id,d.* FROM profile p CROSS JOIN unnest($8::text[],$9::text[],$10::bytea[]) d) SELECT * FROM account";
+
 export async function createAgentAccount(pool,key,adminId,body){
+  if(process.env.NPAY_ENV==='staging' && body?.syntheticConfirmation!=='confirmed')
+    throw invalid('Confirm that the agent details and all four documents are synthetic.');
   const {name,email,password}=accountInput(body);
   const mobile=required(body,'mobile','mobile number',32);
   if(!/^\+?[0-9 ()-]+$/.test(mobile)||!(/^\d{7,15}$/).test(mobile.replace(/\D/g,'')))throw invalid('Enter a valid mobile number.');
@@ -70,9 +76,7 @@ export async function createAgentAccount(pool,key,adminId,body){
   const types=documents.map(d=>d.mime),encrypted=documents.map(d=>seal(key,d.bytes,agentId+'/'+d.kind));
   // Every insert depends on the previous RETURNING row. Conflicts produce no partial records.
   const {rows:[agent]}=await pool.query(
-    "WITH account AS (INSERT INTO npay_app.accounts(id,name,email,password_hash,role) VALUES ($1,$2,$3,$4,'agent') ON CONFLICT (email) DO NOTHING RETURNING id,name,email,role), "+
-    "profile AS (INSERT INTO npay_app.agent_onboarding(account_id,created_by,profile_ciphertext,key_id) SELECT id,$5,$6,$7 FROM account RETURNING account_id), "+
-    "docs AS (INSERT INTO npay_app.agent_documents(account_id,kind,mime_type,ciphertext) SELECT p.account_id,d.* FROM profile p CROSS JOIN unnest($8::text[],$9::text[],$10::bytea[]) d) SELECT * FROM account",
+    process.env.NPAY_ENV==='staging' ? 'SELECT * FROM npay_app.create_staging_agent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)' : insertAgent,
     [agentId,name,email,passwordHash,adminId,encryptedProfile,keyId(key),documentKinds,types,encrypted]);
   if(!agent)throw Object.assign(Error('An account already uses this email address.'),{status:409});
   return agent;

@@ -1,7 +1,7 @@
 import {Body,Controller,Get,Header,HttpCode,ForbiddenException,Inject,Param,Post,Query,Req} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
-import {authenticatedAccount} from './accounts.controller.js';
+import {authenticatedAccount,dashboardOrigin} from './accounts.controller.js';
 import {FinxplorService} from './finxplor.service.js';
 
 @Controller('v1/mobile/finxplor')
@@ -71,7 +71,7 @@ export class AdminRateController {
   @Post() @HttpCode(200)
   async publish(@Req() req:Request,@Body() body:unknown){
     const actor=await authenticatedAccount(this.pool,req,'admin');
-    if(!req.is('application/json')||!['http://localhost:3000','http://127.0.0.1:3000'].includes(req.get('Origin')??''))
+    if(!req.is('application/json')||!dashboardOrigin(req))
       throw new ForbiddenException('Use the registered Npay dashboard origin.');
     return this.transfers.publish(actor.id,body);
   }
