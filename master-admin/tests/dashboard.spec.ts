@@ -46,7 +46,10 @@ test('Add agent opens in a populated directory and preserves both agents after a
     if(route.request().method()==='POST'){
       posts++;
       const body=route.request().postDataJSON();
-      expect(body.company).toBe('Test shop');
+      expect(body.company).toBe('TEST SHOP');
+      expect(body.name).toBe('TEST AGENT');
+      expect(body.email).toBe('agent@example.invalid');
+      expect(body.licenseNumber).toBe('TEST');
       expect(body.password).toBe('test app password');
       expect(Object.keys(body.documents).sort()).toEqual(['agreement','idBack','idFront','tradeLicense']);
       expect(Object.values(body.documents).every(value=>value===Buffer.from('%PDF-test').toString('base64'))).toBeTruthy();
@@ -68,16 +71,31 @@ test('Add agent opens in a populated directory and preserves both agents after a
   await next.click();
   await expect(dialog.getByText('Step 1 of 4')).toBeVisible();
   const fields={
-    'Full name':'Test Agent','Email address':'agent@example.invalid','Mobile number':'+971500000001',
-    'Nationality':'Test','Emirates ID number':'784200000000001','Emirates ID expiry date':'2030-01-01','Address':'Test address',
+    'Full name':'Test Agent','Email address':'Agent@Example.INVALID','Mobile number':'+971500000001',
+    'Nationality':'Test','Emirates ID number':'784200000000001','Address':'Test address',
   };
   for(const [label,value] of Object.entries(fields))await dialog.getByLabel(label,{exact:true}).fill(value);
+  const other = await page.context().newPage();
+  await other.bringToFront();
+  await page.bringToFront();
+  await expect(dialog.getByLabel('Address',{exact:true})).toHaveValue('TEST ADDRESS');
+  await other.close();
+  async function pickDate(label:string) {
+    await dialog.getByRole('button',{name:label}).click();
+    await page.getByRole('dialog',{name:label}).getByRole('button',{name:'Done'}).click();
+  }
+  await pickDate('Emirates ID expiry date');
   await next.click();
+  await page.reload();
+  await expect(dialog.getByText('Step 2 of 4')).toBeVisible();
   await dialog.getByRole('button',{name:'Back'}).click();
-  await expect(dialog.getByLabel('Full name')).toHaveValue('Test Agent');
+  await expect(dialog.getByLabel('Full name')).toHaveValue('TEST AGENT');
+  await expect(dialog.getByLabel('Email address')).toHaveValue('agent@example.invalid');
+  await expect(dialog.getByRole('button',{name:'Emirates ID expiry date'})).not.toHaveText('Choose date');
   await next.click();
-  for(const [label,value] of Object.entries({'Company / shop name':'Test shop','Trade license number':'TEST','Trade license expiry date':'2030-01-01','Business address':'Shop address'}))
+  for(const [label,value] of Object.entries({'Company / shop name':'Test shop','Trade license number':'teSt','Business address':'Shop address'}))
     await dialog.getByLabel(label,{exact:true}).fill(value);
+  await pickDate('Trade license expiry date');
   await next.click();
   for(const label of ['Emirates ID front','Emirates ID back','Trade license','Signed agent agreement'])
     await dialog.getByLabel(label,{exact:true}).setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-test')});
@@ -86,12 +104,20 @@ test('Add agent opens in a populated directory and preserves both agents after a
   await next.click();
   await expect(dialog.getByText('agent@example.invalid',{exact:true})).toBeVisible();
   await dialog.getByLabel('Agent password').fill('test app password');
+  await page.reload();
+  await expect(dialog.getByText('Step 3 of 4')).toBeVisible();
+  await expect(dialog.locator('input[name="password"]')).toHaveValue('');
+  for(const label of ['Emirates ID front','Emirates ID back','Trade license','Signed agent agreement'])
+    await dialog.getByLabel(label,{exact:true}).setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-test')});
+  await next.click();
+  await dialog.getByLabel('Agent password').fill('test app password');
   await dialog.getByRole('button',{name:'Add agent',exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText('Test Agent',{exact:true})).toBeVisible();
+  await expect(page.getByText('TEST AGENT',{exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.getByText('agent@example.invalid',{exact:true})).toBeVisible();
   await expect(add).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await page.getByRole('button',{name:existing.name,exact:true}).click();
   await expect(page.getByRole('dialog')).toContainText(existing.email);
   expect(posts).toBe(1);

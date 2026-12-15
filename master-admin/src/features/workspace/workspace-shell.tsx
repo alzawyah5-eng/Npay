@@ -12,6 +12,7 @@ import { initialSample, operator, sampleDay } from "./sample";
 
 import { ConnectedSection, useConnected } from "./connected";
 import { warmRegister } from "./operational-register";
+import { type AgentDraft, clearAgentDraft, loadAgentDraft, newAgentDraft, saveAgentDraft } from "../agents/onboarding-draft";
 import { Overview } from "./overview";
 
 const SampleSection = dynamic(
@@ -35,7 +36,7 @@ export function Workspace({
   const { t, toggle, locale } = useLanguage();
   const [page, setPage] = useState<Section>(() => typeof window === "undefined" ? "overview" : readSection()),
     [menu, setMenu] = useState(false),
-    [add, adding] = useState(false),
+    [draft, openDraft] = useState<AgentDraft | null>(() => actor && !sample ? loadAgentDraft(actor.id) : null),
     [s, set] = useState(initialSample),
     [error, fail] = useState(""),
     [leaving, leave] = useState(false);
@@ -50,6 +51,16 @@ export function Workspace({
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  function addAgent() {
+    if (!actor) return;
+    const next = newAgentDraft();
+    saveAgentDraft(actor.id, next);
+    openDraft(next);
+  }
+  function dismissAgent() {
+    clearAgentDraft();
+    openDraft(null);
+  }
   function go(id: Section) {
     location.hash = id;
     setPage(id);
@@ -227,7 +238,7 @@ export function Workspace({
                   · {t("Dubai", "دبي")}
                 </span>
                 {!sample && data.loaded && !data.agents.length ? (
-                  <button className="primary" onClick={() => adding(true)}>
+                  <button className="primary" onClick={addAgent}>
                     <Icon name="plus" />
                     {t("Add agent", "إضافة وكيل")}
                   </button>
@@ -268,7 +279,7 @@ export function Workspace({
               page={page}
               data={data}
               actor={actor!}
-              add={() => adding(true)}
+              add={addAgent}
             />
           )}
           <footer className="work-footer">
@@ -289,13 +300,15 @@ export function Workspace({
           </footer>
         </main>
       </div>
-      {add && !sample && (
+      {draft && actor && !sample && (
         <OnboardingForm
-          onDismiss={() => adding(false)}
+          owner={actor.id}
+          initialDraft={draft}
+          onDismiss={dismissAgent}
           onCreated={(record) => {
             data.agentCreated(record);
             data.refresh();
-            adding(false);
+            dismissAgent();
             go("agents");
           }}
         />
