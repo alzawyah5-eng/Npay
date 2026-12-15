@@ -1,0 +1,92 @@
+name: Test and deploy Npay staging
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npay-staging-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            master-admin/package-lock.json
+      - name: Prepare isolated PostgreSQL test
+        run: |
+          sudo systemctl stop postgresql
+          if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-17
+            sudo systemctl stop postgresql
+          fi
+      - name: Build and test dashboard, API and worker
+        env:
+          NPAY_TEST_RELEASE: '1'
+        run: bash backend/infra/staging/build-release.sh "$GITHUB_SHA" "$RUNNER_TEMP/release.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.tar.gz
+          compression-level: 0
+          retention-days: 2
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: eu-north-1
+      STACK: npay-staging-replacement
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.NPAY_STAGING_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Publish and activate the tested release
+        shell: bash
+        run: |
+          set -euo pipefail
+          outputs=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs')
+          bucket=$(jq -er '.[] | select(.OutputKey=="Bucket").OutputValue' <<< "$outputs")
+          instance=$(jq -er '.[] | select(.OutputKey=="InstanceId").OutputValue' <<< "$outputs")
+          [[ "$bucket" =~ ^[a-z0-9.-]+$ && "$instance" =~ ^i-[a-f0-9]+$ ]]
+          archive="$RUNNER_TEMP/release.tar.gz"
+          digest=$(sha256sum "$archive" | cut -d' ' -f1)
+          aws s3 cp "$archive" "s3://$bucket/releases/$GITHUB_SHA/$digest.tar.gz" --only-show-errors
+          params=$(jq -n --arg sha "$GITHUB_SHA" --arg digest "$digest" '{Commit:[$sha],Digest:[$digest]}')
+          cmd=$(aws ssm send-command --instance-ids "$instance" --document-name Npay-Staging-ActivateRelease \
+            --parameters "$params" --timeout-seconds 120 --query Command.CommandId --output text)
+          for attempt in {1..110}; do
+            status=$(aws ssm list-command-invocations --command-id "$cmd" --instance-id "$instance" --query 'CommandInvocations[0].Status' --output text)
+            case "$status" in
+              Success) exit 0 ;;
+              Pending|InProgress|Delayed|None) sleep 10 ;;
+              *) echo "Staging activation $cmd ended with $status"; exit 1 ;;
+            esac
+          done
+          echo "Timed out waiting for staging activation $cmd"; exit 1

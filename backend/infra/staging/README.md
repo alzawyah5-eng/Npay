@@ -4,6 +4,14 @@ The staging site runs the master-admin dashboard and a read-only admin API. Logi
 
 ## Local acceptance
 
+### GitHub Actions
+
+Pull requests to main run the Linux release build and the isolated PostgreSQL/browser acceptance test. Every push to main runs the same checks, uploads the tested dashboard, API and worker together, and activates them on the existing staging EC2 instance through SSM. The workflow also supports a manual run on main.
+
+For initial setup, sign in using the Npay staging operator profile and run `python backend/infra/staging/configure-actions.py 352805084 1487052622`. Set the GitHub repository Actions variable `NPAY_STAGING_DEPLOY_ROLE_ARN` to the returned ARN. The role trusts GitHub OIDC for this repository's main branch. The release job can invoke only the named activation document on the staging host. Review changes to the activation script and publish them as a new default version of that SSM document before deploying a changed activation procedure.
+
+The host must already have a working release under the current symlink and the systemd units described below. Activation verifies the archive digest, switches releases atomically, restarts all three services, and checks the dashboard and protected API endpoint. Failed startup restores the previous application release. Apply pending database migrations using the existing operator procedure before releasing code that requires them. Host provisioning, credentials and database migrations are managed separately.
+
 Use Node 24 and PostgreSQL 17. From a clean checkout install dependencies with `npm ci` separately in `backend` and `master-admin`. Build the backend with `npm run build`. Build the dashboard with `NPAY_SAME_ORIGIN_PROXY=true npm run build` (PowerShell uses `$env:NPAY_SAME_ORIGIN_PROXY='true'` first).
 
 Run `node backend/tests/integration/aws-staging.mjs` as a non-root user. On Windows the backend optional dependency supplies PostgreSQL. On Linux set `PG17_BIN` if different from /usr/lib/postgresql/17/bin. Set `OPENSSL` if needed and install the dashboard Playwright Chromium browser. Set `NPAY_TEST_NGINX` to an absolute nginx executable to exercise the supplied site config, otherwise the browser test uses a local Node HTTPS proxy. The test generates its own temporary CA, database, credentials and organization, binds PostgreSQL to 127.0.0.2:5432 and uses ports 18410, 18430, 18443 and 18480. Its simulated RDS DNS lookup is process-local. It does not need the workstation database or .env.

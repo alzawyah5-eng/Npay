@@ -14,14 +14,18 @@ git archive "$commit" backend master-admin | tar -x -C "$work"
   cd "$work/backend"
   npm ci --include=dev
   npm run build
-  npm prune --omit=dev --ignore-scripts
 )
 (
   cd "$work/master-admin"
   npm ci --include=dev
   NPAY_SAME_ORIGIN_PROXY=true npm run build
-  npm prune --omit=dev --ignore-scripts
 )
+if [[ ${NPAY_TEST_RELEASE:-0} == 1 ]]; then
+  (cd "$work/master-admin" && npm exec -- playwright install --with-deps chromium)
+  node "$work/backend/tests/integration/aws-staging.mjs"
+fi
+(cd "$work/backend" && npm prune --omit=dev --ignore-scripts)
+(cd "$work/master-admin" && npm prune --omit=dev --ignore-scripts)
 cd "$work"
 printf '%s\n' "$commit" > RELEASE_COMMIT
 tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
