@@ -56,12 +56,17 @@ definition = {"schemaVersion": "2.2", "description": "Activate a verified Npay s
 # Creation deliberately fails if either name is already owned by another configuration.
 aws("ssm", "create-document", "--name", document, "--document-type", "Command",
     "--content", json.dumps(definition))
+doc_arn = f"arn:aws:ssm:{region}:{account}:document/{document}"
+read_doc = {"Version": "2012-10-17", "Statement": [
+    allow(["ssm:GetDocument", "ssm:DescribeDocument"], doc_arn)]}
+aws("iam", "put-role-policy", "--role-name", "npay-staging-host",
+    "--policy-name", "ReadStagingReleaseDocument", "--policy-document", json.dumps(read_doc))
 created = aws("iam", "create-role", "--role-name", role,
               "--assume-role-policy-document", json.dumps(trust))
 policy = {"Version": "2012-10-17", "Statement": [
     allow("cloudformation:DescribeStacks", deployment["StackId"]),
     allow(["s3:PutObject", "s3:AbortMultipartUpload"], f"arn:aws:s3:::{bucket}/releases/*"),
-    allow("ssm:SendCommand", [f"arn:aws:ssm:{region}:{account}:document/{document}",
+    allow("ssm:SendCommand", [doc_arn,
                               f"arn:aws:ec2:{region}:{account}:instance/{host}"]),
     allow("ssm:ListCommandInvocations", "*"),
 ]}

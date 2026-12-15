@@ -53,7 +53,13 @@ try{
   const pgPath=p=>join(temp,p).replaceAll('\\','/').replaceAll("'","''");
   // The test connects over TCP/TLS. Avoid the system cluster's Unix socket directory on Linux CI.
   writeFileSync(join(data,'postgresql.conf'),"unix_socket_directories=''\nlisten_addresses='127.0.0.2'\nport=5432\nfsync=off\nssl=on\nssl_cert_file='"+pgPath('server.pem')+"'\nssl_key_file='"+pgPath('server.key')+"'\n");
-  pgctl('-l',join(temp,'db.log'),'-w','start');started=true;
+  if(!windows) {
+    const conf=join(data,'postgresql.conf');
+    writeFileSync(conf,"unix_socket_directories='"+pgPath(temp)+"'\n",{flag:'a'});
+  }
+  try { pgctl('-l',join(temp,'db.log'),'-w','start'); }
+  catch(error) { console.error(readFileSync(join(temp,'db.log'),'utf8')); throw error; }
+  started=true;
   const settings=stagingSettings('migrator',secret.migration);
   const admin=new pg.Client({...settings,user:'npay_provisioner',password,database:'postgres'});
   await admin.connect();try{await admin.query('CREATE DATABASE npay_staging');}finally{await admin.end();}
