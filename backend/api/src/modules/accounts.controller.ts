@@ -101,7 +101,9 @@ export class AccountsController implements OnModuleInit {
     const db=await this.pool.connect();
     try{
       await db.query('BEGIN');
-      const locked=await db.query('SELECT id FROM npay_app.accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE',[row.id,row.password_hash]);
+      const locked=await db.query(process.env.NPAY_ENV==='staging'
+        ?'SELECT id FROM npay_app.lock_staging_login($1,$2) AS id'
+        :'SELECT id FROM npay_app.accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE',[row.id,row.password_hash]);
       if(!locked.rowCount)throw invalid('Sign in again.',401);
       if(row.role==='agent')await verifyAgentFactor(db,row.id,this.encryptionKey,req.body?.code);
       await db.query(`INSERT INTO npay_app.sessions(token_digest,account_id,channel,expires_at,refresh_digest,refresh_until)

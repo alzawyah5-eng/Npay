@@ -17,7 +17,7 @@ import {createTrialWorkflow} from '../../integrations/finxplorconnect/trial.mjs'
 const pool=accountPool(process.env);
 @Module({controllers:[AgentAccessController,AdminAgentAccessController,AgentRequestsController,AdminWalletTransferDraftsController,AdminAgentSupportController,AgentWorkspaceController,AdminWorkspaceController,AccountsController,AccountHealthController,PayoutVerificationController,AgentFinxplorController,AdminFinxplorController,AdminRateController],
   providers:[{provide:'NPAY_ACCOUNT_POOL',useValue:pool},{provide:'FINXPLOR_SANDBOX_READS',useFactory:sandboxReadClient,inject:['NPAY_ACCOUNT_POOL']},
-    {provide:'FINXPLOR_TRIAL',useFactory:()=>createTrialWorkflow(pool,process.env)},FinxplorService]})
+    {provide:'FINXPLOR_TRIAL',useFactory:()=>process.env.NPAY_ENV==='staging'?null:createTrialWorkflow(pool,process.env)},FinxplorService]})
 class AccountModule { async onApplicationShutdown(){await pool.end();} }
 export async function start(port=Number(process.env.PORT??4100)){
   if(!Number.isSafeInteger(port)||port<1||port>65535)throw new Error('PORT must be a valid TCP port.');
@@ -39,9 +39,10 @@ export async function start(port=Number(process.env.PORT??4100)){
   });
   const express=app.getHttpAdapter().getInstance();
   if(staging)express.use((req:Request,res:Response,next:NextFunction)=>{
-    const safeRead=req.method==='GET' && req.path.startsWith('/v1/admin/');
+    const safeRead=req.method==='GET' && req.path.startsWith('/v1/admin/') &&
+      !/^\/v1\/admin\/workspace\/topups\/[^/]+\/receipt\/?$/i.test(req.path);
     const sessionWrite=req.method==='POST' && ['/v1/admin/login','/v1/admin/logout'].includes(req.path);
-    if(!safeRead&&!sessionWrite)return res.status(403).json({message:'Disabled in staging.'});
+    if(!(req.method==='GET' && req.path==='/v1/health')&&!safeRead&&!sessionWrite)return res.status(403).json({message:'Disabled in staging.'});
     if(sessionWrite&&req.get('origin')!==process.env.NPAY_ADMIN_ORIGIN)return res.sendStatus(403);
     next();
   });

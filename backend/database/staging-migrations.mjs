@@ -1,0 +1,125 @@
+import {readFile,readdir} from 'node:fs/promises';
+import {createHash,randomUUID} from 'node:crypto';
+import {readPlan} from './migrations.mjs';
+import {accountInput,hashPassword} from './accounts.mjs';
+
+const files = new URL(import.meta.url.includes('/dist/database/')?'../../database/accounts/':'./accounts/',import.meta.url);
+const sha = data=>createHash('sha256').update(data).digest('hex');
+export async function stagingPlan() {
+  const plan=[];
+  for(const [index,name] of (await readdir(files)).filter(n=>n.endsWith('.sql')).sort().entries()){
+    if(!name.startsWith(String(index+1).padStart(3,'0')+'_'))throw Error('Invalid account migration sequence');
+    const data=await readFile(new URL(name,files));
+    const sql=data.toString('utf8').replace(/current_database\(\)\s*<>\s*'npay_local' OR current_user\s*<>\s*'npay_accounts'/g,
+      "current_database()<>'npay_staging' OR current_user<>'npay_app_owner'");
+    plan.push({kind:'accounts',name,source:sha(data),sql,rendered:sha(sql)});
+  }
+  for(const file of await readPlan()){
+    // Only retarget account-session guards. The local-only transfer bypass
+    // and real identity submission routines deliberately retain their guards.
+    const sql=[24,26].includes(file.sequence)?file.sql.replace("current_database()<>'npay_local' OR session_user<>'npay_accounts'",
+      "current_database()<>'npay_staging' OR session_user<>'npay_accounts'"):file.sql;
+    plan.push({kind:'dedicated',name:file.filename,sequence:file.sequence,source:file.sha256,sql,rendered:sha(sql)});
+  }
+  return plan;
+}
+async function installed(client,plan) {
+  const rows=(await client.query('SELECT kind,name,source,rendered FROM npay_app.staging_migrations ORDER BY kind,name')).rows;
+  for(const kind of ['accounts','dedicated']){
+    const expected=plan.filter(f=>f.kind===kind);
+    for(const [i,row] of rows.filter(r=>r.kind===kind).entries()){
+      const f=expected[i];
+      if(!f||row.name!==f.name||row.source!==f.source||row.rendered!==f.rendered)throw Error('Staging migration history mismatch');
+    }
+  }
+  return new Set(rows.map(r=>r.kind+'/'+r.name));
+}
+export async function assertStagingReady(pool) {
+  const plan=await stagingPlan();
+  if((await installed(pool,plan)).size!==plan.length)throw Error('Staging migrations pending');
+  if(!(await pool.query("SELECT 1 FROM npay_app.accounts WHERE role='admin'")).rowCount)throw Error('Staging admin initialization pending');
+}
+async function transaction(pool,fn) {
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(668729)');
+    const value=await fn(client);
+    await client.query('COMMIT');return value;
+  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+}
+export async function migrateStaging(pool) {
+  const plan=await stagingPlan();
+  return transaction(pool,async c=>{
+    await c.query('SET LOCAL ROLE npay_app_owner');
+    const exists=(await c.query("SELECT to_regclass('npay_app.staging_migrations') AS t")).rows[0].t;
+    if(!exists){
+      const occupied=await c.query("SELECT 1 FROM pg_namespace WHERE nspname LIKE 'npay%' UNION ALL SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace");
+      if(occupied.rowCount)throw Error('Staging baseline requires a fresh database');
+      await c.query(`CREATE SCHEMA npay_app AUTHORIZATION npay_app_owner;
+        REVOKE CREATE ON SCHEMA npay_app FROM PUBLIC;
+        ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+        CREATE TABLE npay_app.staging_migrations(kind text CHECK(kind IN ('accounts','dedicated')),name text,source text NOT NULL,rendered text NOT NULL,PRIMARY KEY(kind,name));
+        CREATE TABLE npay_app.schema_migrations(filename text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())`);
+    }
+    const done=await installed(c,plan);
+    for(const f of plan){
+      if(done.has(f.kind+'/'+f.name))continue;
+      await c.query(f.kind==='accounts'?'SET LOCAL ROLE npay_app_owner':'SET LOCAL ROLE npay_owner');
+      try { await c.query(f.sql); }catch(e){throw Error(f.name+' failed ('+e.code+'): '+e.message);}
+      if(f.kind==='dedicated')await c.query("INSERT INTO npay_meta.schema_migrations(sequence,name,checksum,runner_version,duration_ms) VALUES($1,$2,$3,'staging-1',0)",[f.sequence,f.name,f.source]);
+      await c.query('SET LOCAL ROLE npay_app_owner');
+      if(f.kind==='accounts')await c.query('INSERT INTO npay_app.schema_migrations(filename,checksum) VALUES($1,$2)',[f.name,f.source]);
+      await c.query('INSERT INTO npay_app.staging_migrations VALUES($1,$2,$3,$4)',[f.kind,f.name,f.source,f.rendered]);
+    }
+    await c.query(`SET LOCAL ROLE npay_app_owner;
+      CREATE OR REPLACE FUNCTION npay_app.lock_staging_login(uuid,text) RETURNS SETOF uuid
+      LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS
+      'SELECT id FROM npay_app.accounts WHERE id=$1 AND password_hash=$2 FOR UPDATE';
+      REVOKE ALL ON FUNCTION npay_app.lock_staging_login(uuid,text) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION npay_app.lock_staging_login(uuid,text) TO npay_accounts;
+      GRANT USAGE ON SCHEMA npay_app TO npay_accounts;
+      REVOKE SELECT ON ALL TABLES IN SCHEMA npay_app FROM npay_accounts;
+      GRANT SELECT ON npay_app.staging_migrations,npay_app.accounts,npay_app.sessions,
+        npay_app.agent_recovery_requests,npay_app.agent_exchange_rates,npay_app.mobile_case_profiles,
+        npay_app.mobile_wallet_drafts,npay_app.mobile_support_requests,
+        npay_app.top_up_requests,npay_app.top_up_rejections,npay_app.payout_checks,
+        npay_app.payout_check_schedule,npay_app.payout_check_events,npay_app.payout_notification_hints,
+        npay_app.finxplor_accounts,npay_app.finxplor_jobs,npay_app.finxplor_observations,npay_app.finxplor_transfer_history,
+        npay_app.finxplor_wallet_snapshots,npay_app.finxplor_rate_observations,npay_app.finxplor_quotes,
+        npay_app.finxplor_quote_methods,npay_app.finxplor_sandbox_drafts,npay_app.finxplor_sandbox_reviews,
+        npay_app.finxplor_trial_orders,npay_app.finxplor_trial_events TO npay_accounts;
+      GRANT SELECT (key_id) ON npay_app.agent_onboarding,npay_app.mobile_kyc_key TO npay_accounts;
+      GRANT SELECT (request_id,sha256,key_id) ON npay_app.top_up_receipts TO npay_accounts;
+      GRANT SELECT (account_id,issuance_id,purpose,issued_at,expires_at,used_at,revoked_at)
+        ON npay_app.agent_access_codes TO npay_accounts;
+      GRANT INSERT,DELETE ON npay_app.sessions TO npay_accounts;
+      SET LOCAL ROLE npay_owner;
+      GRANT USAGE ON SCHEMA npay_private TO npay_accounts;
+      REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA npay_private FROM npay_accounts;
+      GRANT EXECUTE ON FUNCTION npay_private.dashboard_read(uuid,text,timestamptz,uuid),
+        npay_private.dashboard_wallet_link(uuid,uuid),npay_private.dashboard_wallet_draft_agents(uuid),
+        npay_private.dashboard_mobile_cases(uuid,uuid[]),npay_private.dashboard_fixture_cases(uuid,uuid[]),
+        npay_private.dashboard_kyc_review_state(uuid,uuid[]),npay_private.dashboard_topup_evidence(uuid,uuid),
+        npay_private.dashboard_topups(uuid,timestamptz,uuid),npay_private.dashboard_wallet_activity(uuid,uuid),
+        npay_private.dashboard_recovery_requests(uuid),npay_private.dashboard_agent_wallets(uuid,uuid[],timestamptz,uuid)
+        TO npay_accounts`);
+    return plan.length-done.size;
+  });
+}
+export async function seedStagingAdmin(pool,env) {
+  const data=accountInput({name:env.NPAY_ADMIN_NAME,email:env.NPAY_ADMIN_EMAIL,password:env.NPAY_ADMIN_PASSWORD});
+  if(data.password.length<20)throw Error('Staging admin password must have at least 20 characters');
+  return transaction(pool,async c=>{
+    await c.query('SET LOCAL ROLE npay_app_owner');
+    const existing=(await c.query("SELECT id,email FROM npay_app.accounts WHERE role='admin'")).rows;
+    if(existing.length && (existing.length!==1||existing[0].email!==data.email))throw Error('Unexpected existing staging admin');
+    const id=existing[0]?.id??(await c.query("INSERT INTO npay_app.accounts(name,email,password_hash,role) VALUES($1,$2,$3,'admin') RETURNING id",[data.name,data.email,await hashPassword(data.password)])).rows[0].id;
+    await c.query('SET LOCAL ROLE npay_owner');
+    if(!(await c.query('SELECT 1 FROM npay_private.dashboard_scopes WHERE admin_id=$1',[id])).rowCount){
+      const org=randomUUID();
+      await c.query('INSERT INTO npay.organizations(id,name) VALUES($1,$2)',[org,'Npay staging']);
+      await c.query('INSERT INTO npay_private.dashboard_scopes(admin_id,organization_id) VALUES($1,$2)',[id,org]);
+    }
+  });
+}

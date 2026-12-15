@@ -1,0 +1,75 @@
+{
+  "AccountId": "ACCOUNT_ID",
+  "Budget": {
+    "BudgetName": "npay-free-plan-gross-monthly",
+    "BudgetType": "COST",
+    "TimeUnit": "MONTHLY",
+    "BudgetLimit": {
+      "Amount": "40.00",
+      "Unit": "USD"
+    },
+    "CostTypes": {
+      "IncludeCredit": false,
+      "IncludeRefund": false,
+      "UseBlended": false
+    }
+  },
+  "NotificationsWithSubscribers": [
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 20,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "BILLING_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 40,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "BILLING_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 60,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "BILLING_EMAIL"
+        }
+      ]
+    },
+    {
+      "Notification": {
+        "NotificationType": "ACTUAL",
+        "ComparisonOperator": "GREATER_THAN",
+        "Threshold": 70,
+        "ThresholdType": "ABSOLUTE_VALUE"
+      },
+      "Subscribers": [
+        {
+          "SubscriptionType": "EMAIL",
+          "Address": "BILLING_EMAIL"
+        }
+      ]
+    }
+  ]
+}

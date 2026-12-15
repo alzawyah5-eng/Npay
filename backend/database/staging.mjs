@@ -14,6 +14,8 @@ export function verifyStaging(env) {
   for (const [key,value] of Object.entries(required)) {
     if (env[key] !== value) throw Error('Invalid staging setting: '+key);
   }
+  if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0' ||
+      (env.NPAY_BIND_HOST && env.NPAY_BIND_HOST !== '127.0.0.1')) throw Error('Unsafe staging transport setting');
   for (const [key,value] of Object.entries(env)) {
     if (!value) continue;
     if (/^(PHOTONPAY_|FINXPLOR_|NPAY_(TWILIO_|PHOTONPAY_|IDP_|DISPOSABLE_DATABASE$|TEST_MODE$|MIGRATION_URL$))/.test(key)
@@ -50,9 +52,14 @@ export async function verifyStagingLogin(client,settings) {
     EXISTS(SELECT FROM pg_namespace WHERE (nspname LIKE 'npay%' OR nspname='public')
       AND has_schema_privilege(current_user,oid,'CREATE')) AS ddl,
     EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='npay_app' AND c.relkind IN ('r','p') AND
+      (has_table_privilege(current_user,c.oid,'UPDATE,TRUNCATE') OR
+       (has_table_privilege(current_user,c.oid,'INSERT,DELETE') AND
+        (current_user<>'npay_accounts' OR c.relname<>'sessions')))) AS unsafe_writes,
+    EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname IN ('public','npay','npay_meta','npay_private','npay_app') AND c.relowner=current_user::regrole) AS owns`);
   if(r.db!=='npay_staging'||r.actor!==settings.user||r.login!==settings.user||r.major!==17||
-    !r.encrypted||r.elevated||r.membership||r.owns||r.ddl) throw Error('Unexpected staging database identity, TLS or privileges');
+    !r.encrypted||r.elevated||r.membership||r.owns||r.ddl||r.unsafe_writes) throw Error('Unexpected staging database identity, TLS or privileges');
 }
 // Validate every physical connection before the pool lends it to application code.
 export function stagingPool(settings) {

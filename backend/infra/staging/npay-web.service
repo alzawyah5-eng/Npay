@@ -1,0 +1,25 @@
+[Unit]
+Description=Npay staging web
+After=network-online.target
+
+[Service]
+Environment=NODE_OPTIONS=--max-old-space-size=256
+User=npay-web
+Group=npay-web
+WorkingDirectory=/opt/npay/current/master-admin
+Environment=NODE_ENV=production NPAY_SAME_ORIGIN_PROXY=true NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4300
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/npay/current/master-admin/.next/cache
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+StandardOutput=append:/var/log/npay/web.log
+StandardError=inherit
+[Install]
+WantedBy=multi-user.target

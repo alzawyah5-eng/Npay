@@ -1,0 +1,24 @@
+[Unit]
+Description=Npay staging worker
+After=network-online.target npay-secrets.service
+Requires=npay-secrets.service
+[Service]
+Environment=NODE_OPTIONS=--max-old-space-size=256
+User=npay-worker
+Group=npay-worker
+WorkingDirectory=/opt/npay/current/backend
+EnvironmentFile=/run/npay-secrets/worker.env
+ExecStart=/usr/local/bin/node dist/worker/src/main.js
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+IPAddressDeny=any
+IPAddressAllow=localhost 10.84.0.2/32 10.84.10.0/24 10.84.11.0/24
+UMask=0077
+StandardOutput=append:/var/log/npay/worker.log
+StandardError=inherit
+[Install]
+WantedBy=multi-user.target

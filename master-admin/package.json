@@ -7,9 +7,6 @@
     "dev": "next dev --hostname 127.0.0.1",
     "prebuild": "node scripts/prepare-pdf-assets.mjs",
     "build": "next build",
-    "cf:build": "opennextjs-cloudflare build",
-    "cf:preview": "opennextjs-cloudflare build && wrangler dev",
-    "cf:deploy": "opennextjs-cloudflare build && wrangler deploy",
     "start": "node scripts/start.mjs",
     "typecheck": "tsc --noEmit",
     "test:browser": "playwright test",
@@ -22,18 +19,13 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "^1.21.0",
     "@playwright/test": "1.65.1",
     "@types/node": "24.10.1",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "oxlint": "1.26.0",
     "prettier": "3.6.2",
-    "typescript": "5.9.3",
-    "wrangler": "^4.173.1"
-  },
-  "allowScripts": {
-    "workerd@1.20261208.1": true
+    "typescript": "5.9.3"
   },
   "overrides": {
     "terser": "5.51.4"
