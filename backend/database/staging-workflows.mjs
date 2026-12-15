@@ -14,7 +14,7 @@ export async function seedStagingWalletPool(db){
         SELECT org,'CAPACITY',code,'AED' FROM unnest(ARRAY['CAPACITY_SOURCE','TREASURY_AVAILABLE','CAPACITY_CONSUMED']) code ON CONFLICT DO NOTHING;
       IF NOT EXISTS(SELECT FROM npay.journals WHERE organization_id=org AND event_ref='STAGING_MOCK_OPENING') THEN
         INSERT INTO npay.balance_snapshots(organization_id,provider_id,available_minor,as_of,settled_watermark,actor_id,source,digest)
-          VALUES(org,provider,1000000,now(),0,actor,'NPAY_STAGING_MOCK',sha256(convert_to(provider::text,'UTF8'))) RETURNING id INTO snap;
+          VALUES(org,provider,2000000,now(),0,actor,'NPAY_STAGING_MOCK',sha256(convert_to(provider::text,'UTF8'))) RETURNING id INTO snap;
         PERFORM npay_private.move(org,actor,provider,'STAGING_MOCK_OPENING',
           npay_private.account(org,'CAPACITY_SOURCE',NULL),npay_private.account(org,'TREASURY_AVAILABLE',NULL),1000000,snap);
       END IF;
@@ -119,11 +119,11 @@ export async function applyStagingWorkflows(db, registrationMigration) {
       IF current_database()<>'npay_staging' OR session_user<>'npay_worker' THEN RAISE insufficient_privilege; END IF;
       IF NOT pg_try_advisory_xact_lock(668730) THEN RETURN; END IF;
       INSERT INTO npay.balance_snapshots(organization_id,provider_id,available_minor,as_of,settled_watermark,actor_id,source,digest)
-        SELECT p.organization_id,p.id,1000000,statement_timestamp(),0,a.id,'NPAY_STAGING_MOCK',
+        SELECT p.organization_id,p.id,2000000,statement_timestamp(),0,a.id,'NPAY_STAGING_MOCK',
           sha256(convert_to(p.id::text||statement_timestamp()::text,'UTF8'))
         FROM npay.provider_accounts p JOIN npay.principals a ON a.organization_id=p.organization_id
         WHERE p.account_ref='NPAY_STAGING_MOCK' AND a.subject='npay/staging/mock-provider' AND a.role='auditor' AND a.active
-        AND NOT EXISTS(SELECT FROM npay.balance_snapshots s WHERE s.provider_id=p.id AND s.as_of>now()-interval '3 minutes');
+        AND NOT EXISTS(SELECT FROM npay.balance_snapshots s WHERE s.provider_id=p.id AND s.available_minor=2000000 AND s.as_of>now()-interval '3 minutes');
     END $$;
     REVOKE ALL ON FUNCTION npay_private.refresh_staging_mock_balance() FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION npay_private.refresh_staging_mock_balance() TO npay_worker`);
