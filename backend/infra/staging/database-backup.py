@@ -1,6 +1,7 @@
 """Operator-side Npay staging archive and isolated recovery drill."""
 import argparse
 import hashlib
+import ipaddress
 import os
 from pathlib import Path
 import re
@@ -36,7 +37,11 @@ def check_target(recovery):
         raise ValueError("Set PGSSLROOTCERT to the trusted RDS CA bundle")
     for name in ("PGSERVICE", "PGSERVICEFILE", "PGOPTIONS"):
         os.environ.pop(name, None)
-    os.environ.update(PGSSLMODE="verify-full", PGGSSENCMODE="disable", PGPORT="5432",
+    port = os.environ.get("NPAY_SSM_LOCAL_PORT", "5432")
+    if port != "5432" and not (port.isascii() and port.isdigit() and 1024 <= int(port) <= 65535
+                               and ipaddress.ip_address(os.environ.get("PGHOSTADDR", "")).is_loopback):
+        raise ValueError("A forwarded port requires a loopback PGHOSTADDR")
+    os.environ.update(PGSSLMODE="verify-full", PGGSSENCMODE="disable", PGPORT=port,
                       PGUSER="npay_provisioner", PGCONNECT_TIMEOUT="10")
     facts = sql("""SELECT current_database(), session_user, current_setting('server_version_num')::int/10000,
                     ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()""")
@@ -76,8 +81,9 @@ def restore(args, openssl):
     db = check_target(True)
     with tempfile.TemporaryDirectory(dir=args.scratch) as staging:
         plain = Path(staging) / "recovery.dump"
+        passphrase = ["-passin", "stdin"] if args.key_pass_stdin else []
         subprocess.run([openssl, "cms", "-decrypt", "-binary", "-inform", "DER", "-in",
-                        str(args.archive), "-inkey", args.key, "-out", str(plain)], check=True)
+                        str(args.archive), "-inkey", args.key, *passphrase, "-out", str(plain)], check=True)
         subprocess.run(pg("pg_restore", "--single-transaction", "--exit-on-error", "-w",
                           "--dbname", db, str(plain)), check=True)
     print("Recovered into", db)
@@ -91,6 +97,7 @@ if __name__ == "__main__":
     create.add_argument("--cert", required=True)
     recover = actions.add_parser("restore")
     recover.add_argument("--key", required=True)
+    recover.add_argument("--key-pass-stdin", action="store_true", help="Read the private key passphrase from standard input")
     recover.add_argument("--scratch", required=True, help="Private encrypted scratch directory or tmpfs")
     recover.add_argument("--sha256", required=True)
     for command in (create, recover):
