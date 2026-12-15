@@ -51,7 +51,8 @@ try{
   writeFileSync(join(temp,'ext'),'subjectAltName=DNS:'+host+',DNS:localhost\nextendedKeyUsage=serverAuth\n');
   run(openssl,['x509','-req','-in','server.csr','-CA','ca.pem','-CAkey','ca.key','-CAcreateserial','-days','2','-extfile','ext','-out','server.pem']);
   const pgPath=p=>join(temp,p).replaceAll('\\','/').replaceAll("'","''");
-  writeFileSync(join(data,'postgresql.conf'),"listen_addresses='127.0.0.2'\nport=5432\nfsync=off\nssl=on\nssl_cert_file='"+pgPath('server.pem')+"'\nssl_key_file='"+pgPath('server.key')+"'\n");
+  // The test connects over TCP/TLS. Avoid the system cluster's Unix socket directory on Linux CI.
+  writeFileSync(join(data,'postgresql.conf'),"unix_socket_directories=''\nlisten_addresses='127.0.0.2'\nport=5432\nfsync=off\nssl=on\nssl_cert_file='"+pgPath('server.pem')+"'\nssl_key_file='"+pgPath('server.key')+"'\n");
   pgctl('-l',join(temp,'db.log'),'-w','start');started=true;
   const settings=stagingSettings('migrator',secret.migration);
   const admin=new pg.Client({...settings,user:'npay_provisioner',password,database:'postgres'});
