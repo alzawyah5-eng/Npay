@@ -30,6 +30,10 @@ jobs:
         run: |
           sudo systemctl stop postgresql
           if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
+            curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/pgdg.asc"
+            test "$(gpg --show-keys --with-colons "$RUNNER_TEMP/pgdg.asc" | awk -F: '$1=="fpr"{print $10;exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+            sudo install -m 0644 "$RUNNER_TEMP/pgdg.asc" /usr/share/keyrings/npay-pgdg.asc
+            echo 'deb [signed-by=/usr/share/keyrings/npay-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/npay-pgdg.list
             sudo apt-get update
             sudo apt-get install -y postgresql-17
             sudo systemctl stop postgresql
