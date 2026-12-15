@@ -28,7 +28,8 @@ class _LiveIdScannerState extends State<LiveIdScanner>
   final readings = IdScanReadings();
   final hold = IdFrameHold();
   final clock = Stopwatch()..start();
-  Duration? lastRead;
+  final wordBoxes = ValueNotifier<List<Rect>>(const []);
+  bool cardEdgesVisible = false;
   double? progress;
   bool processing = false, finished = false, initializing = true;
   String? failure;
@@ -137,12 +138,10 @@ class _LiveIdScannerState extends State<LiveIdScanner>
         controller == null ||
         processing ||
         finished ||
-        failure != null ||
-        (lastRead != null && (now - lastRead!).inMilliseconds < 250)) {
+        failure != null) {
       return;
     }
     processing = true;
-    lastRead = now;
     try {
       final degrees = const {
         DeviceOrientation.portraitUp: 0,
@@ -158,23 +157,6 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       final aspect = controller.value.aspectRatio;
       final guide = idGuideInImage(upright, portrait ? 1 / aspect : aspect);
       final plane = frame.planes.single;
-      final image = InputImage.fromBytes(
-        bytes: plane.bytes,
-        metadata: InputImageMetadata(
-          size: size,
-          rotation: InputImageRotationValue.fromRawValue(rotation)!,
-          format: InputImageFormat.nv21,
-          bytesPerRow: plane.bytesPerRow,
-        ),
-      );
-      final result = await reader.processImage(image);
-      if (!mounted || finished) return;
-      final lines = result.blocks
-          .expand((b) => b.lines)
-          .where((l) => insideIdGuide(l.boundingBox, guide))
-          .toList();
-      final live = readCard(lines);
-      final key = live.signature;
       final luma = IdFrameLuma(
         plane.bytes,
         frame.width,
@@ -182,11 +164,55 @@ class _LiveIdScannerState extends State<LiveIdScanner>
         plane.bytesPerRow,
         rotation,
       );
+      final hasEdges = luma.hasCardEdges(guide);
+      if (cardEdgesVisible != hasEdges) {
+        setState(() => cardEdgesVisible = hasEdges);
+        if (hasEdges && progress == null) {
+          showHint('Card in frame. Reading the $side.');
+        }
+      }
+      final crop = cropIdPreview(
+        plane.bytes,
+        frame.width,
+        frame.height,
+        rotation,
+        guide.size,
+      );
+      final localGuide = guide.shift(-crop.origin);
+      final result = await reader.processImage(
+        InputImage.fromBytes(
+          bytes: crop.bytes,
+          metadata: InputImageMetadata(
+            size: crop.size,
+            rotation: InputImageRotationValue.fromRawValue(rotation)!,
+            format: InputImageFormat.nv21,
+            bytesPerRow: crop.size.width.toInt(),
+          ),
+        ),
+      );
+      if (!mounted || finished) return;
+      final lines = result.blocks
+          .expand((b) => b.lines)
+          .where((l) => insideIdGuide(l.boundingBox, localGuide))
+          .toList();
+      final live = readCard(lines);
+      final key = live.signature;
+      wordBoxes.value = [
+        if (key != null || hasEdges)
+          for (final line in lines)
+            for (final word in line.elements)
+              if (insideIdGuide(word.boundingBox, localGuide))
+                mapIdRect(
+                  word.boundingBox.intersect(localGuide),
+                  localGuide,
+                  const Rect.fromLTWH(0, 0, 1, 1),
+                ),
+      ];
       if (key == null) {
         hold.miss();
         readings.observe(null, const {}, const []);
         showHint(
-          luma.hasCardEdges(guide)
+          hasEdges
               ? 'Keep the $side in focus so the card number is readable.'
               : 'Center the $side of the card inside the frame.',
         );
@@ -197,7 +223,7 @@ class _LiveIdScannerState extends State<LiveIdScanner>
           .reduce((a, b) => a.expandToInclude(b));
       if ((bounds.width < guide.width * 0.38 ||
               bounds.height < guide.height * 0.12) &&
-          !luma.hasCardEdges(guide)) {
+          !hasEdges) {
         hold.reset();
         readings.reset();
         showHint('Move closer so the card fills the frame.');
@@ -215,15 +241,6 @@ class _LiveIdScannerState extends State<LiveIdScanner>
           )
           .firstOrNull;
       final center = anchorLine?.boundingBox.center ?? bounds.center;
-      final held = hold.observe(
-        key,
-        Offset(
-          (center.dx - guide.left) / guide.width,
-          (center.dy - guide.top) / guide.height,
-        ),
-        luma.sample(guide),
-        now,
-      );
       final wanted = idDateFields.keys.where(
         (key) => !captured.values.any((s) => s.fields.containsKey(key)),
       );
@@ -231,6 +248,17 @@ class _LiveIdScannerState extends State<LiveIdScanner>
         ...live.fields,
         ...live.faintDates,
       }, wanted);
+      final held = hold.observe(
+        key,
+        Offset(
+          (center.dx - localGuide.left) / guide.width,
+          (center.dy - localGuide.top) / guide.height,
+        ),
+        luma.sample(guide),
+        now,
+        clearRead:
+            readable && hasEdges && wanted.every(live.fields.containsKey),
+      );
       if (held < 1 || !readable) {
         showHint(
           held < 1
@@ -270,9 +298,12 @@ class _LiveIdScannerState extends State<LiveIdScanner>
             }
             return;
           }
+          cardEdgesVisible = false;
+          wordBoxes.value = const [];
           showHint('Front scanned. Turn the card over inside the frame.');
         } else {
           if (mounted && !finished) {
+            wordBoxes.value = const [];
             showHint('Keep all four corners in the frame for another scan.');
           }
         }
@@ -284,6 +315,7 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       if (mounted && !finished) await controller.startImageStream(readFrame);
     } catch (_) {
       if (mounted && !finished) {
+        wordBoxes.value = const [];
         setState(
           () =>
               failure = 'Scanning stopped. Go back and open the scanner again.',
@@ -301,6 +333,7 @@ class _LiveIdScannerState extends State<LiveIdScanner>
     WidgetsBinding.instance.removeObserver(this);
     unawaited(camera?.dispose());
     if (!processing) unawaited(reader.close());
+    wordBoxes.dispose();
     super.dispose();
   }
 
@@ -322,7 +355,11 @@ class _LiveIdScannerState extends State<LiveIdScanner>
                         controller!,
                         child: IgnorePointer(
                           child: CustomPaint(
-                            painter: _CardGuidePainter(progress),
+                            painter: _CardGuidePainter(
+                              progress,
+                              wordBoxes,
+                              cardEdgesVisible,
+                            ),
                           ),
                         ),
                       )
@@ -346,7 +383,10 @@ class _LiveIdScannerState extends State<LiveIdScanner>
 }
 
 class _CardGuidePainter extends CustomPainter {
-  const _CardGuidePainter(this.progress);
+  _CardGuidePainter(this.progress, this.words, this.cardEdgesVisible)
+    : super(repaint: words);
+  final ValueNotifier<List<Rect>> words;
+  final bool cardEdgesVisible;
   final double? progress;
 
   @override
@@ -364,10 +404,25 @@ class _CardGuidePainter extends CustomPainter {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
-      ..color = progress == null
+      ..color = progress == null && !cardEdgesVisible
           ? const Color(0xFFF6FAF8)
           : const Color(0xFFA9DFC6);
     canvas.drawPath(outline, stroke);
+    final boxPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = const Color(0xFF46F3A8);
+    for (final word in words.value) {
+      final box = mapIdRect(
+        word,
+        const Rect.fromLTWH(0, 0, 1, 1),
+        guide.outerRect,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(2)),
+        boxPaint,
+      );
+    }
     final held = progress;
     if (held != null && held > 0) {
       final perimeter = outline.computeMetrics().first;
@@ -383,5 +438,6 @@ class _CardGuidePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CardGuidePainter oldDelegate) =>
-      progress != oldDelegate.progress;
+      progress != oldDelegate.progress ||
+      cardEdgesVisible != oldDelegate.cardEdgesVisible;
 }

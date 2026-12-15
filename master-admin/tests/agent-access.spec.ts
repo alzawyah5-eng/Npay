@@ -29,7 +29,27 @@ test("an administrator opens a wallet and issues the mobile reference with one i
   const submit = card.getByRole("checkbox");
   await expect(submit).toBeDisabled();
   await expect(card.getByLabel("Branch",{exact:true})).toHaveValue(branchId);
-  await card.getByLabel("Authorized transaction limit in AED").fill("123.45");
+  const limit = card.getByLabel("Authorized transaction limit in AED");
+  const enterPassword = card.getByText("Enter password", {exact:true});
+  for (const refresh of ["panel", "browser"]) {
+    await expect(limit).toHaveValue("");
+    await expect(limit).toHaveAttribute("type", "number");
+    await expect(card.locator('input[type="password"]')).toHaveCount(0);
+    await limit.fill("50.25");
+    await enterPassword.click();
+    await card.getByLabel("Confirm administrator password").fill("temporary-confirmation");
+    if (refresh === "browser") {
+      await page.reload();
+      await card.getByLabel("Agent",{exact:true}).selectOption(agent.id);
+    } else {
+      await card.getByRole("button",{name:"Refresh",exact:true}).click();
+    }
+  }
+  await expect(limit).toHaveValue("");
+  await expect(card.locator('input[type="password"]')).toHaveCount(0);
+  await limit.fill("123.45");
+  await enterPassword.click();
+  await expect(card.getByLabel("Confirm administrator password")).toHaveValue("");
   await card.getByLabel("Confirm administrator password").fill("fixture-confirmation");
   expect(mutations).toEqual([]);
   await submit.click();
@@ -122,6 +142,7 @@ test("review a recovery, confirm identity and password, copy the one-time refere
   const label = await check.locator("..").boundingBox(),
     box = await check.boundingBox();
   expect(Math.abs(label!.x - box!.x)).toBeLessThan(3);
+  await card.getByText("Enter password", {exact:true}).click();
   await card.getByLabel("Confirm administrator password").fill("wrong");
   await issue.click();
   await expect(card.getByRole("alert")).toContainText(
@@ -144,6 +165,7 @@ test("review a recovery, confirm identity and password, copy the one-time refere
     card.getByRole("button", { name: "Replace private reference" }),
   ).toBeVisible();
   await expect(secret).toHaveCount(0);
+  await card.getByText("Enter password", {exact:true}).click();
   await card
     .getByLabel("Confirm administrator password")
     .fill("fixture-confirmation");

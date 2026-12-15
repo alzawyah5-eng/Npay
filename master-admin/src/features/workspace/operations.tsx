@@ -529,10 +529,10 @@ function OperatorField({ role, inputRef }: { role: string; inputRef?: RefObject<
         required
         maxLength={512}
       />
-      <a href="http://localhost:4110" target="_blank" rel="noreferrer">
+      <a href="/operator-sign-in" target="_blank" rel="noreferrer">
         {role === "compliance"
-          ? t("Sign in as a named compliance member", "Sign in as a named compliance member")
-          : t("Sign in as a named ledger member", "Sign in as a named ledger member")}
+          ? t("Sign in as a named compliance member", "تسجيل الدخول كعضو امتثال")
+          : t("Sign in as a named ledger member", "تسجيل الدخول كعضو في السجل المالي")}
       </a>
     </label>
   );

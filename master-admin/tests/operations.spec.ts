@@ -420,6 +420,7 @@ test("wallet enrollment, top-up decisions and incomplete KYC in the connected UI
   const activation = page.locator(".agent-assistance");
   await activation.getByLabel("Agent", {exact:true}).selectOption(accountId);
   await activation.getByLabel("Authorized transaction limit in AED").fill("120.01");
+  await activation.getByText("Enter password", {exact:true}).click();
   await activation.getByLabel("Confirm administrator password").fill("fixture-only");
   await activation.getByRole("checkbox").click();
   await expect(activation.getByRole("status")).toContainText("Wallet active.");

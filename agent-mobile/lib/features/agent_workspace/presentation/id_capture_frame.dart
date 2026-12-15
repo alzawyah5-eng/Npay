@@ -23,10 +23,50 @@ Rect idGuideInImage(Size upright, double previewAspect) {
   return idCardGuide(preview.size).shift(preview.topLeft);
 }
 
+Rect mapIdRect(Rect box, Rect from, Rect to) => Rect.fromLTRB(
+  to.left + (box.left - from.left) * to.width / from.width,
+  to.top + (box.top - from.top) * to.height / from.height,
+  to.left + (box.right - from.left) * to.width / from.width,
+  to.top + (box.bottom - from.top) * to.height / from.height,
+);
+
 bool insideIdGuide(Rect text, Rect guide) {
   if (text.isEmpty || !guide.contains(text.center)) return false;
   final overlap = guide.intersect(text);
   return overlap.width * overlap.height >= text.width * text.height * 0.9;
+}
+
+/// Crop the centered guide in sensor space before passing NV21 to ML Kit.
+/// Equal, even margins keep the VU pairs aligned and the crop centered after
+/// any quarter-turn. Keep a small border for words near the guide edges.
+({Uint8List bytes, Size size, Offset origin}) cropIdPreview(
+  Uint8List bytes,
+  int width,
+  int height,
+  int rotation,
+  Size guide,
+) {
+  final sideways = rotation % 180 != 0;
+  final target = sideways ? guide.flipped : guide;
+  final x = math.max(0, (width - target.width * 1.08).floor() ~/ 4 * 2);
+  final y = math.max(0, (height - target.height * 1.08).floor() ~/ 4 * 2);
+  final w = width - 2 * x, h = height - 2 * y;
+  final cropped = Uint8List(w * h * 3 ~/ 2);
+  var dest = 0;
+  for (var row = 0; row < h + h ~/ 2; row++) {
+    final src = row < h
+        ? (row + y) * width + x
+        : (height + y ~/ 2 + row - h) * width + x;
+    cropped.setRange(dest, dest + w, bytes, src);
+    dest += w;
+  }
+  return (
+    bytes: cropped,
+    size: Size(w.toDouble(), h.toDouble()),
+    origin: sideways
+        ? Offset(y.toDouble(), x.toDouble())
+        : Offset(x.toDouble(), y.toDouble()),
+  );
 }
 
 /// Sample only the NV21 luminance plane. No second image conversion or
@@ -102,7 +142,7 @@ class IdFrameLuma {
 }
 
 class IdFrameHold {
-  static const duration = Duration(milliseconds: 900);
+  static const duration = Duration(milliseconds: 300);
   String? _sideKey;
   Duration? _start, _lastSeen;
   Uint8List? _reference;
@@ -121,7 +161,13 @@ class IdFrameHold {
 
   /// The anchor is the printed ID/card number or machine-readable line.
   /// Measure from the initial pose so slow drift also restarts the hold.
-  double observe(String key, Offset anchor, Uint8List sample, Duration time) {
+  double observe(
+    String key,
+    Offset anchor,
+    Uint8List sample,
+    Duration time, {
+    bool clearRead = false,
+  }) {
     if (key != _sideKey ||
         _lastSeen == null ||
         time - _lastSeen! > const Duration(milliseconds: 1600) ||
@@ -136,10 +182,8 @@ class IdFrameHold {
     }
     _missed = false;
     _lastSeen = time;
-    return ((time - _start!).inMilliseconds / duration.inMilliseconds).clamp(
-      0.0,
-      1.0,
-    );
+    final requiredMs = clearRead ? 150 : duration.inMilliseconds;
+    return ((time - _start!).inMilliseconds / requiredMs).clamp(0.0, 1.0);
   }
 
   bool _moved(Uint8List current) {

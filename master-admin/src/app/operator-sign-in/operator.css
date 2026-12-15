@@ -1,0 +1,95 @@
+.issuer-body { margin: 0; font-family: "Operator Manrope", "Segoe UI", sans-serif; }
+.operator-screen, .operator-screen * { box-sizing: border-box; }
+.operator-screen {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  color: #173e31;
+  background: radial-gradient(ellipse at 12% 4%, #e2ecd9, transparent 58%), #f5f7f2;
+}
+.operator-card {
+  width: min(100%, 448px);
+  min-width: 0;
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid #d7e1d3;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 16px 48px -28px #183f3255;
+}
+.operator-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 26px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e3e9e0;
+}
+.operator-brand img { display: block; width: 120px; height: auto; }
+.operator-brand span {
+  color: #28543c;
+  background: #edf4e8;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.operator-card h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spacing: -.035em; }
+.operator-card p { margin: 12px 0 20px; font-size: 15px; line-height: 1.55; color: #476052; }
+.operator-card button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #146248;
+  color: white;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.operator-card button:hover { background: #104c38; }
+.operator-card button:disabled { cursor: wait; opacity: .8; }
+.operator-card button.secondary { margin-top: 8px; background: white; color: #165c46; border-color: #c9d8cc; }
+.operator-card button.secondary:hover { background: #f2f6f0; }
+.operator-card :focus-visible { outline: 3px solid #197656; outline-offset: 3px; }
+.operator-card [hidden] { display: none; }
+.operator-card a { color: #115940; text-underline-offset: 3px; }
+.operator-card pre, .operator-facts {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f3f6f0;
+  font-size: 14px;
+}
+.operator-card pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.operator-facts div { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; padding: 4px 0; }
+.operator-facts dd { margin: 0; font-weight: 700; }
+.operator-facts #role { text-transform: capitalize; }
+.operator-card .operator-feedback { margin: 16px 0 0; color: #195c45; font-size: 14px; }
+.operator-card .operator-feedback[data-error="true"] { color: #9a332c; }
+.operator-card .operator-feedback:empty { margin: 0; }
+.operator-card [data-working="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: operator-spin .8s linear infinite;
+}
+.operator-card p[data-working="true"]::before { margin-inline-end: 8px; vertical-align: -.1em; }
+@keyframes operator-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .operator-card button { transition: none; }
+  .operator-card [data-working="true"]::before { animation: none; }
+}

@@ -52,6 +52,7 @@ function ReferenceForm({
   const [loadError, setLoadError] = useState(false),
     [attempt, reload] = useState(0);
   const [passwordError, setPasswordError] = useState(false);
+  const [enteringPassword, setEnteringPassword] = useState(false);
   const passField = useRef<HTMLInputElement>(null),
     referenceField = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -60,6 +61,15 @@ function ReferenceForm({
   const activating = purpose === "activation";
   const [setup, setSetup] = useState<ActivationSetup | null>(null);
   const [branch, setBranch] = useState(""), [limit, setLimit] = useState("");
+  useEffect(() => {
+    setLimit("");
+    setPassword("");
+    setPasswordError(false);
+    setEnteringPassword(false);
+  }, [refresh]);
+  useEffect(() => {
+    if (enteringPassword) passField.current?.focus();
+  }, [enteringPassword]);
   const minor = fromDecimal(limit);
   const allowed = !!setup && (setup.wallet
     ? setup.wallet.status === "ACTIVE" && !setup.wallet.restricted
@@ -231,7 +241,7 @@ function ReferenceForm({
               " (Dubai)"}
         </p>
       )}
-      <form className="access-form" onSubmit={submit}>
+      <form className="access-form" autoComplete="off" onSubmit={submit}>
         {!!action && <NpayLoader compact label={t("Updating agent access…", "جارٍ تحديث وصول الوكيل…")} />}
         {activating && ready && setup && !setup.wallet && <>
           <label>{t("Branch", "الفرع")}
@@ -241,7 +251,8 @@ function ReferenceForm({
             </select>
           </label>
           <label>{t("Authorized transaction limit in AED", "حد المعاملة المعتمد بالدرهم")}
-            <input inputMode="decimal" value={limit} disabled={!!action} onChange={e => setLimit(e.target.value)} />
+            <input type="number" name="transactionLimitAed" inputMode="decimal" min="0.01" max="9999999999.99" step="0.01" autoComplete="off"
+              value={limit} disabled={!!action} onChange={e => setLimit(e.target.value)} />
           </label>
           {!setup.branches.length && <p role="alert">{t("No branch is available for this wallet.", "لا يوجد فرع متاح لهذه المحفظة.")}</p>}
           {limit && (!minor || minor.length > 12) && <p role="alert">{t("Enter a positive limit up to AED 9,999,999,999.99 with at most two decimal places.", "أدخل حداً موجباً حتى 9,999,999,999.99 درهم وبمنزلتين عشريتين كحد أقصى.")}</p>}
@@ -261,11 +272,12 @@ function ReferenceForm({
         </label>}
         <label>
           {t("Confirm administrator password", "تأكيد كلمة مرور المسؤول")}
-          <input
+          {enteringPassword ? <input
             ref={passField}
             type="password"
             required
-            autoComplete="current-password"
+            name="actionConfirmation"
+            autoComplete="off"
             value={password}
             disabled={!!action}
             aria-invalid={passwordError}
@@ -276,7 +288,9 @@ function ReferenceForm({
               setPassword(e.target.value);
               setPasswordError(false);
             }}
-          />
+          /> : <button type="button" disabled={!agent || !ready || !!action} onClick={() => setEnteringPassword(true)}>
+            {t("Enter password", "أدخل كلمة المرور")}
+          </button>}
         </label>
         {passwordError && (
           <p id="agent-password-error" role="alert">

@@ -5,12 +5,65 @@ import 'package:npay_agent/features/agent_workspace/presentation/id_capture_fram
 
 void main() {
   test(
+    'NV21 crop preserves sensor pixels, VU pairs and upright box offsets',
+    () {
+      const w = 48, h = 32;
+      final bytes = Uint8List.fromList(
+        List.generate(w * h * 3 ~/ 2, (i) => i % 251),
+      );
+      for (final rotation in [0, 90, 180, 270]) {
+        final crop = cropIdPreview(bytes, w, h, rotation, const Size(19, 12));
+        final cw = crop.size.width.toInt(), ch = crop.size.height.toInt();
+        final x = (w - cw) ~/ 2, y = (h - ch) ~/ 2;
+        expect(x.isEven && y.isEven, isTrue);
+        expect(crop.bytes.length, cw * ch * 3 ~/ 2);
+        for (var row = 0; row < ch + ch ~/ 2; row++) {
+          final src = row < ch
+              ? (y + row) * w + x
+              : w * h + (y ~/ 2 + row - ch) * w + x;
+          expect(
+            crop.bytes.sublist(row * cw, (row + 1) * cw),
+            bytes.sublist(src, src + cw),
+          );
+        }
+        final upright = rotation % 180 == 0
+            ? const Size(w * 1.0, h * 1.0)
+            : const Size(h * 1.0, w * 1.0);
+        final rotatedCrop = rotation % 180 == 0 ? crop.size : crop.size.flipped;
+        expect(rotatedCrop.center(crop.origin), upright.center(Offset.zero));
+      }
+    },
+  );
+
+  test('clear reads shorten the hold only for a stable card', () {
+    final hold = IdFrameHold();
+    final sample = Uint8List.fromList([40, 60, 80, 100]);
+    double read(int time, double x) => hold.observe(
+      'id',
+      Offset(x, 0.5),
+      sample,
+      Duration(milliseconds: time),
+      clearRead: true,
+    );
+    expect(read(0, 0.5), 0);
+    expect(read(100, 0.5), lessThan(1));
+    expect(read(150, 0.5), 1);
+    expect(read(180, 0.8), 0);
+  });
+  test(
     'maps the visible guide into a differently proportioned analysis image',
     () {
       const upright = Size(1200, 1600);
       const preview = Size(900, 1600);
       final guide = idGuideInImage(upright, preview.aspectRatio);
       expect(guide, idCardGuide(preview).shift(const Offset(150, 0)));
+      final word = Rect.fromCenter(center: guide.center, width: 80, height: 20);
+      const unit = Rect.fromLTWH(0, 0, 1, 1);
+      final normalized = mapIdRect(word, guide, unit);
+      final drawn = mapIdRect(normalized, unit, idCardGuide(preview));
+      expect(drawn.center.dx, closeTo(preview.width / 2, 0.001));
+      expect(drawn.center.dy, closeTo(preview.height / 2, 0.001));
+      expect(drawn.width, closeTo(word.width, 0.001));
       expect(
         insideIdGuide(
           Rect.fromCenter(center: guide.center, width: 100, height: 20),
@@ -68,10 +121,10 @@ void main() {
       double read(String key, Uint8List s, int ms, {double x = 0.5}) =>
           hold.observe(key, Offset(x, 0.5), s, Duration(milliseconds: ms));
       expect(read('front', still, 0), 0);
-      expect(read('front', bright, 450), 0.5);
+      expect(read('front', bright, 150), 0.5);
       hold.miss();
-      expect(read('front', still, 900), 0.5);
-      expect(read('front', bright, 1350), 1);
+      expect(read('front', still, 300), 0.5);
+      expect(read('front', bright, 450), 1);
       expect(read('front', moved, 1600), 0);
       expect(read('front', moved, 1900, x: 0.65), 0);
       expect(read('back', moved, 2300), 0);

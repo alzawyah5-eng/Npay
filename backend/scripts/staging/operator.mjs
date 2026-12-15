@@ -32,18 +32,49 @@ bundle.NPAY_RDS_CA_FILE=join(root,'OperatorTools/eu-north-1-bundle.pem');
 const settings=stagingSettings(useRuntime?'accounts':'migrator',bundle);
 const port=15433;
 const params='host='+settings.host+',portNumber=5432,localPortNumber='+port;
-const tunnel=spawn('aws',[...cli,'ssm','start-session','--target',instance,'--document-name','AWS-StartPortForwardingSessionToRemoteHost','--parameters',params],
-  {env,windowsHide:true,stdio:['ignore','pipe','pipe']});
-let session,ready=false,output='';
-tunnel.stdout.on('data',b=>{output=(output+b).slice(-4096);session=output.match(/Starting session with SessionId:\s*([\w.-]+)/)?.[1]??session;
-  ready=output.includes('Waiting for connections')||output.includes('opened for sessionId');});
-tunnel.stderr.resume();
+let tunnel,opening;
+function closeTunnel(){
+  const current=tunnel;
+  tunnel=undefined;
+  if(!current)return;
+  if(current.session)try{aws('ssm','terminate-session','--session-id',current.session);}catch{}
+  current.child.kill();
+}
+async function openTunnel(){
+  const child=spawn('aws',[...cli,'ssm','start-session','--target',instance,'--document-name','AWS-StartPortForwardingSessionToRemoteHost','--parameters',params],
+    {env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+  const current={child,ready:false,ended:false,session:undefined};
+  tunnel=current;
+  let output='';
+  child.stdout.on('data',chunk=>{
+    output=(output+chunk).slice(-4096);
+    current.session??=output.match(/Starting session with SessionId:\s*([\w.-]+)/)?.[1];
+    if(output.includes('Waiting for connections')||output.includes('opened for sessionId'))current.ready=true;
+  });
+  child.stderr.resume();
+  child.on('error',()=>{current.ended=true;});
+  child.once('exit',()=>{current.ended=true;});
+  for(let i=0;!current.ready&&!current.ended&&i<250;i++)await delay(200);
+  if(!current.ready||current.ended){
+    closeTunnel();
+    throw Error('Could not open the Npay staging SSM tunnel on port '+port+'.');
+  }
+}
+function ensureTunnel(){
+  if(opening)return opening;
+  if(tunnel?.ready&&!tunnel.ended)return;
+  closeTunnel();
+  opening=openTunnel().finally(()=>{opening=undefined;});
+  return opening;
+}
 const db=stagingPool({...settings,host:'127.0.0.1',port});
+db.on('error',()=>console.error('A staging database connection closed.'));
 let server;
 try {
-  for(let i=0;!ready&&tunnel.exitCode===null&&i<150;i++)await delay(200);
-  if(!ready)throw Error('Could not open the Npay staging SSM tunnel on port '+port+'.');
-  await db.query('SELECT 1');
+  if(!useRuntime){
+    await ensureTunnel();
+    await db.query('SELECT 1');
+  }
   if(action==='check')console.log('Staging database role, private RDS target and certificate verified.');
   if(action==='migrate'){
     const count=await migrateStaging(db);
@@ -53,7 +84,16 @@ try {
     const file=join(root,'OperatorVault','staging-passkey-issuer.dpapi');
     const key=await operatorKey(action==='invite',file);
     if(action==='serve'){
-      server=await startOperatorServer(db,key,4111,()=>{},'Npay staging');
+      const operatorDb={async query(...args){
+        await ensureTunnel();
+        const current=tunnel;
+        try{return await db.query(...args);}
+        catch(error){
+          if(current && ['ECONNREFUSED','ECONNRESET','EPIPE','ETIMEDOUT','08006','57P01'].includes(error.code))current.ended=true;
+          throw error;
+        }
+      }};
+      server=await startOperatorServer(operatorDb,key,4111,()=>{},'Npay staging',bundle.NPAY_ADMIN_ORIGIN);
       console.log('Staging operator sign-in: '+server.origin+' (Ctrl+C to finish)');
       await new Promise(resolve=>process.once('SIGINT',resolve));
     }else{
@@ -89,6 +129,5 @@ try {
 finally{
   if(server)await server.close();
   await db.end();
-  if(session)try{aws('ssm','terminate-session','--session-id',session);}catch{}
-  tunnel.kill();
+  closeTunnel();
 }
