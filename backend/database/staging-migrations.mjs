@@ -18,7 +18,10 @@ export async function stagingPlan() {
   const plan=[];
   for(const [index,name] of (await readdir(files)).filter(n=>n.endsWith('.sql')).sort().entries()){
     if(!name.startsWith(String(index+1).padStart(3,'0')+'_'))throw Error('Invalid account migration sequence');
-    const data=(await readFile(new URL(name,files),'utf8')).replaceAll('\r\n','\n');
+    const original=await readFile(new URL(name,files),'utf8');
+    // Git preserves the historical bytes of 012 and 013 (-text in .gitattributes).
+    const preserveBytes=name==='012_finxplor_trial_execution.sql' || name==='013_admin_topups.sql';
+    const data=preserveBytes?original:original.replaceAll('\r\n','\n');
     const sql=data.replace(/current_database\(\)\s*<>\s*'npay_local' OR current_user\s*<>\s*'npay_accounts'/g,
       "current_database()<>'npay_staging' OR current_user<>'npay_app_owner'");
     plan.push({kind:'accounts',name,source:sha(data),sql,rendered:sha(sql)});
