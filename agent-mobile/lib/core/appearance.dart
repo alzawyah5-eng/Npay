@@ -73,10 +73,11 @@ class _AppearanceSelectorState extends State<AppearanceSelector> {
     final dark = theme.brightness == Brightness.dark;
     final direction = Directionality.of(context);
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final labels = arabic
-        ? ['فاتح', 'حسب إعدادات الجهاز', 'داكن']
-        : ['Light', 'Use device setting', 'Dark'];
-    final position = _dragPosition ?? _modes.indexOf(selected).toDouble();
+    final labels = arabic ? ['فاتح', 'داكن'] : ['Light', 'Dark'];
+    final effective = selected == ThemeMode.system
+        ? (dark ? ThemeMode.dark : ThemeMode.light)
+        : selected;
+    final position = _dragPosition ?? _modes.indexOf(effective).toDouble();
     final active = position.round().clamp(0, _modes.length - 1);
     void choose(int index) {
       if (_modes[index] != selected) {
@@ -98,7 +99,7 @@ class _AppearanceSelectorState extends State<AppearanceSelector> {
             onHorizontalDragStart: (event) => dragTo(event.localPosition.dx),
             onHorizontalDragUpdate: (event) => dragTo(event.localPosition.dx),
             onHorizontalDragEnd: (_) {
-              if (_dragPosition != null) choose((_dragPosition! * 2).round());
+              if (_dragPosition != null) choose(_dragPosition!.round());
               setState(() => _dragPosition = null);
             },
             onHorizontalDragCancel: () => setState(() => _dragPosition = null),
@@ -135,7 +136,7 @@ class _AppearanceSelectorState extends State<AppearanceSelector> {
                       for (var index = 0; index < _modes.length; index++)
                         Expanded(
                           child: Semantics(
-                            selected: selected == _modes[index],
+                            selected: effective == _modes[index],
                             child: IconButton(
                               tooltip: labels[index],
                               onPressed: () => choose(index),
@@ -160,7 +161,7 @@ class _AppearanceSelectorState extends State<AppearanceSelector> {
                             : const Duration(milliseconds: 180),
                         curve: Curves.easeOutCubic,
                         child: SizedBox(
-                          width: _width / 3,
+                          width: _width / _modes.length,
                           child: Center(
                             child: DecoratedBox(
                               decoration: BoxDecoration(

@@ -6,6 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/main.dart';
 
+// The balance card continuously animates while Home is visible.
+Future<void> pumpHome(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 void main() {
   testWidgets('agent sign-in is centered and scrolls above the keyboard', (
     tester,
@@ -94,7 +101,11 @@ void main() {
       );
       await tester.enterText(find.byType(TextField).last, 'mobile test');
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
+      if (role == 'agent') {
+        await pumpHome(tester);
+      } else {
+        await tester.pumpAndSettle();
+      }
       if (role == 'admin') {
         expect(find.text('Personal information'), findsNothing);
         await tester.tap(find.widgetWithText(FilledButton, 'Add agent'));
@@ -137,6 +148,13 @@ void main() {
         expect(find.text('Request top-up'), findsOneWidget);
         await tester.tap(find.byTooltip('Profile and support'));
         await tester.pumpAndSettle();
+        final signOut = find.text('Sign out');
+        expect(find.text('Account security').hitTestable(), findsOneWidget);
+        expect(signOut.hitTestable(), findsOneWidget);
+        final footer = tester.getCenter(signOut);
+        await tester.drag(find.byTooltip('Light'), const Offset(56, 0));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Dark'));
         await tester.pumpAndSettle();
         expect(
@@ -151,18 +169,24 @@ void main() {
           final tile = find.widgetWithText(ListTile, title);
           await tester.dragUntilVisible(
             tile.hitTestable(),
-            find.byType(Scrollable).first,
+            find.byType(ListView).first,
             const Offset(0, -220),
           );
           await tester.pumpAndSettle();
+          expect(tester.getCenter(signOut), footer);
           await tester.tap(tile);
           await tester.pumpAndSettle();
           expect(find.widgetWithText(AppBar, title), findsOneWidget);
           await tester.pageBack();
           await tester.pumpAndSettle();
         }
-        await tester.pageBack();
+        await tester.tap(signOut);
         await tester.pumpAndSettle();
+        expect(find.text('Sign out of Npay?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await pumpHome(tester);
         await tester.tap(find.text('Send money'));
         await tester.pumpAndSettle();
         expect(find.text('Bangladesh'), findsOneWidget);
@@ -175,7 +199,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
         await tester.pageBack();
-        await tester.pumpAndSettle();
+        await pumpHome(tester);
         await tester.tap(find.text('Transfers').last);
         await tester.pumpAndSettle();
         final start = find.text('New transfer');
