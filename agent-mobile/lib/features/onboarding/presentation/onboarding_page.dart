@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
 import '../../../shared/form_body.dart';
+import '../../../shared/date_wheel_picker.dart';
 import '../bloc/onboarding_cubit.dart';
 
 const personalFields = {
@@ -298,6 +299,13 @@ class _AgentDialogState extends State<_AgentDialog> {
                                         : TextInputType.text,
                                     decoration: InputDecoration(
                                       labelText: entry.value,
+                                      suffixIcon:
+                                          entry.key.endsWith('Expiry') && !busy
+                                          ? NpayDateFieldButton(
+                                              controller: inputs[entry.key]!,
+                                              title: entry.value,
+                                            )
+                                          : null,
                                       hintText: entry.key.endsWith('Expiry')
                                           ? 'YYYY-MM-DD'
                                           : null,

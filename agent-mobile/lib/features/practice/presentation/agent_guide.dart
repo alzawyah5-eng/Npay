@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
-import '../../../core/agent_theme.dart';
 
 /// This navigator owns only the example scenarios. It has no API or session.
 class AgentGuide extends StatefulWidget {
@@ -169,11 +168,11 @@ class _AgentGuideState extends State<AgentGuide> {
             children: [
               Text(page['title'], style: Theme.of(c).textTheme.headlineMedium),
               Text(page['subtitle'], style: Theme.of(c).textTheme.bodyMedium),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   'Practice · Sample data',
-                  style: TextStyle(color: green, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: Theme.of(c).colorScheme.primary, fontWeight: FontWeight.w700),
                 ),
               ),
               for (final part in content)
@@ -241,7 +240,7 @@ class _AgentGuideState extends State<AgentGuide> {
                       margin: const EdgeInsets.symmetric(vertical: 8),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: leaf,
+                        color: Theme.of(c).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(

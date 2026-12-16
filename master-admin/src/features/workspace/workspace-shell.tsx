@@ -90,7 +90,7 @@ export function Workspace({
                     go(id);
                   }}
                 >
-                  <Icon name={id} />
+                  <span className="nav-symbol"><Icon name={id} /></span>
                   <span>{t(en, ar)}</span>
                 </Link>
               ))}

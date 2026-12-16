@@ -265,7 +265,7 @@ export function Overview({
     <>
       <div className="metrics overview-metrics">
         <Metric
-          icon={sample ? "wallets" : "layers"}
+          icon="wallets"
           label={
             sample
               ? t("Treasury available", "رصيد الخزينة المتاح")

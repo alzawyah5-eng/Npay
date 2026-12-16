@@ -1,4 +1,7 @@
+import '../../../shared/npay_icon.dart';
+import '../../transfers/presentation/delivery_logo.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/beneficiary_route_header.dart';
 import '../../../shared/npay_loader.dart';
 import '../../../shared/transfer_action_bar.dart';
 import '../data/agent_workspace_repository.dart';
@@ -22,6 +25,9 @@ class BeneficiariesPage extends StatefulWidget {
 }
 
 class _BeneficiariesState extends State<BeneficiariesPage> {
+  String idSuffix(String id) =>
+      id.length <= 8 ? id : id.substring(id.length - 8);
+
   String get path =>
       'mobile/workspace/customers/${widget.customer}/beneficiaries';
   late Future<dynamic> data = widget.repo.api.request(path);
@@ -61,9 +67,22 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (widget.route != null) ...[
+          BeneficiaryRouteHeader(
+            name: widget.route == 'PHP_GCASH' ? 'GCash' : 'bKash',
+            detail: widget.route == 'PHP_GCASH'
+                ? 'Philippines / PHP'
+                : 'Bangladesh / BDT',
+            logo: walletDeliveryLogo(
+              c,
+              widget.route == 'PHP_GCASH' ? 'GCash' : 'bKash',
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         FilledButton.icon(
           onPressed: edit,
-          icon: const Icon(Icons.person_add_alt),
+          icon: const NpayIcon(NpayArt.beneficiary, size: 26),
           label: Text(tr(c, 'Add beneficiary', 'إضافة مستفيد')),
         ),
         SectionHeading(tr(c, 'Saved beneficiaries', 'المستفيدون المسجلون')),
@@ -102,12 +121,12 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
               children: [
                 for (final r in rows)
                   RecordPanel(
-                    icon: Icons.account_balance_wallet_outlined,
+                    art: NpayArt.beneficiary,
                     title: r['route'] == 'BDT_BKASH'
                         ? 'Bangladesh · bKash'
                         : 'Philippines · GCash',
                     subtitle:
-                        '•••• ${r['id'].toString().substring(28)} · ${tr(c, 'Revision', 'الإصدار')} ${r['version']}',
+                        '•••• ${idSuffix(r['id'].toString())} · ${tr(c, 'Revision', 'الإصدار')} ${r['version']}',
                     action: widget.selectForTransfer
                         ? () => Navigator.pop(c, r)
                         : r['editable'] == true
@@ -204,7 +223,9 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
 
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(title: Text(tr(c, 'Recipient details', 'بيانات المستفيد'))),
+    appBar: AppBar(
+      title: Text(tr(c, 'Beneficiary details', 'بيانات المستفيد')),
+    ),
     bottomNavigationBar: TransferActionBar(
       child: FilledButton(
         onPressed: busy ? null : save,
@@ -322,7 +343,7 @@ class RecipientDetailsFields extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (label, controller) in [
-            (tr(c, 'Recipient legal name', 'الاسم القانوني للمستفيد'), name),
+            (tr(c, 'Beneficiary legal name', 'الاسم القانوني للمستفيد'), name),
             (
               tr(c, '$wallet registered mobile', 'الهاتف المسجل لدى $wallet'),
               mobile,

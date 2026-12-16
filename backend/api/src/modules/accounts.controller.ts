@@ -196,5 +196,5 @@ export class AccountsController implements OnModuleInit {
 }
 @Controller('v1')
 export class AccountHealthController {
-  @Get('health') health(){return {status:'ready',application:'npay-accounts'};}
+  @Get('health') health(){return {status:'ready',application:'npay-accounts',features:{aedDeliveryQuotes:true}};}
 }

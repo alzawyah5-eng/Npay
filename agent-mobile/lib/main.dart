@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'core/api.dart';
 import 'core/agent_theme.dart';
+import 'core/appearance.dart';
 import 'features/accounts/bloc/session_bloc.dart';
 import 'features/accounts/data/account_repository.dart';
 import 'features/accounts/presentation/account_home.dart';
@@ -39,6 +40,7 @@ class _NpayAppState extends State<NpayApp> {
       providers: [
         BlocProvider(create: (c) => SessionBloc(c.read<AccountRepository>())),
         BlocProvider(create: (_) => LanguageCubit()),
+        BlocProvider(create: (_) => AppearanceCubit()..restore()),
       ],
       child: BlocListener<SessionBloc, SessionState>(
         listenWhen: (old, next) => old.account != null && next.account == null,
@@ -53,6 +55,8 @@ class _NpayAppState extends State<NpayApp> {
             routes: {for (final policy in AccountPolicy.values) policy.path: (_) => AccountPolicyPage(policy)},
             debugShowCheckedModeBanner: false,
             theme: agentTheme(),
+            darkTheme: agentTheme(brightness: Brightness.dark),
+            themeMode: c.watch<AppearanceCubit>().state,
             locale: Locale(lang),
             supportedLocales: const [Locale('en'), Locale('ar')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,

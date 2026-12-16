@@ -14,6 +14,7 @@ const writes = [
   /^\/v1\/mobile\/agent-access\/(enrollment|confirm|request-recovery|redeem)$/,
   /^\/v1\/mobile\/agent-requests\/(support|drafts|quote-review|wallet-quotes|wallet-quotes\/[a-f0-9-]{36}\/steps)$/,
   /^\/v1\/mobile\/finxplor\/(estimates|drafts|delivery-requests)$/,
+  /^\/v1\/mobile\/finxplor\/simulation-quotes(?:\/[a-f0-9-]{36}\/steps)?$/,
   /^\/v1\/mobile\/workspace\/customers\/[a-f0-9-]{36}\/beneficiaries$/,
 ];
 

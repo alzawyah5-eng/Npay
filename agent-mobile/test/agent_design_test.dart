@@ -127,8 +127,9 @@ void main() {
             );
           }
           if (request.url.path.endsWith('/beneficiaries')) {
-            if (request.method == 'GET')
+            if (request.method == 'GET') {
               return http.Response('{"items":[]}', 200);
+            }
             expect(request.method, 'POST');
             expect(jsonDecode(request.body)['purpose'], 'Family support');
             return http.Response(
@@ -195,10 +196,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bangladesh'));
       await tester.pumpAndSettle();
-      expect(find.text('Send for a registered customer'), findsOneWidget);
+      expect(find.text('bKash'), findsOneWidget);
       expect(find.text('COTC'), findsOneWidget);
-      expect(find.text('bKash · BDT'), findsOneWidget);
-      await tester.tap(find.text('Send for a registered customer'));
+      expect(find.widgetWithText(ListTile, 'BDT'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('bKash')).dx,
+        tester.getTopLeft(find.text('COTC')).dx,
+      );
+      await tester.tap(find.text('bKash'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('1234abcd'));
       await tester.pumpAndSettle();
@@ -207,7 +212,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add beneficiary'));
       await tester.pumpAndSettle();
-      expect(find.text('Recipient details'), findsOneWidget);
+      expect(find.text('Beneficiary details'), findsOneWidget);
       final fields = find.byType(TextField);
       for (final (index, value) in [
         'Test recipient',
@@ -309,13 +314,14 @@ void main() {
             final stage = path.endsWith('/steps')
                 ? jsonDecode(request.body)['stage']
                 : 'QUOTED';
-            if (stage == 'QUOTED')
+            if (stage == 'QUOTED') {
               expect(jsonDecode(request.body), {
                 'customerId': 'fixture',
                 'beneficiaryId': recipient,
                 'amountMinor': '125',
                 'revision': 4,
               });
+            }
             return http.Response(
               jsonEncode({
                 'revision': 4,
@@ -388,7 +394,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final text in ['abcd', 'Beneficiaries', 'Philippines']) {
+      for (final text in ['abcd', 'Beneficiaries', 'Philippines · GCash']) {
         await tester.tap(find.textContaining(text).first);
         await tester.pumpAndSettle();
       }
@@ -499,7 +505,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(844 - 300 - tester.getRect(next).bottom, 12);
     for (final (label, value) in [
-      ('Recipient legal name', 'Test recipient'),
+      ('Beneficiary legal name', 'Test recipient'),
       ('GCash registered mobile', '880000000'),
       ('Relationship', 'Family'),
       ('Purpose of transfer', 'Family support'),
@@ -576,7 +582,7 @@ void main() {
     expect(find.text('Customer details'), findsOneWidget);
     await tester.tap(find.text('Send money'));
     await tester.pumpAndSettle();
-    expect(find.text('Select recipient'), findsOneWidget);
+    expect(find.text('Select beneficiary'), findsOneWidget);
     expect(find.textContaining('bKash'), findsOneWidget);
     expect(
       requested,

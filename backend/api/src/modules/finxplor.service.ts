@@ -8,7 +8,7 @@ import {FinxplorError, FinxplorReads} from '../../../integrations/finxplorconnec
 import {submissionReadiness} from '../../../integrations/finxplorconnect/preflight.mjs';
 import {configuredReads,overview} from '../../../integrations/finxplorconnect/monitor.mjs';
 import {readSettings} from '../../../integrations/finxplorconnect/settings.mjs';
-import {currentAgentPrice,lockRate,publishRate,rateDirectory} from './agent-exchange-rates.js';
+import {currentAgentPrice,lockRate,publishRate,rateDirectory,simulatedAedServiceFeeMinor} from './agent-exchange-rates.js';
 
 const error = (message:string, status:number) => new HttpException(message,status);
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -18,28 +18,38 @@ const fixture = /^TEST-[A-Z0-9][A-Z0-9_-]{0,39}$/;
 const adminDraftScope = `CASE WHEN d.customer_id IS NULL THEN true ELSE EXISTS (
   SELECT FROM npay_private.dashboard_wallet_draft_agents($1::uuid) scope WHERE scope.account_id=d.agent_id
 ) END`;
-const selectDraft = `SELECT d.id, d.customer_id, d.request_key, d.option_id, d.institution, d.branch, d.delivery_method, d.source_minor::text,
+const selectDraft = `SELECT d.id, d.customer_id, d.request_key, d.option_id, d.institution, d.branch, d.delivery_method, d.source_currency,d.service_fee_minor::text, d.source_minor::text,
     d.receive_currency, d.receive_minor::text, d.exchange_rate::text, d.sender_fixture, d.recipient_fixture,
     d.observed_at, d.quote_observation_id, r.decision, r.reviewed_at, d.agent_rate_id,d.instruction_digest,
     p.source AS price_source,p.revision,trim_scale(p.rate)::text AS agent_rate,p.expires_at,
-    round(d.source_minor*p.rate)::text AS agent_receive
+    round(d.source_minor*p.rate)::text AS agent_receive,
+    s.expires_at AS simulation_expiry,s.consent_at,s.evidence_at,s.confirmed_at
   FROM npay_app.finxplor_sandbox_drafts d LEFT JOIN npay_app.finxplor_sandbox_reviews r ON r.draft_id=d.id
-  LEFT JOIN npay_app.agent_exchange_rates p ON p.id=d.agent_rate_id`;
+  LEFT JOIN npay_app.agent_exchange_rates p ON p.id=d.agent_rate_id
+  LEFT JOIN npay_app.delivery_simulations s ON s.draft_id=d.id`;
 type Row = {id:string; instruction_digest:Buffer|null; customer_id:string|null; request_key:string; option_id:string; institution:string; branch:string; delivery_method:string;
-  source_minor:string; receive_currency:string; receive_minor:string; exchange_rate:string; sender_fixture:string|null;
+  source_currency:'USD'|'AED';service_fee_minor:string;source_minor:string; receive_currency:string; receive_minor:string; exchange_rate:string; sender_fixture:string|null;
   recipient_fixture:string|null; quote_observation_id:string|null; observed_at:Date; decision:'REVIEWED'|'DECLINED'|null; reviewed_at:Date|null;
-  agent_rate_id:string|null;price_source:string;revision:number;agent_rate:string;expires_at:Date;agent_receive:string};
+  agent_rate_id:string|null;price_source:string;revision:number;agent_rate:string;expires_at:Date;agent_receive:string;
+  simulation_expiry:Date|null; consent_at:Date|null; evidence_at:Date|null; confirmed_at:Date|null};
+function simulationCharges(currency:'USD'|'AED',principal:string,feeMinor:string){
+  return {fee:{currency,amountMinor:feeMinor},total:{currency,amountMinor:String(BigInt(principal)+BigInt(feeMinor))}};
+}
 function present(r:Row) {
   const age=Date.now()-r.observed_at.getTime();
+  const charges=r.simulation_expiry?simulationCharges(r.source_currency,r.source_minor,r.service_fee_minor):null;
   return {id:r.id, customerId:r.customer_id, environment:'sandbox', status:r.decision==='DECLINED'?'DECLINED':'AWAITING_FIRM_QUOTE',
+    simulation:r.simulation_expiry?{stage:r.confirmed_at?'SIMULATION_COMPLETE':r.evidence_at?'PAYMENT_SIMULATED':r.consent_at?'CONSENT_SIMULATED':'QUOTED',
+      expiresAt:r.simulation_expiry,consentAt:r.consent_at,evidenceAt:r.evidence_at,confirmedAt:r.confirmed_at,
+      ...charges}:null,
     recipientRecorded:!!r.instruction_digest,quoteOrigin:'Npay',npayQuoteId:r.quote_observation_id??r.id,providerQuoteId:null,customerPrice:null,
     agentPrice:r.agent_rate_id?{id:r.agent_rate_id,source:r.price_source,revision:r.revision,rate:r.agent_rate,
       expiresAt:r.expires_at,receive:{currency:r.receive_currency,amountMinor:r.agent_receive}}:null,
     observationFresh:age>=0&&age<readSettingsForFreshness()*1000,
     review:r.decision, reviewedAt:r.reviewed_at, optionId:r.option_id,institution:r.institution,branch:r.branch,
-    deliveryMethod:r.delivery_method, source:{currency:'USD' as const,amountMinor:r.source_minor},
+    deliveryMethod:r.delivery_method, source:{currency:r.source_currency,amountMinor:r.source_minor},
     receive:{currency:r.receive_currency,amountMinor:r.receive_minor}, exchangeRate:r.exchange_rate,
-    fee:null,totalDebit:null,pricing:'indicative',observedAt:r.observed_at,
+    fee:r.source_currency==='AED'?charges?.fee:null,totalDebit:r.source_currency==='AED'?charges?.total:null,pricing:'indicative',observedAt:r.observed_at,
     senderFixture:r.sender_fixture,recipientFixture:r.recipient_fixture};
 }
 function readSettingsForFreshness(){
@@ -57,11 +67,11 @@ function readInstruction(key:Buffer,row:{agent_id:string;request_key:string;reci
 }
 function draftInput(input:unknown,key:unknown) {
   if (typeof key!=='string'||!uuid.test(key)||!record(input)||
-      Object.keys(input).some(k=>!['currency','optionId','amountMinor','senderFixture','recipientFixture','customerId','agentRateId'].includes(k)))
+      Object.keys(input).some(k=>!['currency','optionId','amountMinor','senderFixture','recipientFixture','customerId','agentRateId','sourceCurrency'].includes(k)))
     throw error('Invalid sandbox transfer request.',400);
   const {currency,optionId,amountMinor,senderFixture=null,recipientFixture=null}=input;
   if ((currency!=='BDT'&&currency!=='PKR'&&currency!=='INR')||typeof optionId!=='string'||!/^[a-f0-9]{64}$/.test(optionId)||
-      typeof amountMinor!=='string'||!/^[1-9]\d{0,11}$/.test(amountMinor)) throw error('Choose a transfer option and a positive USD amount.',400);
+      typeof amountMinor!=='string'||!/^[1-9]\d{0,11}$/.test(amountMinor)) throw error('Choose a transfer option and a positive send amount.',400);
   if ((senderFixture===null)!==(recipientFixture===null)||
       (senderFixture!==null&&(typeof senderFixture!=='string'||!fixture.test(senderFixture)))||
       (recipientFixture!==null&&(typeof recipientFixture!=='string'||!fixture.test(recipientFixture))))
@@ -83,10 +93,17 @@ export function sandboxReadClient(pool:Pool):ReadClient|null {
       currency,deliveryMethod:currency==='BDT'?'COTC':'BankAccount',label:'Npay mock '+currency,branch:'Staging',
       optionId:createHash('sha256').update('npay/staging/mock/'+currency).digest('hex'),
     }));
+    for(const [currency,deliveryMethod,label] of [
+      ['INR','UPI','UPI Transactions India'],['INR','BankAccount','State Bank of India'],
+      ['BDT','COTC','Janata Bank'],['PKR','BankAccount','JazzCash'],['PKR','BankAccount','EasyPaisa'],
+    ] as const){
+      options.push({currency,deliveryMethod,label,branch:'Staging',
+        optionId:createHash('sha256').update('npay/staging/mock/'+currency+'/'+label).digest('hex')});
+    }
     return {
       async merchantCatalogue(){return {options,estimateOptions:[]};},
       async quote(source,destination){return {kind:'indicative',source,destination,
-        methods:options.filter(o=>o.currency===destination).map(o=>({deliveryMethod:o.deliveryMethod,
+        methods:[...new Set(options.filter(o=>o.currency===destination).map(o=>o.deliveryMethod))].map(deliveryMethod=>({deliveryMethod,
           exchangeRate:String(rates[destination]),receive:{currency:destination,amountMinor:String(BigInt(source.amountMinor)*BigInt(rates[destination]))}}))};},
     };
   }
@@ -132,16 +149,23 @@ export class FinxplorService {
     return this.catalogue.pending;
   }
   async estimate(actor:string,body:unknown) {
-    if(!record(body)||Object.keys(body).some(k=>!['optionId','currency','amountMinor','agentRateId'].includes(k)))
+    if(!record(body)||Object.keys(body).some(k=>!['optionId','currency','amountMinor','agentRateId','sourceCurrency'].includes(k)))
       throw error('Invalid sandbox estimate request.',400);
-    const {optionId,currency,amountMinor}=body;
+    const {optionId,currency,amountMinor,sourceCurrency='USD'}=body;
+    if(sourceCurrency!=='USD'&&sourceCurrency!=='AED')throw error('Unsupported send currency.',400);
     if(typeof amountMinor!=='string'||!/^[1-9]\d{0,11}$/.test(amountMinor)||
       typeof optionId!=='string'||!/^[a-f0-9]{64}$/.test(optionId)||
       (currency!=='BDT'&&currency!=='PKR'&&currency!=='INR'))
-      throw error('Choose a listed option and a positive USD amount.',400);
+      throw error('Choose a listed option and a positive send amount.',400);
     const catalogue=await this.routes();
     const option=[...catalogue.options,...catalogue.estimateOptions].find(o=>o.optionId===optionId&&o.currency===currency);
     if(!option)throw error('This option is no longer listed. Refresh the routes.',409);
+    if(sourceCurrency==='AED'){
+      const agentPrice=await this.asOperator(actor,db=>currentAgentPrice(db,currency,amountMinor,body.agentRateId,'AED'));
+      const charges=simulationCharges('AED',amountMinor,String(simulatedAedServiceFeeMinor));
+      return {environment:'sandbox',pricing:'indicative',source:{currency:sourceCurrency,amountMinor},optionId,agentPrice,
+        receive:agentPrice!.receive,exchangeRate:agentPrice!.rate,fee:charges.fee,totalDebit:charges.total};
+    }
     const quote=await this.read(c=>c.quote({currency:'USD',amountMinor},option.currency));
     const method=quote.methods.find(m=>m.deliveryMethod===option.deliveryMethod);
     if(!method)throw error('Finxplor did not return an estimate for this method.',409);
@@ -149,8 +173,12 @@ export class FinxplorService {
     return {environment:'sandbox',pricing:'indicative',source:{currency:'USD',amountMinor},optionId,agentPrice,
       receive:method.receive,exchangeRate:method.exchangeRate,fee:null,totalDebit:null};
   }
-  async create(agent:string,key:unknown,body:unknown,instruction?:unknown) {
+  async create(agent:string,key:unknown,body:unknown,instruction?:unknown,simulate=false) {
+    if(simulate && !['local','staging'].includes(process.env.NPAY_ENV??''))throw error('Simulation unavailable.',403);
     const input=draftInput(body,key);
+    const base=simulate?'AED':'USD';
+    if(!record(body)||(body.sourceCurrency??'USD')!==base)throw error('Refresh the app and request a new '+base+' quote.',400);
+    if(simulate && !input.agentRateId)throw error('Review the current published AED rate before continuing.',409);
     let encrypted:Buffer|null=null,digest:Buffer|null=null,keyId:string|null=null;
     let expectedReceive:string|undefined, method:string|undefined,recipientReference:string|undefined;
     if(instruction!==undefined){
@@ -181,7 +209,7 @@ export class FinxplorService {
     const replay=async(db:PoolClient)=>{
       const {rows:[row]}=await db.query<Row>(selectDraft+' WHERE d.agent_id=$1 AND d.request_key=$2',[agent,input.key]);
       if(!row)return;
-      if((row.instruction_digest?.toString('hex')??null)!==(digest?.toString('hex')??null)||row.customer_id!==input.customerId||row.option_id!==input.optionId||row.source_minor!==input.amountMinor||row.receive_currency!==input.currency||
+      if(row.source_currency!==base||Boolean(row.simulation_expiry)!==simulate||(row.instruction_digest?.toString('hex')??null)!==(digest?.toString('hex')??null)||row.customer_id!==input.customerId||row.option_id!==input.optionId||row.source_minor!==input.amountMinor||row.receive_currency!==input.currency||
          row.sender_fixture!==input.senderFixture||row.recipient_fixture!==input.recipientFixture||
          (input.agentRateId!==undefined&&row.agent_rate_id!==input.agentRateId))
         throw error('This request key already belongs to a different draft.',409);
@@ -204,32 +232,64 @@ export class FinxplorService {
         /^[a-z0-9][a-z0-9 -]{3,49}$/i;
       if(!format.test(recipientReference))throw error('Check the recipient reference for this delivery method.',400);
     }
-    const quote=await this.read(c=>c.quote({currency:'USD',amountMinor:input.amountMinor},input.currency));
-    const prices=quote.methods.filter(m=>m.deliveryMethod===option.deliveryMethod);
-    if(prices.length!==1)throw error('The sandbox could not price the selected delivery method.',409);
-    const price=prices[0];
+    const quote=simulate?null:await this.read(c=>c.quote({currency:'USD',amountMinor:input.amountMinor},input.currency));
+    const prices=quote?.methods.filter(m=>m.deliveryMethod===option.deliveryMethod);
+    if(quote && prices?.length!==1)throw error('The sandbox could not price the selected delivery method.',409);
     return this.asOperator(agent,async db=>{
       if(input.customerId) {
         await db.query("SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",[String(localUnverifiedPhoneTransferAllowed())]);
         const {rows:[customer]}=await db.query("SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready",[agent,input.customerId]);
         if(!customer.ready) throw error('Refresh the assigned customer and wallet eligibility before saving.',409);
       }
-      await lockRate(db,input.currency,true);
-      const agentPrice=await currentAgentPrice(db,input.currency,input.amountMinor,input.agentRateId);
+      await lockRate(db,input.currency,true,base);
+      const agentPrice=await currentAgentPrice(db,input.currency,input.amountMinor,input.agentRateId,base);
+      const price=simulate?{receive:agentPrice!.receive,exchangeRate:agentPrice!.rate}:prices![0];
       if(digest){
         if((agentPrice?.receive.amountMinor??price.receive.amountMinor)!==expectedReceive)throw error('The estimate changed. Review a new estimate.',409);
+        if(simulate && BigInt(expectedReceive!)<=0n)throw error('Increase the amount to produce a positive receiving amount.',409);
         const pin=await db.query('INSERT INTO npay_app.mobile_kyc_key(key_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET key_id=excluded.key_id WHERE npay_app.mobile_kyc_key.key_id=excluded.key_id RETURNING singleton',[keyId]);
         if(pin.rowCount!==1)throw error('Recipient encryption unavailable.',503);
       }
-      await db.query(`INSERT INTO npay_app.finxplor_sandbox_drafts
+      const created=await db.query(`INSERT INTO npay_app.finxplor_sandbox_drafts
         (agent_id,request_key,option_id,institution,branch,delivery_method,source_currency,source_minor,receive_currency,
-         receive_minor,exchange_rate,sender_fixture,recipient_fixture,quote_observation_id,observed_at,agent_rate_id,customer_id,recipient_instruction,instruction_digest)
-        VALUES ($1,$2,$3,$4,$5,$6,'USD',$7,$8,$9,trim_scale($10::numeric),$11,$12,$13,coalesce($14::timestamptz,clock_timestamp()),$15,$16,$17,$18)
-        ON CONFLICT(agent_id,request_key) DO NOTHING`,
+         receive_minor,exchange_rate,sender_fixture,recipient_fixture,quote_observation_id,observed_at,agent_rate_id,customer_id,recipient_instruction,instruction_digest,service_fee_minor)
+        VALUES ($1,$2,$3,$4,$5,$6,$19,$7,$8,$9,trim_scale($10::numeric),$11,$12,$13,coalesce($14::timestamptz,clock_timestamp()),$15,$16,$17,$18,$20)
+        ON CONFLICT(agent_id,request_key) DO NOTHING RETURNING id`,
         [agent,input.key,option.optionId,option.label,option.branch,option.deliveryMethod,input.amountMinor,input.currency,
          price.receive.amountMinor,price.exchangeRate,input.senderFixture,input.recipientFixture,
-         'npayQuoteId' in quote?quote.npayQuoteId:null,'observedAt' in quote?quote.observedAt:null,agentPrice?.id??null,input.customerId,encrypted,digest]);
+         quote && 'npayQuoteId' in quote?quote.npayQuoteId:null,quote && 'observedAt' in quote?quote.observedAt:null,agentPrice?.id??null,input.customerId,encrypted,digest,base,simulate?simulatedAedServiceFeeMinor:0]);
+      if(simulate && created.rowCount){
+        const end=await db.query(`INSERT INTO npay_app.delivery_simulations(draft_id,agent_id,expires_at)
+          SELECT $1,$2,expiry FROM (SELECT least(clock_timestamp()+interval '5 minutes',$3::timestamptz) expiry) q
+          WHERE expiry>clock_timestamp()`,[created.rows[0].id,agent,agentPrice?.expiresAt??null]);
+        if(!end.rowCount)throw error('Rate expired. Request a new quote.',409);
+      }
       return (await replay(db))!;
+    });
+  }
+  async simulationStep(id:string,agent:string,body:unknown){
+    if(!['local','staging'].includes(process.env.NPAY_ENV??''))throw error('Simulation unavailable.',403);
+    if(!uuid.test(id)||!record(body)||Object.keys(body).length!==1)throw error('Invalid simulation step.',400);
+    const fields={CONSENT_SIMULATED:'consent_at',PAYMENT_SIMULATED:'evidence_at',SIMULATION_COMPLETE:'confirmed_at'} as const;
+    const stage=body.stage;
+    if(stage!=='CONSENT_SIMULATED'&&stage!=='PAYMENT_SIMULATED'&&stage!=='SIMULATION_COMPLETE')throw error('Unknown simulation step.',400);
+    return this.asOperator(agent,async db=>{
+      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[id]);
+      const read=async()=>(await db.query<Row>(selectDraft+' WHERE d.id=$1 AND d.agent_id=$2',[id,agent])).rows[0];
+      const row=await read();
+      if(!row?.simulation_expiry||!row.customer_id||!row.instruction_digest)throw error('Simulation unavailable.',404);
+      const field=fields[stage];
+      if(row[field])return present(row);
+      if(row.decision==='DECLINED')throw error('This request was declined.',409);
+      if((stage==='PAYMENT_SIMULATED'&&!row.consent_at)||(stage==='SIMULATION_COMPLETE'&&!row.evidence_at))
+        throw error('Complete the previous simulation step first.',409);
+      await db.query("SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",[String(localUnverifiedPhoneTransferAllowed())]);
+      const {rows:[customer]}=await db.query('SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready',[agent,row.customer_id]);
+      if(!customer.ready)throw error('Customer or wallet eligibility changed.',409);
+      const result=await db.query(`UPDATE npay_app.delivery_simulations SET ${field}=statement_timestamp()
+        WHERE draft_id=$1 AND agent_id=$2 AND expires_at>statement_timestamp()`,[id,agent]);
+      if(!result.rowCount)throw error('Simulation quote expired. Request a new quote.',409);
+      return present(await read());
     });
   }
   async list(actor:string,currency?:string,all=false,customerId?:string) {
@@ -246,6 +306,15 @@ export class FinxplorService {
     const {rows:[row]}=await this.asOperator(agent,db=>db.query<Row>(selectDraft+' WHERE d.id=$1 AND d.agent_id=$2',[id,agent]));
     if(!row)throw error('Transfer draft not found.',404);
     return present(row);
+  }
+  async simulationDetails(id:string,agent:string){
+    const draft=await this.find(id,agent);
+    if(!draft.simulation)throw error('Simulation unavailable.',404);
+    const row=await this.asOperator(agent,async db=>(await db.query(
+      'SELECT agent_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE id=$1 AND agent_id=$2',
+      [id,agent])).rows[0]);
+    const {legalName,reference,purpose}=readInstruction(await onboardingKey(this.pool),row);
+    return {...draft,beneficiary:{legalName,maskedReference:'•••• '+reference.slice(-4),purpose}};
   }
   async savedRecipients(agent:string,customer:string,option:string){
     if(!uuid.test(customer)||!/^[a-f0-9]{64}$/.test(option))throw error('Choose a customer and delivery option.',400);

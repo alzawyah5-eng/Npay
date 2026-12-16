@@ -334,6 +334,12 @@ fieldset:not([hidden]) {
   font-size: 13px;
   font-weight: 550;
 }
+.nav-group .nav-symbol {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+}
+
 .nav-group a svg {
   color: #71907b;
 }

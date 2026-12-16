@@ -1,3 +1,4 @@
+import '../../../shared/npay_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../agent_workspace/data/agent_workspace_repository.dart';
@@ -49,7 +50,7 @@ class _TransferCustomerPickerState extends State<TransferCustomerPicker> {
         padding: const EdgeInsets.only(bottom: 12),
         child: FilledButton.icon(
           onPressed: addCustomer,
-          icon: const Icon(Icons.person_add_alt_1),
+          icon: const NpayIcon(NpayArt.addCustomer, size: 26),
           label: Text(tr(context, 'Add customer', 'إضافة عميل')),
         ),
       ),

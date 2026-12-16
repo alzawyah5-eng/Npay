@@ -42,9 +42,49 @@ const paths = {
   alert: "M12 3l10 17H2z M12 9v4m0 3v.1",
   layers: "M12 3l10 5-10 5L2 8z M3 12l9 5 9-5 M3 16l9 5 9-5",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+  home: "M3 10.5 12 3l9 7.5 M5.5 9v12h13V9 M9.5 21v-7h5v7",
+  frontId: "M4 4h16v16H4z M8 9h3m-3 4h8m-8 3h6 M16 5v4h4",
+  backId: "M4 4h16v16H4z M8 9h8m-8 4h8m-8 3h5 M5 5v4h4",
+  rescan: "M20 7v5h-5 M4 17v-5h5 M5.6 9a7 7 0 0 1 11.8-2L20 12 M4 12l2.6 5a7 7 0 0 0 11.8-2",
+  gallery: "M3 5h18v14H3z M7 15l3-3 3 3 2-2 4 4 M8 9h.1",
+  profile: "M20 21a8 8 0 0 0-16 0 M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  filter: "M4 6h16 M7 12h10 M10 18h4",
+  attachment: "m8 12 6.5-6.5a4 4 0 0 1 5.7 5.7l-8.5 8.5a6 6 0 0 1-8.5-8.5l8.5-8.5",
+  accountDetails: "M4 4h16v16H4z M8 9a2 2 0 1 0 4 0 2 2 0 0 0-4 0 M7 16c0-2.5 6-2.5 6 0 M15 9h2m-2 4h2",
+  contactSupport: "M4 13v-2a8 8 0 0 1 16 0v2 M4 13H3v4h4v-5H4m16 1h1v4h-4v-5h3 M9 20h6",
+  privacy: "M12 3 20 6v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-4",
+  terms: "M6 3h9l4 4v14H6z M15 3v5h4 M9 12h7m-7 4h7",
+  deleteAccount: "M5 7h14 M10 11v6m4-6v6 M7 7l1 14h8l1-14 M9 7V4h6v3 M19 5l3 3m0-3-3 3",
+  guidedPractice: "m3 8 9-5 9 5-9 5z M7 11v5c3 3 7 3 10 0v-5 M21 9v6",
 };
 export type IconName = keyof typeof paths;
+const operationArtwork: Partial<Record<IconName, string>> = {
+  wallets: "agent_wallet",
+  topups: "receive_money",
+  kyc: "kyc_verification",
+  transfers: "transactions",
+  pricing: "exchange_rate",
+  staff: "security",
+  bell: "notifications",
+  agents: "add_customer",
+  contactSupport: "customer_support",
+};
+
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    const update = () => setDark(root.dataset.theme === "dark" || root.classList.contains("dark"));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    return () => observer.disconnect();
+  }, []);
+  const artwork = operationArtwork[name];
+  if (artwork) {
+    return <Image src={`/branding/operations/${dark ? "dark_theme" : "light_theme"}/${artwork}.webp`} alt="" aria-hidden="true"
+      width={size + 6} height={size + 6} unoptimized style={{ objectFit: "contain", flexShrink: 0 }} />;
+  }
   return (
     <svg
       aria-hidden="true"

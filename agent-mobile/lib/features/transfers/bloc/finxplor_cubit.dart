@@ -41,15 +41,26 @@ class FinxplorCubit extends Cubit<FinxplorState> {
     }
   }
 
+  void newQuote() {
+    previous = null;
+    requestKey = null;
+    estimateInput = null;
+    update(FinxplorState(options: state.options));
+  }
+
   void editEstimate() {
     if (state.estimate != null) update(FinxplorState(options: state.options));
   }
 
-  Future<void> price(
+  Future<void> prepareQuote(
     String optionId,
     String amountMinor, {
     String? agentRateId,
     required String customerId,
+    required String name,
+    required String reference,
+    required String purpose,
+    String? savedRecipient,
   }) async {
     if (state.loading) return;
     final options = state.options;
@@ -58,14 +69,22 @@ class FinxplorCubit extends Cubit<FinxplorState> {
     final body = <String, dynamic>{
       'currency': country.currency,
       'optionId': optionId,
+      'sourceCurrency': 'AED',
       'amountMinor': amountMinor,
       'agentRateId': agentRateId,
     };
     update(FinxplorState(options: options, loading: true));
     try {
       final estimate = await repo.estimate(body);
+      if (isClosed) return;
       estimateInput = {...body, 'customerId': customerId};
       update(FinxplorState(options: options, estimate: estimate));
+      await requestReview(
+        name,
+        reference,
+        purpose,
+        savedRecipient: savedRecipient,
+      );
     } catch (e) {
       update(FinxplorState(options: options, error: message(e)));
     }

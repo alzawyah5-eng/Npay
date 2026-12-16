@@ -14,21 +14,6 @@ enum AccountPolicy {
   final String path, en, ar;
 }
 
-class AccountPolicyLinks extends StatelessWidget {
-  const AccountPolicyLinks({super.key});
-  @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.center,
-    children: [
-      for (final item in AccountPolicy.values)
-        TextButton(
-          onPressed: () => Navigator.pushNamed(context, item.path),
-          child: Text(tr(context, item.en, item.ar)),
-        ),
-    ],
-  );
-}
-
 class AccountPolicyPage extends StatelessWidget {
   const AccountPolicyPage(this.policy, {super.key});
   final AccountPolicy policy;

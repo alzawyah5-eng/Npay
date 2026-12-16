@@ -757,9 +757,9 @@ function CaseReview({
         <label>{t("Compliance member session","Compliance member session")}<input ref={proofField} type="password" autoComplete="off" /></label>
         <small>{t("Sign in with your enrolled compliance member passkey, then paste the five-minute session here.","Sign in with your enrolled compliance member passkey, then paste the five-minute session here.")}</small>
         <div className="kyc-evidence-tabs" role="tablist" aria-label={t("Identity evidence views","Identity evidence views")}>
-          <button type="button" role="tab" aria-selected={activeEvidenceTab==="identity"} className={activeEvidenceTab==="identity"?"active":""} onClick={()=>void loadProfile()}>{t("Identity details","Identity details")}</button>
-          <button type="button" role="tab" aria-selected={activeEvidenceTab==="front"} className={activeEvidenceTab==="front"?"active":""} disabled={loadingSide} onClick={()=>void preview("front")}>{t("Front ID","Front ID")}</button>
-          <button type="button" role="tab" aria-selected={activeEvidenceTab==="back"} className={activeEvidenceTab==="back"?"active":""} disabled={loadingSide} onClick={()=>void preview("back")}>{t("Back ID","Back ID")}</button>
+          <button type="button" role="tab" aria-selected={activeEvidenceTab==="identity"} className={activeEvidenceTab==="identity"?"active":""} onClick={()=>void loadProfile()}><Icon name="accountDetails" size={16} />{t("Identity details","Identity details")}</button>
+          <button type="button" role="tab" aria-selected={activeEvidenceTab==="front"} className={activeEvidenceTab==="front"?"active":""} disabled={loadingSide} onClick={()=>void preview("front")}><Icon name="frontId" size={16} />{t("Front ID","Front ID")}</button>
+          <button type="button" role="tab" aria-selected={activeEvidenceTab==="back"} className={activeEvidenceTab==="back"?"active":""} disabled={loadingSide} onClick={()=>void preview("back")}><Icon name="backId" size={16} />{t("Back ID","Back ID")}</button>
         </div>
         {loadingSide && <NpayLoader compact label={t("Opening document…", "جارٍ فتح المستند…")} />}
         {previewError && <p role="alert">{previewError}</p>}

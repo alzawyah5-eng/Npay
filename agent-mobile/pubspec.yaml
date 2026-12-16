@@ -30,6 +30,8 @@ flutter:
   assets:
     - assets/branding/
     - assets/branding/payment-providers/
+    - assets/branding/operations/light_theme/
+    - assets/branding/operations/dark_theme/
     - assets/design/agent_practice.json
     - assets/fonts/OFL.txt
   fonts:

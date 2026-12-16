@@ -1,3 +1,5 @@
+import '../../../shared/npay_icon.dart';
+import '../../../shared/npay_glyph.dart';
 import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoSlidingSegmentedControl;
@@ -297,6 +299,7 @@ class _RegistrationState extends State<CustomerRegistration> {
     final picked = widget.datePicker == null
         ? await showNpayDateWheel(
             context,
+            title: fields[key]!.split(' (').first,
             initialDate: boundedInitial,
             firstDate: first,
             lastDate: boundedLast,
@@ -933,7 +936,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: busy ? null : scanEmiratesId,
-                          icon: const Icon(Icons.document_scanner_outlined),
+                          icon: const NpayIcon(NpayArt.emiratesId, size: 26),
                           label: Text(
                             docs.containsKey('front') &&
                                     docs.containsKey('back')
@@ -1084,7 +1087,9 @@ class _RegistrationState extends State<CustomerRegistration> {
               ],
               if (step == frontStep || step == backStep) ...[
                 RecordPanel(
-                  icon: Icons.badge_outlined,
+                  glyph: documentSide == 'front'
+                      ? NpayGlyphName.idFront
+                      : NpayGlyphName.idBack,
                   title: step == frontStep
                       ? 'Front of Emirates ID'
                       : 'Back of Emirates ID',
@@ -1130,7 +1135,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                         onPressed: busy || !canReplaceSide
                             ? null
                             : () => scanEmiratesId(onlySide: documentSide),
-                        icon: const Icon(Icons.camera_alt_outlined),
+                        icon: const NpayGlyph(NpayGlyphName.scanAgain),
                         label: Text(
                           docs.containsKey(documentSide)
                               ? 'Scan this side again'
@@ -1141,7 +1146,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                       onPressed: busy || !canReplaceSide
                           ? null
                           : () => chooseDocument(documentSide),
-                      icon: const Icon(Icons.photo_library_outlined),
+                      icon: const NpayGlyph(NpayGlyphName.gallery),
                       label: const Text('Choose from gallery'),
                     ),
                   ],

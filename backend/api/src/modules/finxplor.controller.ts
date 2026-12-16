@@ -38,6 +38,22 @@ export class AgentFinxplorController {
     const {recipient,...draft}=body??{};
     return this.transfers.create(actor.id,req.get('Idempotency-Key'),draft,recipient??null);
   }
+  @Post('simulation-quotes') @HttpCode(200)
+  async simulationQuote(@Req() req:Request,@Body() body:Record<string,unknown>){
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    const {recipient,...draft}=body??{};
+    return this.transfers.create(actor.id,req.get('Idempotency-Key'),draft,recipient??null,true);
+  }
+  @Get('simulation-quotes/:id') @Header('Cache-Control','no-store')
+  async simulationDetails(@Req() req:Request,@Param('id') id:string){
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    return this.transfers.simulationDetails(id,actor.id);
+  }
+  @Post('simulation-quotes/:id/steps') @HttpCode(200)
+  async simulationStep(@Req() req:Request,@Param('id') id:string,@Body() body:unknown){
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    return this.transfers.simulationStep(id,actor.id,body);
+  }
   @Get('customers/:id/recipients') @Header('Cache-Control','no-store')
   async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option:string) {
     const actor=await authenticatedAccount(this.pool,req,'agent');

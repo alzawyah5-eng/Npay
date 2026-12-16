@@ -113,9 +113,11 @@ class _FiltersState extends State<TransferFilters> {
             onPressed: () async {
               final date = await showNpayDateWheel(
                 c,
+                title: tr(c, 'From', 'من'),
                 firstDate: DateTime(2000),
                 lastDate: DateTime.now(),
-                initialDate: DateTime.now(),
+                initialDate:
+                    DateTime.tryParse(fields['since'] ?? '') ?? DateTime.now(),
                 cancelLabel: tr(c, 'Cancel', 'إلغاء'),
                 doneLabel: tr(c, 'Done', 'تم'),
               );

@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import '../../../shared/npay_icon.dart';
+import '../../../shared/npay_glyph.dart';
 import '../../../shared/npay_brand.dart';
+import '../../../shared/npay_engraving.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
 import '../../receipts/receipt_preview.dart';
@@ -9,7 +13,7 @@ import '../../accounts/presentation/account_policy.dart';
 import '../../transfers/presentation/customer_wallet_transfer.dart';
 import 'transfer_filters.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/agent_theme.dart';
+import '../../../core/appearance.dart';
 import '../../accounts/data/account_repository.dart';
 import '../../accounts/bloc/session_bloc.dart';
 import '../../wallet/bloc/top_up_cubit.dart';
@@ -127,7 +131,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           actions: [
             IconButton(
               tooltip: t('Profile and support', 'الملف الشخصي والدعم'),
-              icon: const Icon(Icons.account_circle_outlined),
+              icon: const NpayGlyph(NpayGlyphName.profile),
               onPressed: () => open(_Profile(widget.account, repo)),
             ),
           ],
@@ -136,13 +140,13 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           selectedIndex: tab,
           onDestinationSelected: (i) => setState(() => tab = i),
           destinations: [
-            for (final (i, icon) in [
-              Icons.dashboard_outlined,
-              Icons.people_outline,
-              Icons.swap_horiz,
-              Icons.account_balance_wallet_outlined,
+            for (final (i, icon) in const [
+              NpayGlyph(NpayGlyphName.home),
+              NpayGlyph(NpayGlyphName.customers),
+              NpayIcon(NpayArt.transactions),
+              NpayIcon(NpayArt.agentWallet),
             ].indexed)
-              NavigationDestination(icon: Icon(icon), label: label(i)),
+              NavigationDestination(icon: icon, label: label(i)),
           ],
         ),
         body: SafeArea(
@@ -150,8 +154,8 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: RefreshIndicator(
-                color: green,
-                backgroundColor: Colors.white,
+                color: Theme.of(c).colorScheme.primary,
+                backgroundColor: Theme.of(c).colorScheme.surface,
                 onRefresh: refresh,
                 child: ListView(
                   key: PageStorageKey(tab),
@@ -209,7 +213,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                     if (s.loading) const NpayLoader(),
                     if (tab == 0 || tab == 3) ...[
                       const SizedBox(height: 12),
-                      _Balance(wallet, s.summary?['asOf'], s.error != null),
+                      _Balance(wallet),
                       if (s.current && wallet == null)
                         Text(
                           t(
@@ -231,7 +235,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                           width: double.infinity,
                           child: FilledButton.icon(
                             onPressed: current ? send : null,
-                            icon: const Icon(Icons.swap_horiz),
+                            icon: const NpayIcon(NpayArt.sendMoney, size: 26),
                             label: Text(t('Send money', 'إرسال أموال')),
                           ),
                         ),
@@ -240,7 +244,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: current ? register : null,
-                            icon: const Icon(Icons.person_add_alt_1),
+                            icon: const NpayIcon(NpayArt.addCustomer, size: 26),
                             label: Text(
                               repo.registrationDrafts.containsKey('new')
                                   ? t(
@@ -253,7 +257,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 4),
                         _WorkspaceAction(
-                          icon: Icons.add_circle_outline,
+                          icon: NpayArt.receiveMoney,
                           title: t('Request top-up', 'طلب تعبئة'),
                           subtitle: t(
                             'Request additional wallet capacity.',
@@ -271,7 +275,10 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                                 s.current && wallet?['restricted'] != true
                                 ? topup
                                 : null,
-                            icon: const Icon(Icons.add_circle_outline),
+                            icon: const NpayIcon(
+                              NpayArt.receiveMoney,
+                              size: 26,
+                            ),
                             label: Text(t('Request top-up', 'طلب تعبئة')),
                           ),
                         ),
@@ -282,7 +289,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                         SectionHeading(t('Pending work', 'قيد المتابعة')),
                         if ((wallet?['pendingCustomers'] ?? 0) != 0)
                           _WorkspaceAction(
-                            icon: Icons.schedule_outlined,
+                            icon: NpayArt.kycVerification,
                             title: t(
                               'KYC review pending',
                               'مراجعة الهوية معلّقة',
@@ -293,7 +300,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                           ),
                         if ((s.summary?['pendingTopups'] ?? 0) != 0)
                           _WorkspaceAction(
-                            icon: Icons.account_balance_wallet_outlined,
+                            icon: NpayArt.agentWallet,
                             title: t('Top-up requests', 'طلبات التعبئة'),
                             subtitle:
                                 '${s.summary?['pendingTopups']} ${t('request(s)', 'طلبات')}',
@@ -305,7 +312,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                       const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: current ? register : null,
-                        icon: const Icon(Icons.person_add_alt),
+                        icon: const NpayIcon(NpayArt.addCustomer, size: 26),
                         label: Text(
                           repo.registrationDrafts.containsKey('new')
                               ? t(
@@ -352,9 +359,13 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                               Card(
                                 child: ListTile(
                                   leading: CircleAvatar(
-                                    backgroundColor: leaf,
-                                    foregroundColor: green,
-                                    child: const Icon(Icons.filter_list),
+                                    backgroundColor: Theme.of(
+                                      c,
+                                    ).colorScheme.surfaceContainerHighest,
+                                    foregroundColor: Theme.of(
+                                      c,
+                                    ).colorScheme.primary,
+                                    child: const NpayGlyph(NpayGlyphName.filter),
                                   ),
                                   title: Text(t('Filters', 'عوامل التصفية')),
                                   subtitle: Text(
@@ -437,10 +448,10 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
     child: Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-        leading: const CircleAvatar(
-          backgroundColor: leaf,
-          foregroundColor: green,
-          child: Icon(Icons.people_outline),
+        leading: CircleAvatar(
+          backgroundColor: Theme.of(c).colorScheme.surfaceContainerHighest,
+          foregroundColor: Theme.of(c).colorScheme.primary,
+          child: const NpayGlyph(NpayGlyphName.customers),
         ),
         title: Text(
           r['displayName'] is String && (r['displayName'] as String).isNotEmpty
@@ -522,10 +533,17 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           )
         : titleCase(status);
     return RecordPanel(
-      icon: uncertain ? Icons.warning_amber_rounded : Icons.swap_horiz,
+      art: switch (status) {
+        'COMPLETED' => NpayArt.successfulTransfer,
+        'DEFINITELY_FAILED' || 'FAILED' || 'REJECTED' => NpayArt.failedTransfer,
+        'SUBMITTING' ||
+        'OUTCOME_UNKNOWN' ||
+        'PROVIDER_PENDING' => NpayArt.pendingTransfer,
+        _ => NpayArt.transactions,
+      },
       title: '$country · $method',
       subtitle: '${r['id']} · ${money(r['debitMinor'])}\n$stateLabel',
-      subtitleColor: uncertain ? const Color(0xff8a5a00) : null,
+      subtitleColor: uncertain ? Theme.of(c).colorScheme.tertiary : null,
       action: () async {
         Map timeline;
         try {
@@ -561,7 +579,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           },
           action: r['receiptId'] == null
               ? OutlinedButton.icon(
-                  icon: const Icon(Icons.support_agent),
+                  icon: const NpayIcon(NpayArt.customerSupport, size: 26),
                   label: Text(
                     t('Ask about this transfer', 'استفسر عن هذا التحويل'),
                   ),
@@ -586,7 +604,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
   }
 
   Widget topupTile(BuildContext c, RowData r) => RecordPanel(
-    icon: Icons.add_card_outlined,
+    art: NpayArt.receiveMoney,
     title: money(r['amountMinor']),
     subtitle: '${titleCase(r['status'])} · ${stamp(r['createdAt'])}',
     action: () => details(c, t('Top-up request', 'طلب تعبئة'), {
@@ -599,7 +617,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
     }),
   );
   Widget entryTile(BuildContext c, RowData r) => RecordPanel(
-    icon: Icons.account_balance_wallet_outlined,
+    art: NpayArt.agentWallet,
     title: switch (r['code']) {
       'AGENT_AVAILABLE' =>
         (r['amountMinor']?.toString().startsWith('-') ?? false)
@@ -656,7 +674,7 @@ class _WorkspaceAction extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
   });
-  final IconData icon;
+  final NpayArt icon;
   final String title, subtitle;
   final VoidCallback? onTap;
   @override
@@ -666,9 +684,11 @@ class _WorkspaceAction extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         leading: CircleAvatar(
-          backgroundColor: leaf,
-          foregroundColor: green,
-          child: Icon(icon, size: 20),
+          backgroundColor: Theme.of(
+            context,
+          ).colorScheme.surfaceContainerHighest,
+          foregroundColor: Theme.of(context).colorScheme.primary,
+          child: NpayIcon(icon),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle),
@@ -679,74 +699,117 @@ class _WorkspaceAction extends StatelessWidget {
   );
 }
 
-class _Balance extends StatelessWidget {
-  const _Balance(this.wallet, this.asOf, this.stale);
+class _Balance extends StatefulWidget {
+  const _Balance(this.wallet);
   final Map? wallet;
-  final String? asOf;
-  final bool stale;
   @override
-  Widget build(BuildContext c) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: forest,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: DefaultTextStyle(
-      style: const TextStyle(
-        fontFamily: 'Manrope',
-        color: Colors.white,
-        fontSize: 14,
-        height: 1.45,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 3,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: const Color(0xffd7ae48),
-                  borderRadius: BorderRadius.circular(3),
+  State<_Balance> createState() => _BalanceState();
+}
+
+class _BalanceState extends State<_Balance> with SingleTickerProviderStateMixin {
+  bool _hidden = false;
+  late final AnimationController _dust = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _dust.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) => ClipRRect(
+    borderRadius: BorderRadius.circular(20),
+    child: CustomPaint(
+      painter: NpayEngraving.balance(night: Theme.of(c).brightness == Brightness.dark),
+      child: SizedBox(
+        height: 132,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _dust,
+                builder: (_, __) => CustomPaint(painter: _BalanceDustPainter(_dust.value)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 48, 16),
+              child: DefaultTextStyle(
+                style: const TextStyle(fontFamily: 'Manrope', color: Colors.white, fontSize: 14, height: 1.45),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Container(width: 3, height: 20, decoration: BoxDecoration(color: const Color(0xffd7ae48), borderRadius: BorderRadius.circular(3))),
+                      const SizedBox(width: 9),
+                      Text(tr(c, 'BALANCE', '??????'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .45)),
+                    ]),
+                    const SizedBox(height: 2),
+                    if (_hidden)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, left: 2),
+                        child: Row(
+                          children: List.generate(
+                            5,
+                            (_) => const Padding(
+                              padding: EdgeInsets.only(right: 6),
+                              child: Icon(Icons.circle, size: 9, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Text(
+                        money(widget.wallet?['availableMinor']),
+                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  tr(c, 'AVAILABLE CAPACITY', 'السعة المتاحة'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .45,
-                  ),
+            ),
+            Positioned(
+              top: 7,
+              right: 7,
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: _hidden ? 'Show balance' : 'Hide balance',
+                  onPressed: () => setState(() => _hidden = !_hidden),
+                  icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17, color: Colors.white),
                 ),
               ),
-            ],
-          ),
-          Text(
-            money(wallet?['availableMinor']),
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -1,
             ),
-          ),
-          Text(
-            '${tr(c, 'Reserved', 'محجوز')} ${money(wallet?['reservedMinor'])}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          if (asOf != null)
-            Text(
-              '${stale ? tr(c, 'Last known', 'آخر رصيد معروف') : tr(c, 'As of', 'حتى')} · ${stamp(asOf)}',
-              style: const TextStyle(color: Color(0xffd4e8d5), fontSize: 12),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );
 }
 
+class _BalanceDustPainter extends CustomPainter {
+  const _BalanceDustPainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (var i = 0; i < 9; i++) {
+      final phase = (progress + i / 9) % 1;
+      final x = size.width * (.48 + (i % 5) * .105) + math.sin(phase * math.pi * 2 + i) * 5;
+      final y = size.height * (.78 - phase * .62);
+      paint.color = Colors.white.withValues(alpha: ((1 - phase) * .22).clamp(0.0, .22));
+      canvas.drawCircle(Offset(x, y), i.isEven ? 1.5 : 1, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BalanceDustPainter oldDelegate) => oldDelegate.progress != progress;
+}
 class _Profile extends StatefulWidget {
   const _Profile(this.account, this.repo);
   final Account account;
@@ -760,7 +823,10 @@ class _ProfileState extends State<_Profile> {
   bool busy = false;
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(title: Text(tr(c, 'Profile & support', 'الملف والدعم'))),
+    appBar: AppBar(
+      actions: const [AppearanceSelector()],
+      title: Text(tr(c, 'Profile & support', 'الملف والدعم')),
+    ),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -768,7 +834,7 @@ class _ProfileState extends State<_Profile> {
         Text(widget.account.email),
         const SizedBox(height: 12),
         RecordPanel(
-          icon: Icons.badge_outlined,
+          glyph: NpayGlyphName.accountDetails,
           title: tr(c, 'Account details', 'تفاصيل الحساب'),
           action: () => details(c, tr(c, 'Account details', 'تفاصيل الحساب'), {
             'Name': widget.account.name,
@@ -777,7 +843,7 @@ class _ProfileState extends State<_Profile> {
           }),
         ),
         RecordPanel(
-          icon: Icons.security,
+          art: NpayArt.security,
           title: tr(c, 'Account security', 'أمان الحساب'),
           action: () => Navigator.push(
             c,
@@ -863,7 +929,7 @@ class _ProfileState extends State<_Profile> {
         ),
         if (error != null) Text(error!),
         RecordPanel(
-          icon: Icons.support_agent,
+          art: NpayArt.customerSupport,
           title: tr(c, 'Help with a request', 'مساعدة بشأن طلب'),
           action: () => details(c, tr(c, 'Support', 'الدعم'), {
             tr(c, 'Top-up or identity review', 'مراجعة التعبئة أو الهوية'): tr(
@@ -879,7 +945,7 @@ class _ProfileState extends State<_Profile> {
           }),
         ),
         RecordPanel(
-          icon: Icons.mail_outline,
+          art: NpayArt.customerSupport,
           title: tr(c, 'Contact support', 'تواصل مع الدعم'),
           action: () => Navigator.push(
             c,
@@ -888,9 +954,18 @@ class _ProfileState extends State<_Profile> {
             ),
           ),
         ),
-        const AccountPolicyLinks(),
+        for (final policy in AccountPolicy.values)
+          RecordPanel(
+            glyph: switch (policy) {
+              AccountPolicy.privacy => NpayGlyphName.privacy,
+              AccountPolicy.terms => NpayGlyphName.terms,
+              AccountPolicy.deletion => NpayGlyphName.deleteAccount,
+            },
+            title: tr(c, policy.en, policy.ar),
+            action: () => Navigator.pushNamed(c, policy.path),
+          ),
         RecordPanel(
-          icon: Icons.school_outlined,
+          glyph: NpayGlyphName.guidedPractice,
           title: tr(c, 'Guided practice', 'تدريب إرشادي'),
           action: () => Navigator.push(
             c,

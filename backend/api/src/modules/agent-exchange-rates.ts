@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { sandboxAccount } from "../../../integrations/finxplorconnect/monitor.mjs";
 
 const destinations = { USD: ["BDT", "INR", "PKR"], AED: ["BDT", "INR", "PKR", "PHP"] };
+export const simulatedAedServiceFeeMinor = 500;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const conflict = (message: string) => new HttpException(message, 409);
 const fields = `id,base_currency AS "baseCurrency",currency,revision,source,trim_scale(rate)::text AS rate,
@@ -219,14 +220,17 @@ export async function currentAgentPrice(
   currency: string,
   minor: string,
   expected?: unknown,
+  baseCurrency = "USD",
 ) {
   const {
     rows: [row],
   } = await db.query(
     `SELECT id,source,rate,revision,"expiresAt",round($2::numeric * rate::numeric)::text AS amount
-    FROM (${latest}) prices WHERE "baseCurrency"='USD' AND currency=$1 AND active`,
-    [currency, minor],
+    FROM (${latest}) prices WHERE "baseCurrency"=$3 AND currency=$1 AND active`,
+    [currency, minor, baseCurrency],
   );
+  if (baseCurrency === "AED" && !row)
+    throw conflict("A current published AED rate is required for this destination.");
   if (expected !== undefined && (row?.id ?? null) !== expected)
     throw conflict(
       "The published rate changed. Refresh the rate and review your estimate.",

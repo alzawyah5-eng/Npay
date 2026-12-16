@@ -26,7 +26,11 @@ async function getJson(url, headers = {}) {
 
 async function apiReady() {
   const health = await getJson(apiHealthUrl);
-  return health?.status === 'ready' && health?.application === 'npay-accounts';
+  if (health?.status !== 'ready' || health?.application !== 'npay-accounts') return false;
+  if (health.features?.aedDeliveryQuotes !== true) {
+    throw new Error('The local Npay API on port 4100 predates AED transfer quotes. Restart it with the updated backend before running dev:mobile.');
+  }
+  return true;
 }
 
 async function publicTunnelReady() {

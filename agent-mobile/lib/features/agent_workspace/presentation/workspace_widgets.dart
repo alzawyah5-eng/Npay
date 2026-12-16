@@ -1,6 +1,7 @@
+import '../../../shared/npay_icon.dart';
+import '../../../shared/npay_glyph.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
-import '../../../core/agent_theme.dart';
 import '../data/agent_workspace_repository.dart';
 import '../../accounts/bloc/session_bloc.dart';
 import '../../transfers/data/finxplor_repository.dart';
@@ -46,14 +47,22 @@ class SectionHeading extends StatelessWidget {
 class RecordPanel extends StatelessWidget {
   const RecordPanel({
     super.key,
-    required this.icon,
+    this.icon,
+    this.art,
+    this.glyph,
     required this.title,
     this.subtitle,
     this.subtitleColor,
     this.action,
     this.trailing,
-  });
-  final IconData icon;
+  }) : assert(
+         (icon != null && art == null && glyph == null) ||
+             (icon == null && art != null && glyph == null) ||
+             (icon == null && art == null && glyph != null),
+       );
+  final IconData? icon;
+  final NpayArt? art;
+  final NpayGlyphName? glyph;
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
@@ -66,9 +75,13 @@ class RecordPanel extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         leading: CircleAvatar(
-          backgroundColor: leaf,
-          foregroundColor: green,
-          child: Icon(icon, size: 21),
+          backgroundColor: Theme.of(c).colorScheme.surfaceContainerHighest,
+          foregroundColor: Theme.of(c).colorScheme.primary,
+          child: art != null
+              ? NpayIcon(art!)
+              : glyph != null
+              ? NpayGlyph(glyph!, size: 21)
+              : Icon(icon, size: 21),
         ),
         title: Text(title),
         subtitle: subtitle == null

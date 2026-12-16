@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'customer_wallet_transfer.dart';
 import '../../agent_workspace/data/agent_workspace_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,58 +110,6 @@ class _CountryFlag extends StatelessWidget {
   );
 }
 
-class _ProviderMark extends StatelessWidget {
-  const _ProviderMark(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    if (name == 'GCash') {
-      return SvgPicture.asset(
-        'assets/branding/payment-providers/gcash.svg',
-        width: 78,
-        height: 24,
-        semanticsLabel: 'GCash',
-      );
-    }
-    final color = switch (name) {
-      'bKash' => const Color(0xffe2136e),
-      _ => const Color(0xff17664f),
-    };
-    final logo = switch (name) {
-      'bKash' => Image.asset(
-        'assets/branding/payment-providers/bkash.webp',
-        width: 54,
-        height: 30,
-        fit: BoxFit.contain,
-      ),
-      _ => Icon(Icons.account_balance_wallet_outlined, size: 18, color: color),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .09),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          logo,
-          const SizedBox(width: 5),
-          Text(
-            name,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CountryOptionsPage extends StatefulWidget {
   const _CountryOptionsPage({required this.country, required this.api});
 
@@ -199,26 +146,6 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
     );
   }
 
-  Widget methodIcon(TransferOption option) {
-    final logo = deliveryLogo(option);
-    if (logo != null) return logo;
-    final brand = '${option.method} ${option.institution}'.toLowerCase();
-    if (brand.contains('bkash')) return const _ProviderMark('bKash');
-    if (brand.contains('gcash')) return const _ProviderMark('GCash');
-    final value = option.method.toLowerCase();
-    final icon = value.contains('upi')
-        ? Icons.qr_code_2
-        : value.contains('cash') || value.contains('cotc')
-        ? Icons.payments_outlined
-        : value.contains('wallet')
-        ? Icons.account_balance_wallet_outlined
-        : Icons.account_balance_outlined;
-    return CircleAvatar(
-      backgroundColor: const Color(0xffeaf2ed),
-      child: Icon(icon, color: const Color(0xff17664f)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -233,30 +160,14 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
         if (widget.country.walletRoute case final route?)
           Card(
             child: ListTile(
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: route == WalletRoute.philippines ? 0 : 8,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              minLeadingWidth: 52,
+              leading: walletDeliveryLogo(context, route.wallet),
+              title: Text(route.wallet),
+              subtitle: Text(
+                route.currency,
+                semanticsLabel: 'Registered customer · ${route.currency}',
               ),
-              leading: route == WalletRoute.philippines
-                  ? null
-                  : _ProviderMark(route.wallet),
-              title: route == WalletRoute.philippines
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _ProviderMark('GCash'),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Registered customer · PHP',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    )
-                  : const Text('Send for a registered customer'),
-              subtitle: route == WalletRoute.philippines
-                  ? null
-                  : Text('${route.wallet} · ${route.currency}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
@@ -331,9 +242,9 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 8,
                         ),
-                        leading: methodIcon(option),
+                        minLeadingWidth: 52,
+                        leading: deliveryMethodIcon(context, option),
                         title: Text(
                           option.method == 'BankAccount'
                               ? 'Bank account'

@@ -11,6 +11,7 @@ import {FinxplorReads} from '../../integrations/finxplorconnect/client.mts';
 import {configuredReads} from '../../integrations/finxplorconnect/monitor.mjs';
 import {AgentFinxplorController,AdminFinxplorController,AdminRateController} from '../../dist/api/src/modules/finxplor.controller.js';
 import {FinxplorService} from '../../dist/api/src/modules/finxplor.service.js';
+import {stagingRoutes} from '../../dist/api/src/modules/staging-routes.js';
 
 const live=process.argv.includes('--sandbox-reads'),pool=accountPool(process.env);
 const db=await pool.connect();
@@ -18,8 +19,9 @@ const db=await pool.connect();
 const prefix='ft_'+randomUUID().replaceAll('-','').slice(0,12)+'_';
 const fixtureSql=sql=>sql.replace('npay_private.mobile_transfer_customer_ready($1,$2)','EXISTS(SELECT FROM npay_app.'+prefix+'assignments WHERE agent_id=$1 AND customer_id=$2)')
   .replace('npay_private.dashboard_wallet_draft_agents($1::uuid) scope','(SELECT agent_id AS account_id FROM npay_app.'+prefix+'assignments WHERE admin_id=$1) scope')
-  .replace(/npay_app\.(accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
-  (_,table)=>'npay_app.'+prefix+table).replace(/DROP CONSTRAINT (agent_exchange_rates_\w+)/g,(_,name)=>'DROP CONSTRAINT '+prefix+name)
+  .replace(/npay_app\.(delivery_simulations|accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
+  (_,table)=>'npay_app.'+prefix+table).replace("source_currency text NOT NULL CHECK (source_currency = 'USD')","source_currency text NOT NULL CONSTRAINT finxplor_sandbox_drafts_source_currency_check CHECK (source_currency = 'USD')")
+  .replace(/DROP CONSTRAINT (agent_exchange_rates_\w+)/g,(_,name)=>'DROP CONSTRAINT '+prefix+name)
   .replace(/CREATE INDEX (\w+)/g,(_,name)=>'CREATE INDEX '+prefix+name);
 // Keep the synthetic data inside the outer rollback transaction. Each checked-out
 // connection owns its savepoint exclusively, including during concurrent HTTP calls.
@@ -39,6 +41,8 @@ const fixturePool={query:(sql,args)=>db.query(fixtureSql(sql),args),async connec
   }};
 }};
 const methods=[['BDT','COTC','Bangladesh'],['PKR','BankAccount','Pakistan'],['INR','BankAccount','India'],['INR','UPI','India']];
+const institutions={BDT:{COTC:['Janata Bank']},PKR:{BankAccount:['JazzCash','Easypaisa']},
+  INR:{BankAccount:['State Bank of India'],UPI:['UPI Transactions India']}};
 let app,providerCalls=0,checks=0;
 const readTimes=[];
 async function waitForReadBudget(count){
@@ -59,20 +63,21 @@ const transport=async(url,init)=>{
     currencyPairs:['USD/BDT','USD/PKR','USD/INR'],groupedPairs:{USD:['BDT','INR','PKR']},
     permittedCurrencies:['USD','BDT','INR','PKR'],permittedCountries}});
   if(catalogue)return Response.json({success:true,data:{payoutRoutes:methods.map(([currency,method,country])=>
-    ({currency,country,payoutTypes:{[method]:[{id:'test-branch',bankName:'Test institution',branchName:'Test branch'}]}}))}});
+    ({currency,country,payoutTypes:{[method]:institutions[currency][method].map((bankName,index)=>({
+      id:'test-branch-'+index,bankName,branchName:'Test branch'}))}}))}});
   const {currencyPair,amount}=JSON.parse(init.body),dest=currencyPair.split('/')[1];
   return Response.json({success:true,data:{currencyPair,sourceAmount:amount,sourceCurrency:'USD',destinationCurrency:dest,
     quotes:methods.filter(([c])=>c===dest).map(([,deliveryMethod])=>({deliveryMethod,exchangeRate:110,destinationAmount:amount*110}))}});
 };
 const provider=live?configuredReads(process.env,pool,transport):new FinxplorReads('offline-fixture',transport);
 try{
-  assert.deepEqual(await accountMigrationPlan(db),[]);
+  assert.ok((await accountMigrationPlan(db)).every(m=>['034_delivery_simulations.sql','035_aed_delivery_pricing.sql'].includes(m.file)));
   await db.query('BEGIN');
   await db.query("SET LOCAL lock_timeout='3s'");
   await db.query('CREATE TABLE npay_app.'+prefix+'assignments (agent_id uuid, customer_id uuid, admin_id uuid)');
   for(const name of ['finxplor_jobs','finxplor_observations','finxplor_rate_observations'])
     await db.query('CREATE TABLE '+fixtureSql('npay_app.'+name)+' (LIKE npay_app.'+name+' INCLUDING ALL)');
-  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql']){
+  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql','034_delivery_simulations.sql','035_aed_delivery_pricing.sql']){
     const sql=await readFile(new URL('../../database/accounts/'+file,import.meta.url),'utf8');
     await db.query(fixtureSql(sql));
   }
@@ -81,7 +86,7 @@ try{
     const token=randomBytes(32).toString('base64url');
     const {rows:[actor]}=await fixturePool.query("INSERT INTO npay_app.accounts(role,name,email,password_hash) VALUES($1,'Test operator',$2,'unusable-fixture') RETURNING id",
       [role,role+'@example.invalid']);
-    await fixturePool.query("INSERT INTO npay_app.sessions VALUES($1,$2,$3,now()+interval '5 minutes')",[digest(token),actor.id,channel]);
+    await fixturePool.query("INSERT INTO npay_app.sessions VALUES($1,$2,$3,now()+interval '1 hour')",[digest(token),actor.id,channel]);
     return channel==='mobile'?{Authorization:'Bearer '+token}:{Cookie:'npay_admin_session='+token};
   };
   const agent=await session('agent','mobile'),admin=await session('admin','admin');
@@ -89,6 +94,8 @@ try{
   Module({controllers:[AgentFinxplorController,AdminFinxplorController,AdminRateController],providers:[FinxplorService,
     {provide:'NPAY_ACCOUNT_POOL',useValue:fixturePool},{provide:'FINXPLOR_SANDBOX_READS',useValue:provider}]})(FeatureTest);
   app=await NestFactory.create(FeatureTest,{logger:false,abortOnError:false});
+  app.use((req,res,next)=>req.path.startsWith('/v1/mobile/finxplor/simulation-quotes')
+    ?stagingRoutes(req,res,next):next());
   await app.listen(0,'127.0.0.1');
   const base=(await app.getUrl())+'/v1/';
   async function call(path,status,headers={},body){
@@ -97,6 +104,8 @@ try{
     assert.equal(r.status,status,path);checks++;return r.json();
   }
   const mobile='mobile/finxplor/',review='admin/finxplor/drafts';
+  await call(mobile+'simulation-quotes',401,{},{});
+  await call(mobile+'simulation-quotes/'+randomUUID()+'/submit',403,agent,{});
   await call(mobile+'routes',401);await call(mobile+'routes',401,admin);await call(review,401,agent);
   await call(review+'/monitoring',401,agent);await call(review+'/monitoring',401);
   assert.equal((await call(review+'/monitoring',200,admin)).executionEnabled,false);
@@ -182,6 +191,7 @@ try{
     const manual={requestId:randomUUID(),currency:'PKR',source:'MANUAL',rate:'113.125',minutes:60,expectedRevision:0};
     await call(pricing,401,agent,manual);await call(pricing,403,admin,manual);
     const directory=(await call(pricing,200,admin)).pairs;
+    await call(mobile+'estimates',409,agent,{sourceCurrency:'AED',currency:'PKR',optionId:option.optionId,amountMinor:'10000'});
     assert.deepEqual(directory.map(p=>p.baseCurrency+'/'+p.currency).sort(),
       ['AED/BDT','AED/INR','AED/PKR','AED/PHP','USD/BDT','USD/INR','USD/PKR'].sort());
     for(const currency of ['INR','PKR','PHP','BDT']){
@@ -193,6 +203,14 @@ try{
     }
     const aedRates=await call(mobile+'pricing?baseCurrency=AED',200,agent);
     assert.equal(aedRates.rates.length,4);
+    for(const [currency,method] of methods){
+      const route=options.find(o=>o.currency===currency&&o.deliveryMethod===method);
+      const agentRateId=aedRates.rates.find(r=>r.currency===currency).id;
+      const estimate=await call(mobile+'estimates',200,agent,{sourceCurrency:'AED',currency,optionId:route.optionId,amountMinor:'10000',agentRateId});
+      assert.deepEqual(estimate.fee,{currency:'AED',amountMinor:'500'});
+      assert.deepEqual(estimate.totalDebit,{currency:'AED',amountMinor:'10500'});
+      assert.deepEqual(estimate.receive,{currency,amountMinor:'201235'});
+    }
     assert.ok(aedRates.rates.every(r=>r.baseCurrency==='AED'));
     await call(pricing,200,writer,{currency:'PHP',baseCurrency:'AED',source:'WITHDRAWN',expectedRevision:1,requestId:randomUUID()});
     assert.ok(!(await call(mobile+'pricing?baseCurrency=AED',200,agent)).rates.some(r=>r.currency==='PHP'));
@@ -230,6 +248,7 @@ try{
     console.log('PASS provider observation provenance, expiry, freshness and server-derived rate');
     const request={currency:'PKR',optionId:option.optionId,amountMinor:'200'};
     const headers={...agent,'Idempotency-Key':randomUUID()};
+    await waitForReadBudget(6);
     const [first,second]=await Promise.all([call(mobile+'drafts',200,headers,request),call(mobile+'drafts',200,headers,request)]);
     assert.equal(first.id,second.id);
     assert.equal(first.agentPrice.receive.amountMinor,'22625');
@@ -237,10 +256,12 @@ try{
     await call(pricing,200,writer,withdraw);
     assert.ok(!(await call(mobile+'pricing',200,agent)).rates.some(p=>p.currency==='PKR'));
     assert.equal((await call(mobile+'drafts/'+first.id,200,agent)).agentPrice.rate,'113.125');
+    await waitForReadBudget(3);
     await call(mobile+'estimates',409,agent,{...request,agentRateId:published.id});
     console.log('PASS admin publication, agent pricing, immutable draft price, replay, stale revision and withdrawal');
     assert.equal((await call(mobile+'drafts?currency=PKR',200,agent)).drafts.length,2);
     permittedCountries=['India'];
+    await waitForReadBudget(2);
     await call(mobile+'drafts',409,{...agent,'Idempotency-Key':randomUUID()},request);
     assert.equal((await call(mobile+'drafts?currency=PKR',200,agent)).drafts.length,2);
     const restricted=await call(mobile+'routes',200,agent);
@@ -271,8 +292,69 @@ try{
     await call(mobile+'delivery-requests',404,h,{...instruction,recipient:{savedRecipient:randomUUID(),deliveryMethod:'BankAccount',purpose:'Family support',receiveMinor:estimate.receive.amountMinor}});
     assert.equal((await call(mobile+'delivery-requests',200,h,{...instruction,recipient:{savedRecipient:delivery.id,deliveryMethod:'BankAccount',purpose:'Family support',receiveMinor:estimate.receive.amountMinor}})).id,delivery.id);
     assert.equal((await call(review+'/'+delivery.id+'/review',200,admin,{decision:'REVIEWED'})).review,'REVIEWED');
+    await waitForReadBudget(3);
+    const simHeaders={...agent,'Idempotency-Key':randomUUID()};
+    const aedRateId=aedRates.rates.find(r=>r.currency==='PKR').id;
+    const aedRequest={...request,sourceCurrency:'AED',agentRateId:aedRateId};
+    const aedEstimate=await call(mobile+'estimates',200,agent,aedRequest);
+    assert.deepEqual(aedEstimate.source,{currency:'AED',amountMinor:'200'});
+    assert.deepEqual(aedEstimate.receive,{currency:'PKR',amountMinor:'4025'});
+    assert.deepEqual(aedEstimate.fee,{currency:'AED',amountMinor:'500'});
+    assert.deepEqual(aedEstimate.totalDebit,{currency:'AED',amountMinor:'700'});
+    await call(mobile+'estimates',409,agent,{...aedRequest,agentRateId:published.id});
+    const aedInstruction={...instruction,...aedRequest,recipient:{...instruction.recipient,receiveMinor:aedEstimate.receive.amountMinor}};
+    await call(mobile+'simulation-quotes',400,simHeaders,instruction);
+    const quoted=await call(mobile+'simulation-quotes',200,simHeaders,aedInstruction);
+    assert.deepEqual(quoted.simulation.fee,aedEstimate.fee);
+    assert.deepEqual(quoted.simulation.total,aedEstimate.totalDebit);
+    assert.deepEqual(quoted.source,aedEstimate.source);
+    assert.equal(quoted.simulation.stage,'QUOTED');
+    assert.equal((await call(mobile+'simulation-quotes',200,simHeaders,aedInstruction)).id,quoted.id);
+    const step=mobile+'simulation-quotes/'+quoted.id+'/steps';
+    const resume=await call(mobile+'simulation-quotes/'+quoted.id,200,agent);
+    assert.deepEqual(resume.beneficiary,{legalName:'Fixture Recipient',maskedReference:'•••• 7890',purpose:'Family support'});
+    await call(mobile+'simulation-quotes/'+delivery.id,404,agent);
+    await call(step,401,admin,{stage:'CONSENT_SIMULATED'});
+    await call(step,409,agent,{stage:'SIMULATION_COMPLETE'});
+    const expire=async(value)=>{
+      await fixturePool.query("SELECT set_config('npay.finxplor_actor',(SELECT id::text FROM npay_app.accounts WHERE role='agent' LIMIT 1),true)");
+      await fixturePool.query('UPDATE npay_app.delivery_simulations SET expires_at=$2 WHERE draft_id=$1',[quoted.id,value]);
+    };
+    await expire(new Date(Date.now()-1000));
+    await call(step,409,agent,{stage:'CONSENT_SIMULATED'});
+    await expire(quoted.simulation.expiresAt);
+    const consent=await call(step,200,agent,{stage:'CONSENT_SIMULATED'});
+    assert.equal((await call(step,200,agent,{stage:'CONSENT_SIMULATED'})).simulation.consentAt,consent.simulation.consentAt);
+    await call(step,200,agent,{stage:'PAYMENT_SIMULATED'});
+    const confirmed=await call(step,200,agent,{stage:'SIMULATION_COMPLETE'});
+    assert.ok(confirmed.simulation.confirmedAt);
+    const adminDrafts=(await call(review,200,admin)).drafts;
+    const adminQuote=adminDrafts.find(d=>d.id===quoted.id);
+    assert.equal(adminQuote.simulation.confirmedAt,confirmed.simulation.confirmedAt);
+    assert.deepEqual(adminQuote.simulation.total,aedEstimate.totalDebit);
+    assert.equal(adminDrafts.find(d=>d.id===delivery.id).source.currency,'USD');
+    await call(mobile+'drafts/'+quoted.id+'/submit',409,agent,{});
     const blocked=await call(mobile+'drafts/'+delivery.id+'/submit',409,agent,{});
     assert.ok(blocked.blockers.includes('CUSTOMER_PAYOUT_UNAVAILABLE'));
+    for(const option of options){
+      await waitForReadBudget(4);
+      const fields={optionId:option.optionId,currency:option.currency,sourceCurrency:'AED',amountMinor:'10000',
+        agentRateId:aedRates.rates.find(r=>r.currency===option.currency).id};
+      const estimate=await call(mobile+'estimates',200,agent,fields);
+      const recipient={legalName:'Fixture Recipient',reference:option.deliveryMethod==='UPI'?'demo@upi':'1234567890',
+        purpose:'Education',deliveryMethod:option.deliveryMethod,receiveMinor:estimate.receive.amountMinor};
+      const quote=await call(mobile+'simulation-quotes',200,{...agent,'Idempotency-Key':randomUUID()},{...fields,customerId,recipient});
+      assert.equal(quote.institution,option.label);
+      for(const stage of ['CONSENT_SIMULATED','PAYMENT_SIMULATED','SIMULATION_COMPLETE']){
+        const result=await call(mobile+'simulation-quotes/'+quote.id+'/steps',200,agent,{stage});
+        assert.equal(result.simulation.stage,stage);
+      }
+      const recorded=(await call(review,200,admin)).drafts.find(d=>d.id===quote.id);
+      assert.equal(recorded.simulation.stage,'SIMULATION_COMPLETE');
+      assert.equal(recorded.simulation.total.amountMinor,'10500');
+      assert.deepEqual(recorded.receive,estimate.receive);
+      console.log('PASS',option.label,'AED quote through confirmation and admin lookup');
+    }
   }
   console.log(checks,'HTTP checks passed;',providerCalls,live?'authenticated sandbox reads':'fixture reads');
 }finally{

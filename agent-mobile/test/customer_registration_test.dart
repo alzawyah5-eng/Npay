@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoDatePicker, CupertinoSlidingSegmentedControl;
+    show CupertinoPicker, CupertinoSlidingSegmentedControl;
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -30,11 +30,6 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(720, 1500));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final dates = [
-        DateTime(1991, 4, 7),
-        DateTime(2020, 2, 18),
-        DateTime(2030, 2, 17),
-      ];
       final gallery = FileSelectorPlatform.instance;
       FileSelectorPlatform.instance = _FixtureGallery();
       addTearDown(() => FileSelectorPlatform.instance = gallery);
@@ -127,16 +122,20 @@ void main() {
         find.byKey(const ValueKey('kyc-nationality')),
         'India',
       );
-      var dateIndex = 0;
       for (final key in ['dateOfBirth', 'issueDate', 'expiryDate']) {
         await tester.tap(find.byKey(ValueKey('kyc-$key')));
         await tester.pumpAndSettle();
-        tester
-            .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-            .onDateTimeChanged(dates[dateIndex++]);
+        final years = tester
+            .widget<CupertinoPicker>(find.byType(CupertinoPicker).last)
+            .scrollController!;
+        if (key != 'expiryDate') {
+          years.jumpToItem(
+            years.selectedItem - (key == 'dateOfBirth' ? 30 : 1),
+          );
+          await tester.pumpAndSettle();
+        }
         await tapText('Done');
       }
-      expect(dateIndex, 3);
       expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'))

@@ -15,7 +15,7 @@ import { createHmac, createDecipheriv } from "node:crypto";
 import { authenticatedAccount } from "./accounts.controller.js";
 import { onboardingKey, seal } from "../../../database/onboarding.mjs";
 import { localUnverifiedPhoneTransferAllowed } from "./phone-policy.js";
-import {lockRate} from "./agent-exchange-rates.js";
+import {lockRate,simulatedAedServiceFeeMinor} from "./agent-exchange-rates.js";
 
 const simulationStages = ['QUOTED','CONSENT_SIMULATED','PAYMENT_SIMULATED','SIMULATION_COMPLETE'];
 const simulationFields = `id AS reference, route, revision, customer_id AS customer, beneficiary_id AS recipient,
@@ -107,9 +107,9 @@ export class AgentRequestsController {
       const result=await db.query(`WITH latest AS (
         SELECT * FROM npay_app.agent_exchange_rates WHERE base_currency='AED' AND currency=$7 ORDER BY revision DESC LIMIT 1)
         INSERT INTO npay_app.synthetic_wallet_quotes(id,account_id,customer_id,beneficiary_id,revision,route,send_minor,fee_minor,receive_minor,rate_id,rate,expires_at)
-        SELECT $1,$2,$3,$4,$5,$6,$8::bigint,500,round(rate*$8::bigint),id,rate,least(expires_at,clock_timestamp()+interval '5 minutes')
+        SELECT $1,$2,$3,$4,$5,$6,$8::bigint,$9,round(rate*$8::bigint),id,rate,least(expires_at,clock_timestamp()+interval '5 minutes')
         FROM latest WHERE source='MANUAL' AND expires_at>clock_timestamp() AND round(rate*$8::bigint)>0`,
-        [id,actor.id,customer,recipient,b.revision,item.route,currency,minor]);
+        [id,actor.id,customer,recipient,b.revision,item.route,currency,minor,simulatedAedServiceFeeMinor]);
       if(!result.rowCount)throw new HttpException('A current published AED rate producing a positive receiving amount is required.',409);
       return simulationResult(item,await read());
     });

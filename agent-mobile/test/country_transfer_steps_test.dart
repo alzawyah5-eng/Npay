@@ -66,6 +66,9 @@ void main() {
                     ],
                   ],
                 };
+              } else if (req.url.path.endsWith('/recipients')) {
+                expect(req.url.queryParameters['optionId'], 'fixture');
+                reply = {'items': []};
               } else if (req.url.path.endsWith('/customers')) {
                 reply = {
                   'items': [
@@ -88,7 +91,7 @@ void main() {
                         'baseCurrency': 'AED',
                         'currency': route.destination,
                         'source': 'MANUAL',
-                        'rate': '23.125',
+                        'rate': '32.10',
                         'expiresAt': DateTime.now()
                             .toUtc()
                             .add(const Duration(hours: 1))
@@ -101,15 +104,42 @@ void main() {
                   'currency': route.destination,
                   'optionId': 'fixture',
                   'amountMinor': '100',
-                  'agentRateId': null,
+                  'agentRateId': 'fixture-aed',
+                  'sourceCurrency': 'AED',
                 });
                 reply = {
-                  'source': {'currency': 'USD', 'amountMinor': '100'},
+                  'source': {'currency': 'AED', 'amountMinor': '100'},
+                  'fee': {'currency': 'AED', 'amountMinor': '500'},
+                  'totalDebit': {'currency': 'AED', 'amountMinor': '600'},
                   'receive': {
                     'currency': route.destination,
                     'amountMinor': '3210',
                   },
                   'exchangeRate': '32.10',
+                };
+              } else if (req.url.path.endsWith('/simulation-quotes')) {
+                final input = jsonDecode(req.body);
+                expect(input['recipient']['receiveMinor'], '3210');
+                reply = {
+                  'id': 'fixture-quote',
+                  'source': {'currency': 'AED', 'amountMinor': '100'},
+                  'receive': {
+                    'currency': route.destination,
+                    'amountMinor': '3210',
+                  },
+                  'institution': 'Fixture institution',
+                  'deliveryMethod': providerMethod,
+                  'exchangeRate': '32.10',
+                  'observedAt': DateTime.now().toUtc().toIso8601String(),
+                  'simulation': {
+                    'stage': 'QUOTED',
+                    'expiresAt': DateTime.now()
+                        .toUtc()
+                        .add(const Duration(minutes: 5))
+                        .toIso8601String(),
+                    'fee': {'currency': 'AED', 'amountMinor': '500'},
+                    'total': {'currency': 'AED', 'amountMinor': '600'},
+                  },
                 };
               } else {
                 fail('Unexpected request ${req.url.path}');
@@ -159,17 +189,14 @@ void main() {
               route == PracticeRoute.philippines ||
               route == PracticeRoute.bkash;
           if (route == PracticeRoute.philippines) {
-            final tile = find.widgetWithText(
-              ListTile,
-              'Registered customer · PHP',
-            );
+            final tile = find.widgetWithText(ListTile, 'GCash');
             expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
           }
           await tap(
             route == PracticeRoute.philippines
-                ? 'Registered customer · PHP'
+                ? 'GCash'
                 : wallet
-                ? 'Send for a registered customer'
+                ? 'bKash'
                 : providerMethod == 'BankAccount'
                 ? 'Bank account'
                 : providerMethod,
@@ -183,16 +210,21 @@ void main() {
           if (!wallet) {
             await tap('UIN ending 12345678');
             await tap('Beneficiaries');
+            await tap('Add beneficiary');
             final inputs = find.byType(TextFormField);
             await tester.enterText(inputs.at(0), 'Test Recipient');
             await tester.enterText(
               inputs.at(1),
               providerMethod == 'UPI' ? 'demo@upi' : '1234567890',
             );
-            await tester.enterText(inputs.at(2), 'Family support');
             await tap('Continue to amount');
             await tester.enterText(find.byType(TextField).first, '1.00');
+            await tester.enterText(
+              find.widgetWithText(TextField, 'Transfer purpose'),
+              'Family support',
+            );
             await tap('Get estimate');
+            expect(find.text('Review & consent'), findsOneWidget);
             expect(find.text('${route.destination} 32.10'), findsOneWidget);
             expect(find.text('Get estimate and save draft'), findsNothing);
           }

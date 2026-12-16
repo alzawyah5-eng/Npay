@@ -13,9 +13,10 @@ import {AgentFinxplorController,AdminFinxplorController,AdminRateController} fro
 import {FinxplorService} from '../../dist/api/src/modules/finxplor.service.js';
 
 const db=accountPool(process.env),prefix='trial_'+randomBytes(6).toString('hex')+'_';
-const tables=['finxplor_trial_events','finxplor_trial_orders','finxplor_sandbox_reviews','finxplor_sandbox_drafts','agent_exchange_rates','finxplor_rate_observations','sessions','top_up_requests','accounts'];
+const tables=['delivery_simulations','finxplor_trial_events','finxplor_trial_orders','finxplor_sandbox_reviews','finxplor_sandbox_drafts','agent_exchange_rates','finxplor_rate_observations','sessions','top_up_requests','accounts'];
 const match=new RegExp('npay_app\\.('+[...tables,'guard_trial_transition'].join('|')+')\\b','g');
 const isolate=sql=>sql.replace(match,(_,name)=>'npay_app.'+prefix+name)
+  .replace("source_currency text NOT NULL CHECK (source_currency = 'USD')","source_currency text NOT NULL CONSTRAINT finxplor_sandbox_drafts_source_currency_check CHECK (source_currency = 'USD')")
   .replace(/DROP CONSTRAINT (agent_exchange_rates_\w+)/g,(_,name)=>'DROP CONSTRAINT '+prefix+name)
   .replace(/CREATE (UNIQUE )?INDEX (\w+)/g,(_,unique,name)=>'CREATE '+(unique??'')+'INDEX '+prefix+name);
 const pool={query:(sql,args)=>db.query(isolate(sql),args),async connect(){
@@ -86,7 +87,7 @@ async function setup(){
     assert.deepEqual(await accountMigrationPlan(c),[]);
     await c.query('BEGIN');
     await c.query(isolate('CREATE TABLE npay_app.finxplor_rate_observations(observation_id uuid PRIMARY KEY)'));
-    for(const name of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','012_finxplor_trial_execution.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql'])
+    for(const name of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','012_finxplor_trial_execution.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql','034_delivery_simulations.sql','035_aed_delivery_pricing.sql'])
       await c.query(isolate(await readFile(new URL('../../database/accounts/'+name,import.meta.url),'utf8')));
     await c.query(isolate('ALTER TABLE npay_app.finxplor_sandbox_drafts ADD COLUMN quote_observation_id uuid'));
     await c.query('COMMIT');created=true;

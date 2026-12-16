@@ -178,7 +178,7 @@ export function DocumentUploads({ active, select, report }: Props) {
             className="attachment-empty"
             onClick={() => inputs.current[active]?.click()}
           >
-            <Icon name="topups" size={24} />
+            <Icon name="attachment" size={21} />
             <strong>{t("Choose file", "اختر ملفاً")}</strong>
             <small>
               {t(

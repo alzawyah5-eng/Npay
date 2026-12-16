@@ -1,5 +1,7 @@
 import '../../../core/api.dart';
 
+const simulatedAedServiceFeeMinor = 500;
+
 enum TransferCountry {
   bangladesh('Bangladesh', 'BDT'),
   pakistan('Pakistan', 'PKR'),
@@ -37,15 +39,20 @@ class SandboxDraft {
       receive = displayMoney(data['agentPrice']?['receive'] ?? data['receive']),
       source = displayMoney(data['source']),
       currency = data['receive']['currency'],
+      sourceCurrency = data['source']['currency'],
       method = data['deliveryMethod'],
       institution = data['institution'],
       rate = data['agentPrice']?['rate'] ?? data['exchangeRate'],
       publishedSource = data['agentPrice']?['source'],
+      simulation = data['simulation'],
+      branch = data['branch'] ?? '',
       review = data['review'],
       observedAt = DateTime.parse(data['observedAt']).toLocal();
   final String id, receive, source, currency, method, institution, rate;
   final String? review, publishedSource;
   final DateTime observedAt;
+  final String branch, sourceCurrency;
+  final Map? simulation;
 }
 
 class TrialReadiness {
@@ -88,8 +95,14 @@ class FinxplorRepository {
     Map<String, dynamic> body,
     String key,
   ) async => SandboxDraft(
-    await api.request('mobile/finxplor/delivery-requests', body, key),
+    await api.request('mobile/finxplor/simulation-quotes', body, key),
   );
+  Future<SandboxDraft> simulationStep(String id, String stage) async =>
+      SandboxDraft(
+        await api.request('mobile/finxplor/simulation-quotes/$id/steps', {
+          'stage': stage,
+        }),
+      );
   Future<Map> submit(String id, String termsDigest) async => await api.request(
     'mobile/finxplor/drafts/$id/submit',
     {'termsDigest': termsDigest},
@@ -142,12 +155,14 @@ class FinxplorRepository {
 class TransferEstimate {
   TransferEstimate(Map data)
     : source = displayMoney(data['source']),
+      fee = displayMoney(data['fee']),
+      total = displayMoney(data['totalDebit']),
       receiveMinor =
           (data['agentPrice']?['receive'] ?? data['receive'])['amountMinor'],
       receive = displayMoney(data['agentPrice']?['receive'] ?? data['receive']),
       rate = data['agentPrice']?['rate'] ?? data['exchangeRate'],
       publishedSource = data['agentPrice']?['source'];
-  final String source, receive, receiveMinor, rate;
+  final String source, receive, receiveMinor, rate, fee, total;
   final String? publishedSource;
 }
 

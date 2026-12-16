@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 const forest = Color(0xff173d31);
@@ -7,17 +8,27 @@ const paper = Color(0xfff5f7f2);
 const edge = Color(0xffdce4d9);
 const muted = Color(0xff495e51);
 
-ThemeData agentTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: green).copyWith(
-    primary: green,
-    onPrimary: Colors.white,
-    secondary: forest,
-    surface: Colors.white,
-    onSurface: forest,
-    onSurfaceVariant: muted,
-    surfaceContainerHighest: leaf,
-    outlineVariant: edge,
-  );
+ThemeData agentTheme({Brightness brightness = Brightness.light}) {
+  final dark = brightness == Brightness.dark;
+  final canvas = dark ? const Color(0xff101a16) : paper;
+  final scheme = ColorScheme.fromSeed(seedColor: green, brightness: brightness)
+      .copyWith(
+        primary: dark ? const Color(0xff91dbb0) : green,
+        onPrimary: dark ? const Color(0xff103a29) : Colors.white,
+        secondary: dark ? const Color(0xffbcd6bd) : forest,
+        surface: dark ? const Color(0xff192720) : Colors.white,
+        onSurface: dark ? const Color(0xffeff3e9) : forest,
+        onSurfaceVariant: dark ? const Color(0xffb9cabe) : muted,
+        surfaceContainerHighest: dark ? const Color(0xff294235) : leaf,
+        outlineVariant: dark ? const Color(0xff42574a) : edge,
+        tertiary: dark ? const Color(0xfff2c77d) : const Color(0xff805800),
+        tertiaryContainer: dark
+            ? const Color(0xff3e321e)
+            : const Color(0xfffff2d6),
+        onTertiaryContainer: dark
+            ? const Color(0xfff5d99d)
+            : const Color(0xff795300),
+      );
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -25,53 +36,64 @@ ThemeData agentTheme() {
   );
   final border = OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: edge),
+    borderSide: BorderSide(
+      color: dark ? scheme.outline : scheme.outlineVariant,
+    ),
   );
   return base.copyWith(
-    scaffoldBackgroundColor: paper,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: paper,
-      foregroundColor: forest,
+    scaffoldBackgroundColor: canvas,
+    appBarTheme: AppBarTheme(
+      backgroundColor: canvas,
+      foregroundColor: scheme.onSurface,
+      systemOverlayStyle:
+          (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              .copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: canvas,
+                systemNavigationBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: scheme.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: edge),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
     textTheme: base.textTheme.copyWith(
       headlineMedium: base.textTheme.headlineMedium?.copyWith(
-        color: forest,
+        color: scheme.onSurface,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.8,
       ),
       titleLarge: base.textTheme.titleLarge?.copyWith(
-        color: forest,
+        color: scheme.onSurface,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.35,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: dark ? canvas : scheme.surface,
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: green, width: 2),
+        borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: leaf,
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.surfaceContainerHighest,
       height: 72,
     ),
-    dividerTheme: const DividerThemeData(color: edge, thickness: 1),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 48),
@@ -81,7 +103,7 @@ ThemeData agentTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 46),
-        side: const BorderSide(color: edge),
+        side: BorderSide(color: scheme.outlineVariant),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),

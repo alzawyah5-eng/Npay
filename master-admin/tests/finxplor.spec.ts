@@ -27,7 +27,10 @@ test('administrator reviews an indicative Finxplor draft and independently reser
         {kind:'rate',subject:'USD/INR',code:'RATE_EXPIRED',outcome:'ALERT',last_success:draft.observedAt,details:null}
       ]}});
     }
-    if(path.endsWith('/drafts'))return route.fulfill({json:{drafts:[{...draft,review:reviewed?'REVIEWED':null}]}});
+    if(path.endsWith('/drafts'))return route.fulfill({json:{drafts:[{...draft,review:reviewed?'REVIEWED':null},
+      {...draft,id:'simulated-upi',source:{currency:'AED',amountMinor:'100'},customerId:'customer',review:'REVIEWED',agentPrice:{rate:'90',receive:{currency:'INR',amountMinor:'9000'}},
+        simulation:{stage:'SIMULATION_COMPLETE',expiresAt:draft.observedAt,consentAt:draft.observedAt,evidenceAt:draft.observedAt,
+          confirmedAt:draft.observedAt,fee:{currency:'AED',amountMinor:'500'},total:{currency:'AED',amountMinor:'600'}}}]}});
     if(path.endsWith('/test-reference/trial')){
       if(route.request().method()==='POST'){
         expect(route.request().postDataJSON()).toEqual({decision:'APPROVE',termsDigest:trial.termsDigest});
@@ -65,4 +68,11 @@ test('administrator reviews an indicative Finxplor draft and independently reser
   await page.getByRole('button',{name:'Refresh drafts'}).click();
   await expect(page.getByRole('button',{name:'Mark reviewed'})).toHaveCount(0);
   expect(reviewed).toBe(true);
+  const simulation=page.locator('details').filter({has:page.locator('summary',{hasText:'Simulation complete'})});
+  await simulation.locator('summary').click();
+  await expect(simulation).toContainText('INR 90.00');
+  await expect(simulation).toContainText('1 AED = 90 INR');
+  await expect(simulation).toContainText('AED 5.00 / AED 6.00');
+  await expect(simulation).toContainText('Simulated payment evidence');
+  await expect(simulation).toContainText('Simulation confirmed');
 });

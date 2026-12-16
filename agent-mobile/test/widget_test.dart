@@ -7,19 +7,55 @@ import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/main.dart';
 
 void main() {
-  testWidgets('all three account pages open from sign-in', (tester) async {
+  testWidgets('agent sign-in is centered and scrolls above the keyboard', (
+    tester,
+  ) async {
+    final view = tester.view;
+    view.devicePixelRatio = 1;
+    view.physicalSize = const Size(390, 844);
+    addTearDown(view.reset);
     await tester.pumpWidget(const NpayApp());
     await tester.pumpAndSettle();
-    for (final title in ['Privacy policy', 'Terms and conditions', 'Delete account']) {
-      final link = find.widgetWithText(TextButton, title);
-      await tester.dragUntilVisible(link.hitTestable(), find.byType(Scrollable).first, const Offset(0, -220));
-      await tester.pumpAndSettle();
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, title), findsOneWidget);
-      expect(find.text('Submit deletion request'), findsNothing);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+
+    final form = find
+        .ancestor(
+          of: find.text('Agent sign in'),
+          matching: find.byType(Container),
+        )
+        .first;
+    final viewport = find
+        .ancestor(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Center),
+        )
+        .first;
+    expect(tester.getCenter(form), tester.getCenter(viewport));
+
+    view.viewInsets = const FakeViewPadding(bottom: 340);
+    await tester.showKeyboard(find.byType(TextField).last);
+    await tester.pumpAndSettle();
+    final recover = find.text('Recover access');
+    await tester.ensureVisible(recover);
+    await tester.pumpAndSettle();
+    expect(recover.hitTestable(), findsOneWidget);
+    expect(tester.getRect(recover).bottom, lessThanOrEqualTo(504));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sign-in shows account access actions without profile links', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const NpayApp());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Recover access'));
+    expect(find.text('Activate account'), findsOneWidget);
+    for (final title in [
+      'Guided practice',
+      'Privacy policy',
+      'Terms and conditions',
+      'Delete account',
+    ]) {
+      expect(find.text(title), findsNothing);
     }
   });
   for (final role in ['admin', 'agent']) {
@@ -99,6 +135,34 @@ void main() {
         expect(find.text('Send money'), findsNothing);
       } else {
         expect(find.text('Request top-up'), findsOneWidget);
+        await tester.tap(find.byTooltip('Profile and support'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Dark'));
+        await tester.pumpAndSettle();
+        expect(
+          Theme.of(tester.element(find.text('Profile & support'))).brightness,
+          Brightness.dark,
+        );
+        for (final title in [
+          'Privacy policy',
+          'Terms and conditions',
+          'Delete account',
+        ]) {
+          final tile = find.widgetWithText(ListTile, title);
+          await tester.dragUntilVisible(
+            tile.hitTestable(),
+            find.byType(Scrollable).first,
+            const Offset(0, -220),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.widgetWithText(AppBar, title), findsOneWidget);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Send money'));
         await tester.pumpAndSettle();
         expect(find.text('Bangladesh'), findsOneWidget);

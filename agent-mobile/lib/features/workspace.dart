@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
+import '../shared/date_wheel_picker.dart';
 
 class CommandSpec {
   final String screen, title, path;
@@ -31,13 +32,30 @@ class CommandForm extends StatefulWidget {
   State<CommandForm> createState() => _CommandFormState();
 }
 class _CommandFormState extends State<CommandForm> {
+  final dateControllers = <String, TextEditingController>{};
+  @override
+  void dispose() {
+    for (final controller in dateControllers.values) { controller.dispose(); }
+    super.dispose();
+  }
   final form = GlobalKey<FormState>();
   final Map<String, String> values = {};
   bool busy = false;
   String result = '';
   @override
   Widget build(BuildContext context) => Form(key: form, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    ...widget.spec.fields.entries.map((field) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(decoration: InputDecoration(labelText: field.key, helperText: field.value), obscureText: field.key == 'password', validator: (value) => value == null || value.isEmpty ? 'Required' : null, onSaved: (value) => values[field.key] = value!))),
+    ...widget.spec.fields.entries.map((field) {
+      final title = const {'dob': 'Date of birth', 'issueDate': 'ID issue date', 'expiryDate': 'ID expiry date'}[field.key];
+      final controller = title == null ? null : dateControllers.putIfAbsent(field.key, TextEditingController.new);
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(
+        controller: controller,
+        decoration: InputDecoration(labelText: title ?? field.key, helperText: field.value,
+          suffixIcon: controller == null ? null : NpayDateFieldButton(controller: controller, title: title!)),
+        obscureText: field.key == 'password',
+        validator: (value) => value == null || value.isEmpty ? 'Required' : null,
+        onSaved: (value) => values[field.key] = value!,
+      ));
+    }),
     FilledButton(onPressed: busy ? null : () async {
       if (!form.currentState!.validate()) return;
       form.currentState!.save();

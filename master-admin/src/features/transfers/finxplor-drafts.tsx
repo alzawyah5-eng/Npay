@@ -12,6 +12,8 @@ type Draft = {
   id: string;
   customerId?: string | null;
   recipientRecorded?: boolean;
+  agentPrice?: { receive: Money; rate: string } | null;
+  simulation?: {stage:string;expiresAt:string;consentAt:string|null;evidenceAt:string|null;confirmedAt:string|null;fee:Money;total:Money} | null;
   source: Money;
   receive: Money;
   institution: string;
@@ -97,8 +99,9 @@ export function FinxplorDrafts() {
         {drafts.map((row) => (
           <details key={row.id}>
             <summary>
-              {money(row.source)} → {money(row.receive)} · {row.deliveryMethod}{" "}
+              {money(row.source)} → {money(row.agentPrice?.receive ?? row.receive)} · {row.deliveryMethod}{" "}
               · {row.review?.toLowerCase() ?? "awaiting review"}
+              {row.simulation && <> · {row.simulation.confirmedAt?t("Simulation complete","اكتملت المحاكاة"):row.simulation.evidenceAt?t("Awaiting confirmation","بانتظار التأكيد"):row.simulation.consentAt?t("Awaiting payment simulation","بانتظار محاكاة الدفع"):t("Awaiting simulated consent","بانتظار محاكاة الموافقة")}</>}
             </summary>
             <dl>
               <dt>Npay reference</dt>
@@ -111,12 +114,20 @@ export function FinxplorDrafts() {
               </dd>
               <dt>Exchange rate</dt>
               <dd>
-                1 USD = {row.exchangeRate} {row.receive.currency}
+                1 {row.source.currency} = {row.agentPrice?.rate ?? row.exchangeRate} {row.receive.currency}
               </dd>
               <dt>Quoted</dt>
               <dd>
                 {stamp(row.observedAt, locale) + " · " + t("Dubai", "دبي")}
               </dd>
+              {row.simulation && <>
+                <dt>{t("Simulation quote expiry","انتهاء عرض المحاكاة")}</dt><dd>{stamp(row.simulation.expiresAt,locale)}</dd>
+                <dt>{t("Simulated fee / total","الرسوم التجريبية / الإجمالي")}</dt><dd>{money(row.simulation.fee)} / {money(row.simulation.total)}</dd>
+                {[[t("Simulated consent","محاكاة الموافقة"),row.simulation.consentAt],
+                  [t("Simulated payment evidence","محاكاة إثبات الدفع"),row.simulation.evidenceAt],
+                  [t("Simulation confirmed","تأكيد المحاكاة"),row.simulation.confirmedAt]].map(([label,time])=>
+                    <div key={label}><dt>{label}</dt><dd>{time?stamp(time,locale):t("Pending","قيد الانتظار")}</dd></div>)}
+              </>}
               {row.senderFixture && (
                 <>
                   <dt>Sandbox sender</dt>

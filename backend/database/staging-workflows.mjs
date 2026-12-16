@@ -76,9 +76,11 @@ export async function applyStagingWorkflows(db, registrationMigration) {
       UPDATE(stage) ON npay_app.synthetic_wallet_quotes TO npay_accounts;
     GRANT INSERT(account_id,request_id,case_id,payload_digest,profile_ciphertext) ON npay_app.mobile_case_profiles TO npay_accounts;
     GRANT SELECT(singleton), INSERT(key_id), UPDATE(key_id) ON npay_app.mobile_kyc_key TO npay_accounts;
-    GRANT INSERT(agent_id,request_key,option_id,institution,branch,delivery_method,source_currency,source_minor,receive_currency,
+    GRANT INSERT(agent_id,request_key,option_id,institution,branch,delivery_method,source_currency,source_minor,service_fee_minor,receive_currency,
       receive_minor,exchange_rate,sender_fixture,recipient_fixture,quote_observation_id,observed_at,agent_rate_id,customer_id,recipient_instruction,instruction_digest)
       ON npay_app.finxplor_sandbox_drafts TO npay_accounts;
+    GRANT SELECT, INSERT(draft_id,agent_id,expires_at), UPDATE(consent_at,evidence_at,confirmed_at)
+      ON npay_app.delivery_simulations TO npay_accounts;
     GRANT INSERT(draft_id,agent_id,reviewer_id,decision) ON npay_app.finxplor_sandbox_reviews TO npay_accounts;
     SET LOCAL ROLE npay_owner;
     INSERT INTO npay.branches(organization_id,name,country)
