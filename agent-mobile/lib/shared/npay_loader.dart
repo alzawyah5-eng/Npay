@@ -16,8 +16,7 @@ class NpayLoader extends StatefulWidget {
   State<NpayLoader> createState() => _NpayLoaderState();
 }
 
-class _NpayLoaderState extends State<NpayLoader>
-    with SingleTickerProviderStateMixin {
+class _NpayLoaderState extends State<NpayLoader> with TickerProviderStateMixin {
   late final _cycle = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 4),
@@ -54,7 +53,8 @@ class _NpayLoaderState extends State<NpayLoader>
             painter: _MonogramPainter(
               _cycle,
               widget.startup ||
-                      Theme.of(context).colorScheme.surface.computeLuminance() < 0.4
+                      Theme.of(context).colorScheme.surface.computeLuminance() <
+                          0.4
                   ? _ivory
                   : _evergreen,
             ),

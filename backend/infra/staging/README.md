@@ -6,7 +6,9 @@ The dashboard and mobile API support synthetic staging operations. Use invented 
 
 From the Npay checkout, run `node backend/scripts/staging/operator.mjs invite` in PowerShell. Select a role and enter the verified tester's work email. The single-use enrollment link is copied to the clipboard. Run `node backend/scripts/staging/operator.mjs serve` and let that operator open the link on the authorized workstation and register their own passkey. During later reviews, open `http://localhost:4111` with the server running to obtain a short-lived proof. Use separate people for maker and checker. Close the server with Ctrl+C before inviting another operator. Port 15433 is reserved for this command's temporary SSM tunnel. The command uses the npay-staging AWS CLI profile and the staging RDS CA in the Windows OperatorTools directory.
 
-A maintainer runs `node backend/scripts/staging/operator.mjs migrate` before deploying a release that changes staging permissions. On the dedicated host verify the new site's Nginx configuration and reload it after release activation. Build the Android tester app with `flutter build apk --debug --dart-define=NPAY_API_URL=https://npay.nukhbapay.com/v1`. Connect through the approved tester network.
+Before pushing a release to main, run `node backend/scripts/staging/operator.mjs check` from the release checkout. This read-only check verifies the staging connection and migration history. It exits with an error and lists any pending files. For pending migrations or changed staging permissions, a maintainer runs `node backend/scripts/staging/operator.mjs migrate` and confirms that the final history check passes. Investigate any checksum mismatch before proceeding.
+
+On the dedicated host verify the new site's Nginx configuration and reload it after release activation. Build the Android tester app with `flutter build apk --debug --dart-define=NPAY_API_URL=https://npay.nukhbapay.com/v1`. Connect through the approved tester network.
 
 ## Local acceptance
 

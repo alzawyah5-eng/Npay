@@ -5,7 +5,7 @@ import {createInterface} from 'node:readline/promises';
 import {randomBytes,createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {stagingSettings,stagingPool} from '../../database/staging.mjs';
-import {migrateStaging} from '../../database/staging-migrations.mjs';
+import {migrateStaging,pendingStagingMigrations} from '../../database/staging-migrations.mjs';
 import {startOperatorServer} from '../local/operator-server.mjs';
 import {operatorKey} from '../local/operator-keystore.mjs';
 
@@ -79,6 +79,17 @@ try {
   if(action==='migrate'){
     const count=await migrateStaging(db);
     console.log('Staging permissions applied. Historical migrations newly applied: '+count);
+  }
+  if(action==='check'||action==='migrate'){
+    const client=await db.connect();
+    try{
+      await client.query('BEGIN READ ONLY; SET LOCAL ROLE npay_app_owner');
+      const pending=await pendingStagingMigrations(client);
+      if(pending.length)throw Error('Staging migrations pending: '+pending.join(', '));
+      console.log('Staging migration history verified. No pending migrations.');
+    }finally{
+      try{await client.query('ROLLBACK');}finally{client.release();}
+    }
   }
   if(action==='serve'||action==='invite'){
     const file=join(root,'OperatorVault','staging-passkey-issuer.dpapi');

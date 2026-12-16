@@ -14,7 +14,7 @@ import http from 'node:http';
 import pg from 'pg';
 import {generate} from '../../scripts/staging/generate.mjs';
 import {bootstrapStaging} from '../../scripts/staging/database.mjs';
-import {migrateStaging,seedStagingAdmin,assertStagingReady} from '../../database/staging-migrations.mjs';
+import {migrateStaging,seedStagingAdmin,assertStagingReady,pendingStagingMigrations} from '../../database/staging-migrations.mjs';
 import {stagingPool,stagingSettings} from '../../database/staging.mjs';
 import {ready} from '../../database/migrations.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)), web=resolve(root,'../master-admin');
@@ -65,6 +65,11 @@ try{
   const accounts=pool('accounts',secret.api);
   await assert.rejects(assertStagingReady(accounts),e=>e.code==='42P01'||e.code==='42501');
   const count=await migrateStaging(migrator);assert(count>0);assert.equal(await migrateStaging(migrator),0);
+  assert.deepEqual(await pendingStagingMigrations(accounts),[]);
+  // Simulate an older release without changing the migration ledger.
+  const older={query:async sql=>({rows:(await accounts.query(sql)).rows.filter(
+    row=>row.kind!=='accounts'||row.name<'034_')})};
+  await assert.rejects(assertStagingReady(older),/Staging migrations pending: accounts\/034_delivery_simulations\.sql, accounts\/035_aed_delivery_pricing\.sql/);
   await assert.rejects(assertStagingReady(accounts),/admin initialization pending/);
   await seedStagingAdmin(migrator,secret.initialize);await seedStagingAdmin(migrator,secret.initialize);
   await assertStagingReady(accounts);

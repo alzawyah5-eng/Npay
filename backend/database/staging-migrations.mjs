@@ -51,9 +51,14 @@ async function installed(client,plan) {
   }
   return new Set(rows.map(r=>r.kind+'/'+r.name));
 }
-export async function assertStagingReady(pool) {
+export async function pendingStagingMigrations(client) {
   const plan=await stagingPlan();
-  if((await installed(pool,plan)).size!==plan.length)throw Error('Staging migrations pending');
+  const done=await installed(client,plan);
+  return plan.map(f=>f.kind+'/'+f.name).filter(name=>!done.has(name));
+}
+export async function assertStagingReady(pool) {
+  const pending=await pendingStagingMigrations(pool);
+  if(pending.length)throw Error('Staging migrations pending: '+pending.join(', '));
   if(!(await pool.query("SELECT 1 FROM npay_app.accounts WHERE role='admin'")).rowCount)throw Error('Staging admin initialization pending');
   const {rows:[capabilities]}=await pool.query(`SELECT bool_and(coalesce(has_function_privilege('npay_accounts',to_regprocedure(signature),'EXECUTE'),false)) AS ready
     FROM unnest(ARRAY['npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[])',

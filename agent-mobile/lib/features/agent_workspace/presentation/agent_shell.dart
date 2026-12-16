@@ -365,7 +365,9 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                                     foregroundColor: Theme.of(
                                       c,
                                     ).colorScheme.primary,
-                                    child: const NpayGlyph(NpayGlyphName.filter),
+                                    child: const NpayGlyph(
+                                      NpayGlyphName.filter,
+                                    ),
                                   ),
                                   title: Text(t('Filters', 'عوامل التصفية')),
                                   subtitle: Text(
@@ -746,7 +748,9 @@ class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
   Widget build(BuildContext c) => ClipRRect(
     borderRadius: BorderRadius.circular(20),
     child: CustomPaint(
-      painter: NpayEngraving.balance(night: Theme.of(c).brightness == Brightness.dark),
+      painter: NpayEngraving.balance(
+        night: Theme.of(c).brightness == Brightness.dark,
+      ),
       child: SizedBox(
         height: 132,
         child: Stack(
@@ -754,21 +758,43 @@ class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
             Positioned.fill(
               child: AnimatedBuilder(
                 animation: _dust,
-                builder: (_, __) => CustomPaint(painter: _BalanceDustPainter(_dust.value)),
+                builder: (_, _) =>
+                    CustomPaint(painter: _BalanceDustPainter(_dust.value)),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 48, 16),
               child: DefaultTextStyle(
-                style: const TextStyle(fontFamily: 'Manrope', color: Colors.white, fontSize: 14, height: 1.45),
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  color: Colors.white,
+                  fontSize: 14,
+                  height: 1.45,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(children: [
-                      Container(width: 3, height: 20, decoration: BoxDecoration(color: const Color(0xffd7ae48), borderRadius: BorderRadius.circular(3))),
-                      const SizedBox(width: 9),
-                      Text(tr(c, 'BALANCE', '??????'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .45)),
-                    ]),
+                    Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: const Color(0xffd7ae48),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Text(
+                          tr(c, 'BALANCE', '??????'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .45,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 2),
                     SizedBox(
                       height: 44,
@@ -781,24 +807,40 @@ class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
                                   5,
                                   (_) => const Padding(
                                     padding: EdgeInsets.only(right: 6),
-                                    child: Icon(Icons.circle, size: 9, color: Colors.white),
+                                    child: Icon(
+                                      Icons.circle,
+                                      size: 9,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
                             )
                           : AnimatedBuilder(
                               animation: _vanish,
-                              builder: (_, __) => CustomPaint(
-                                painter: _BalanceEscapePainter(_vanish.value, active: _hiding),
+                              builder: (_, _) => CustomPaint(
+                                painter: _BalanceEscapePainter(
+                                  _vanish.value,
+                                  active: _hiding,
+                                ),
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: Opacity(
-                                    opacity: _hiding ? (1 - _vanish.value).clamp(0.0, 1.0) : 1,
+                                    opacity: _hiding
+                                        ? (1 - _vanish.value).clamp(0.0, 1.0)
+                                        : 1,
                                     child: Transform.translate(
-                                      offset: Offset(_hiding ? _vanish.value * 205 : 0, _hiding ? -_vanish.value * 7 : 0),
+                                      offset: Offset(
+                                        _hiding ? _vanish.value * 205 : 0,
+                                        _hiding ? -_vanish.value * 7 : 0,
+                                      ),
                                       child: Text(
                                         money(widget.wallet?['availableMinor']),
-                                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1),
+                                        style: const TextStyle(
+                                          fontSize: 32,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -1,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -821,7 +863,13 @@ class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
                   visualDensity: VisualDensity.compact,
                   tooltip: _hidden ? 'Show balance' : 'Hide balance',
                   onPressed: _toggleBalance,
-                  icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17, color: Colors.white),
+                  icon: Icon(
+                    _hidden
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 17,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -848,14 +896,26 @@ class _BalanceEscapePainter extends CustomPainter {
       final startY = size.height * (.26 + ((i * 19) % 40) / 100);
       final travel = size.width * (.34 + ((i * 13) % 35) / 100);
       final x = startX + travel * eased;
-      final y = startY - (8 + (i % 7) * 4) * eased + math.sin(seed + progress * 8) * 3;
+      final y =
+          startY -
+          (8 + (i % 7) * 4) * eased +
+          math.sin(seed + progress * 8) * 3;
       final fade = ((1 - progress) * (.45 + (i % 4) * .12)).clamp(0.0, .9);
-      paint.color = (i % 5 == 0 ? const Color(0xffb8f2d0) : Colors.white).withValues(alpha: fade);
+      paint.color = (i % 5 == 0 ? const Color(0xffb8f2d0) : Colors.white)
+          .withValues(alpha: fade);
       paint.strokeWidth = i % 4 == 0 ? 1.8 : 1.2;
       final length = 2.5 + (i % 3) * 1.5;
-      canvas.drawLine(Offset(x, y), Offset(x + length, y - length * .45), paint);
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(x + length, y - length * .45),
+        paint,
+      );
       if (i % 3 == 0) {
-        canvas.drawCircle(Offset(x, y), 1.1 + (i % 2) * .4, paint..style = PaintingStyle.fill);
+        canvas.drawCircle(
+          Offset(x, y),
+          1.1 + (i % 2) * .4,
+          paint..style = PaintingStyle.fill,
+        );
         paint.style = PaintingStyle.stroke;
       }
     }
@@ -875,16 +935,22 @@ class _BalanceDustPainter extends CustomPainter {
     final paint = Paint()..style = PaintingStyle.fill;
     for (var i = 0; i < 9; i++) {
       final phase = (progress + i / 9) % 1;
-      final x = size.width * (.48 + (i % 5) * .105) + math.sin(phase * math.pi * 2 + i) * 5;
+      final x =
+          size.width * (.48 + (i % 5) * .105) +
+          math.sin(phase * math.pi * 2 + i) * 5;
       final y = size.height * (.78 - phase * .62);
-      paint.color = Colors.white.withValues(alpha: ((1 - phase) * .22).clamp(0.0, .22));
+      paint.color = Colors.white.withValues(
+        alpha: ((1 - phase) * .22).clamp(0.0, .22),
+      );
       canvas.drawCircle(Offset(x, y), i.isEven ? 1.5 : 1, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_BalanceDustPainter oldDelegate) => oldDelegate.progress != progress;
+  bool shouldRepaint(_BalanceDustPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
+
 class _Profile extends StatefulWidget {
   const _Profile(this.account, this.repo);
   final Account account;
@@ -896,191 +962,330 @@ class _Profile extends StatefulWidget {
 class _ProfileState extends State<_Profile> {
   String? error;
   bool busy = false;
-  @override
-  Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(
-      actions: const [AppearanceSelector()],
-      title: Text(tr(c, 'Profile & support', 'الملف والدعم')),
-    ),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
+  Widget _item({
+    required String title,
+    String? subtitle,
+    required Widget icon,
+    required VoidCallback? onTap,
+  }) => _CompactProfileItem(
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    onTap: onTap,
+  );
+
+  Widget _group(BuildContext c, String title, List<Widget> items) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeading(widget.account.name),
-        Text(widget.account.email),
-        const SizedBox(height: 12),
-        RecordPanel(
-          glyph: NpayGlyphName.accountDetails,
-          title: tr(c, 'Account details', 'تفاصيل الحساب'),
-          action: () => details(c, tr(c, 'Account details', 'تفاصيل الحساب'), {
-            'Name': widget.account.name,
-            'Email': widget.account.email,
-            'Role': titleCase(widget.account.role),
-          }),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+          child: Text(title, style: Theme.of(c).textTheme.titleSmall),
         ),
-        RecordPanel(
-          art: NpayArt.security,
-          title: tr(c, 'Account security', 'أمان الحساب'),
-          action: () => Navigator.push(
-            c,
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  AgentAccessPage(widget.repo.api, mode: 'security'),
-            ),
-          ),
-        ),
-        RecordPanel(
-          icon: Icons.percent,
-          title: tr(c, 'Commissions', 'العمولات'),
-          action: () => Navigator.push(
-            c,
-            MaterialPageRoute<void>(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: Text(tr(c, 'Commissions', 'العمولات'))),
-                body: ListView(
-                  padding: const EdgeInsets.all(20),
-                  children: [
-                    RecordList(
-                      widget.repo,
-                      'commissions',
-                      (ctx, r) => RecordPanel(
-                        icon: Icons.percent,
-                        title: money(r['amountMinor']),
-                        subtitle: stamp(r['createdAt']),
-                        action: () => details(ctx, 'Commission', {
-                          'Reference': r['id'],
-                          'Transfer': r['transferId'],
-                          'Reversed': money(r['reversedMinor']),
-                        }),
-                      ),
-                      empty: tr(
-                        c,
-                        'No commission accruals.',
-                        'لا توجد عمولات مستحقة.',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        RecordPanel(
-          icon: Icons.language,
-          title: tr(c, 'Language', 'اللغة'),
-          subtitle: tr(
-            c,
-            'English · Change to Arabic',
-            'العربية · التغيير إلى الإنجليزية',
-          ),
-          action: busy
-              ? null
-              : () async {
-                  final locale = c.read<LanguageCubit>();
-                  final value = await showDialog<String>(
-                    context: c,
-                    builder: (d) => SimpleDialog(
-                      title: Text(tr(d, 'Language', 'اللغة')),
-                      children: [
-                        for (final l in ['en', 'ar'])
-                          SimpleDialogOption(
-                            onPressed: () => Navigator.pop(d, l),
-                            child: Text(l == 'en' ? 'English' : 'العربية'),
-                          ),
-                      ],
-                    ),
-                  );
-                  if (value == null || !mounted) return;
-                  setState(() => busy = true);
-                  try {
-                    await widget.repo.language(value);
-                    if (mounted) locale.select(value);
-                  } catch (e) {
-                    if (mounted) setState(() => error = errorText(e));
-                  } finally {
-                    if (mounted) setState(() => busy = false);
-                  }
-                },
-        ),
-        if (error != null) Text(error!),
-        RecordPanel(
-          art: NpayArt.customerSupport,
-          title: tr(c, 'Help with a request', 'مساعدة بشأن طلب'),
-          action: () => details(c, tr(c, 'Support', 'الدعم'), {
-            tr(c, 'Top-up or identity review', 'مراجعة التعبئة أو الهوية'): tr(
-              c,
-              'Share the request or case reference with your Npay administrator. They can open it in Top-up requests or KYC review.',
-              'شارك رقم الطلب أو الحالة مع مسؤول Npay ليتمكن من فتحها.',
-            ),
-            tr(c, 'Pending transfer', 'تحويل قيد المعالجة'): tr(
-              c,
-              'Open Transfers and refresh the original reference. A pending or unknown outcome must be reconciled before another submission.',
-              'افتح التحويلات وحدّث المرجع الأصلي لمراجعة الحالة قبل أي إرسال جديد.',
-            ),
-          }),
-        ),
-        RecordPanel(
-          art: NpayArt.customerSupport,
-          title: tr(c, 'Contact support', 'تواصل مع الدعم'),
-          action: () => Navigator.push(
-            c,
-            MaterialPageRoute<void>(
-              builder: (_) => SupportPage(widget.repo.api),
-            ),
-          ),
-        ),
-        for (final policy in AccountPolicy.values)
-          RecordPanel(
-            glyph: switch (policy) {
-              AccountPolicy.privacy => NpayGlyphName.privacy,
-              AccountPolicy.terms => NpayGlyphName.terms,
-              AccountPolicy.deletion => NpayGlyphName.deleteAccount,
-            },
-            title: tr(c, policy.en, policy.ar),
-            action: () => Navigator.pushNamed(c, policy.path),
-          ),
-        RecordPanel(
-          glyph: NpayGlyphName.guidedPractice,
-          title: tr(c, 'Guided practice', 'تدريب إرشادي'),
-          action: () => Navigator.push(
-            c,
-            MaterialPageRoute<void>(builder: (_) => const AgentGuide()),
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: () async {
-            final session = c.read<SessionBloc>();
-            final yes = await showDialog<bool>(
-              context: c,
-              builder: (d) => AlertDialog(
-                title: Text(
-                  tr(d, 'Sign out of Npay?', 'تسجيل الخروج من Npay؟'),
-                ),
-                content: Text(
-                  tr(
-                    d,
-                    'Your saved records will be available when you sign in again.',
-                    'ستتوفر سجلاتك المحفوظة عند تسجيل الدخول مرة أخرى.',
+        Card(
+          child: Column(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                items[i],
+                if (i < items.length - 1)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 60, end: 12),
+                    child: Divider(height: 1),
                   ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(d, false),
-                    child: Text(tr(d, 'Cancel', 'إلغاء')),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(d, true),
-                    child: Text(tr(d, 'Sign out', 'تسجيل الخروج')),
-                  ),
-                ],
-              ),
-            );
-            if (yes == true && !session.isClosed) session.add(SignOut());
-          },
-          icon: const Icon(Icons.logout),
-          label: Text(tr(c, 'Sign out', 'تسجيل الخروج')),
+              ],
+            ],
+          ),
         ),
       ],
     ),
   );
+
+  Future<void> _signOut(BuildContext c) async {
+    final session = c.read<SessionBloc>();
+    final yes = await showDialog<bool>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: Text(tr(d, 'Sign out of Npay?', 'تسجيل الخروج من Npay؟')),
+        content: Text(
+          tr(
+            d,
+            'Your saved records will be available when you sign in again.',
+            'ستتوفر سجلاتك المحفوظة عند تسجيل الدخول مرة أخرى.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: Text(tr(d, 'Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(tr(d, 'Sign out', 'تسجيل الخروج')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && !session.isClosed) session.add(SignOut());
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final accountDetails = tr(c, 'Account details', 'تفاصيل الحساب');
+    final language = tr(c, 'Language', 'اللغة');
+
+    final accountItems = [
+      _item(
+        title: tr(c, 'Account security', 'أمان الحساب'),
+        icon: const NpayIcon(NpayArt.security, size: 20),
+        onTap: () => Navigator.push(
+          c,
+          MaterialPageRoute<void>(
+            builder: (_) => AgentAccessPage(widget.repo.api, mode: 'security'),
+          ),
+        ),
+      ),
+      _item(
+        title: tr(c, 'Commissions', 'العمولات'),
+        icon: const Icon(Icons.percent_rounded, size: 20),
+        onTap: () => Navigator.push(
+          c,
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(tr(c, 'Commissions', 'العمولات'))),
+              body: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  RecordList(
+                    widget.repo,
+                    'commissions',
+                    (ctx, r) => RecordPanel(
+                      icon: Icons.percent,
+                      title: money(r['amountMinor']),
+                      subtitle: stamp(r['createdAt']),
+                      action: () => details(ctx, 'Commission', {
+                        'Reference': r['id'],
+                        'Transfer': r['transferId'],
+                        'Reversed': money(r['reversedMinor']),
+                      }),
+                    ),
+                    empty: tr(
+                      c,
+                      'No commission accruals.',
+                      'لا توجد عمولات مستحقة.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      _item(
+        title: language,
+        subtitle: tr(
+          c,
+          'English · Change to Arabic',
+          'العربية · التغيير إلى الإنجليزية',
+        ),
+        icon: const Icon(Icons.language_rounded, size: 20),
+        onTap: busy
+            ? null
+            : () async {
+                final locale = c.read<LanguageCubit>();
+                final value = await showDialog<String>(
+                  context: c,
+                  builder: (d) => SimpleDialog(
+                    title: Text(tr(d, 'Language', 'اللغة')),
+                    children: [
+                      for (final l in ['en', 'ar'])
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(d, l),
+                          child: Text(l == 'en' ? 'English' : 'العربية'),
+                        ),
+                    ],
+                  ),
+                );
+                if (value == null || !mounted) return;
+                setState(() => busy = true);
+                try {
+                  await widget.repo.language(value);
+                  if (mounted) locale.select(value);
+                } catch (e) {
+                  if (mounted) setState(() => error = errorText(e));
+                } finally {
+                  if (mounted) setState(() => busy = false);
+                }
+              },
+      ),
+    ];
+
+    final supportItems = [
+      _item(
+        title: tr(c, 'Help & support', 'المساعدة والدعم'),
+        subtitle: tr(
+          c,
+          'Send a request about your account, wallet or transfer.',
+          'أرسل طلبًا بشأن حسابك أو محفظتك أو تحويلك.',
+        ),
+        icon: const NpayIcon(NpayArt.customerSupport, size: 20),
+        onTap: () => Navigator.push(
+          c,
+          MaterialPageRoute<void>(builder: (_) => SupportPage(widget.repo.api)),
+        ),
+      ),
+      for (final policy in [AccountPolicy.privacy, AccountPolicy.terms])
+        _item(
+          title: tr(c, policy.en, policy.ar),
+          icon: NpayGlyph(
+            policy == AccountPolicy.privacy
+                ? NpayGlyphName.privacy
+                : NpayGlyphName.terms,
+            size: 20,
+          ),
+          onTap: () => Navigator.pushNamed(c, policy.path),
+        ),
+      _item(
+        title: tr(c, 'Delete account', 'حذف الحساب'),
+        icon: const NpayGlyph(NpayGlyphName.deleteAccount, size: 20),
+        onTap: () => Navigator.pushNamed(c, AccountPolicy.deletion.path),
+      ),
+      _item(
+        title: tr(c, 'Guided practice', 'تدريب إرشادي'),
+        icon: const NpayGlyph(NpayGlyphName.guidedPractice, size: 20),
+        onTap: () => Navigator.push(
+          c,
+          MaterialPageRoute<void>(builder: (_) => const AgentGuide()),
+        ),
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        actions: const [AppearanceSelector()],
+        title: Text(tr(c, 'Profile & support', 'الملف والدعم')),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+              children: [
+                Card(
+                  child: _CompactProfileItem(
+                    title: widget.account.name,
+                    subtitle: widget.account.email,
+                    icon: const NpayGlyph(
+                      NpayGlyphName.accountDetails,
+                      size: 20,
+                    ),
+                    onTap: () => details(c, accountDetails, {
+                      'Name': widget.account.name,
+                      'Email': widget.account.email,
+                      'Role': titleCase(widget.account.role),
+                    }),
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Card(
+                    color: Theme.of(c).colorScheme.errorContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(c).colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                _group(c, tr(c, 'Account', 'الحساب'), accountItems),
+                _group(
+                  c,
+                  tr(c, 'Support & information', 'الدعم والمعلومات'),
+                  supportItems,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Center(
+          // Keep the footer at button height so the profile list has a viewport.
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: OutlinedButton.icon(
+                onPressed: () => _signOut(c),
+                icon: const Icon(Icons.logout_rounded, size: 19),
+                label: Text(tr(c, 'Sign out', 'تسجيل الخروج')),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactProfileItem extends StatelessWidget {
+  const _CompactProfileItem({
+    required this.title,
+    required this.icon,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -2),
+      minVerticalPadding: 6,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+      leading: CircleAvatar(
+        radius: 18,
+        backgroundColor: colors.surfaceContainerHighest,
+        foregroundColor: colors.primary,
+        child: icon,
+      ),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+      trailing: onTap == null
+          ? null
+          : const Icon(Icons.chevron_right_rounded, size: 20),
+      onTap: onTap,
+    );
+  }
 }
