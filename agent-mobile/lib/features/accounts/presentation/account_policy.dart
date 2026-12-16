@@ -74,30 +74,75 @@ class AccountPolicyPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr(context, policy.en, policy.ar))),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            for (final text in paragraphs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(text),
-              ),
-            if (policy == AccountPolicy.deletion && signedInAgent)
-              FilledButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => SupportPage(
-                      context.read<AccountRepository>().api,
-                      deletion: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              children: [
+                for (var i = 0; i < paragraphs.length; i++) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (policy == AccountPolicy.deletion)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                top: 2,
+                                end: 12,
+                              ),
+                              child: Icon(
+                                i == 0
+                                    ? Icons.delete_outline_rounded
+                                    : Icons.privacy_tip_outlined,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 21,
+                              ),
+                            ),
+                          Expanded(
+                            child: Text(
+                              paragraphs[i],
+                              style: Theme.of(context).textTheme.bodyLarge
+                                  ?.copyWith(
+                                    height: 1.5,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                child: Text(
-                  tr(context, 'Request account deletion', 'طلب حذف الحساب'),
-                ),
-              ),
-          ],
+                  if (i != paragraphs.length - 1) const SizedBox(height: 12),
+                ],
+                if (policy == AccountPolicy.deletion && signedInAgent) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => SupportPage(
+                          context.read<AccountRepository>().api,
+                          deletion: true,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: Text(
+                      tr(context, 'Request account deletion', 'طلب حذف الحساب'),
+                    ),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(54),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

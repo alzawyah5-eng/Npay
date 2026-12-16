@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../../shared/npay_loader.dart';
 import '../../../core/api.dart';
 import '../bloc/session_bloc.dart';
@@ -25,7 +26,7 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
       pass = TextEditingController(),
       confirm = TextEditingController(),
       code = TextEditingController();
-  String? message, secret, error;
+  String? message, enrollmentUri, error;
   bool busy = false, recoverWithCode = false, done = false, needsCode = false;
   late final Future<dynamic>? security = widget.mode == 'security'
       ? widget.api.request('mobile/agent-access/security')
@@ -46,13 +47,39 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
     });
     try {
       if (widget.mode == 'security') {
-        if (secret == null) {
+        if (enrollmentUri == null) {
           final r = await widget.api.request('mobile/agent-access/enrollment', {
             'password': pass.text,
           });
+          final returnedUri = r is Map ? r['otpauthUri'] : null;
+          final legacySetupKey = r is Map ? r['setupKey'] : null;
+          final nextUri = returnedUri is String
+              ? Uri.tryParse(returnedUri)
+              : legacySetupKey is String &&
+                    RegExp(r'^[A-Z2-7]{32}$').hasMatch(legacySetupKey)
+              ? Uri(
+                  scheme: 'otpauth',
+                  host: 'totp',
+                  path: '/NpaySynthetic',
+                  queryParameters: {
+                    'secret': legacySetupKey,
+                    'issuer': 'NpaySynthetic',
+                    'digits': '6',
+                    'period': '30',
+                  },
+                )
+              : null;
+          if (nextUri == null ||
+              nextUri.scheme != 'otpauth' ||
+              nextUri.host != 'totp' ||
+              nextUri.queryParameters['secret'] == null) {
+            throw StateError(
+              'Authenticator setup could not be opened. Update the Npay app and try again.',
+            );
+          }
           if (mounted) {
             setState(() {
-              secret = r['setupKey'];
+              enrollmentUri = nextUri.toString();
               pass.clear();
             });
           }
@@ -62,7 +89,7 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
           });
           if (mounted) {
             setState(() {
-              secret = null;
+              enrollmentUri = null;
               done = true;
               message =
                   'Authenticator enabled. Use a fresh code at your next sign-in.';
@@ -212,42 +239,177 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
                 builder: (c, s) {
                   if (s.hasError) return Text(errorText(s.error!));
                   if (!s.hasData) return const NpayLoader();
+                  final enrolled = s.data['enrolled'] == true;
+                  final colors = Theme.of(c).colorScheme;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SectionHeading(tr(c, 'Authenticator', 'تطبيق المصادقة')),
-                      Text(
-                        s.data['enrolled'] == true
-                            ? 'Authenticator enabled'
-                            : 'Set up an authenticator to protect sign-in.',
-                      ),
-                      Text('Active mobile sessions · ${s.data['sessions']}'),
-                      if (s.data['enrolled'] != true) ...[
-                        const SizedBox(height: 18),
-                        if (secret == null)
-                          field(pass, 'Current password', hide: true)
-                        else ...[
-                          const Text(
-                            'Add a time-based account named Npay in your authenticator. Enter this setup key on your own device, then confirm its six-digit code.',
-                          ),
-                          const SizedBox(height: 12),
-                          SelectableText(secret!),
-                          const SizedBox(height: 12),
-                          field(
-                            code,
-                            'Authenticator code',
-                            keyboard: TextInputType.number,
-                            max: 6,
-                          ),
-                        ],
-                        FilledButton(
-                          onPressed: busy ? null : submit,
-                          child: Text(
-                            secret == null
-                                ? 'Set up authenticator'
-                                : 'Verify enrollment',
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(
+                                  Icons.shield_outlined,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr(c, 'Authenticator', 'Authenticator'),
+                                      style: Theme.of(c).textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      enrolled
+                                          ? 'Authenticator is enabled for sign-in.'
+                                          : 'Add a verification code to protect your account.',
+                                      style: Theme.of(c).textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: colors.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        'Active mobile sessions: ${s.data['sessions']}',
+                                        style: Theme.of(c).textTheme.labelMedium
+                                            ?.copyWith(color: colors.primary),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
+                      if (!enrolled) ...[
+                        const SizedBox(height: 12),
+                        if (enrollmentUri == null)
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Set up your authenticator',
+                                    style: Theme.of(c).textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Confirm your password to create a private QR code for your authenticator app.',
+                                    style: Theme.of(c).textTheme.bodyMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  field(pass, 'Current password', hide: true),
+                                  FilledButton(
+                                    onPressed: busy ? null : submit,
+                                    child: const Text('Continue setup'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                14,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Scan to connect your authenticator',
+                                    style: Theme.of(c).textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    'Scan this private QR code, then enter the six-digit code from your authenticator app.',
+                                    style: Theme.of(c).textTheme.bodyMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                          color: colors.outlineVariant,
+                                        ),
+                                      ),
+                                      child: QrImageView(
+                                        data: enrollmentUri!,
+                                        version: QrVersions.auto,
+                                        size: 196,
+                                        backgroundColor: Colors.white,
+                                        eyeStyle: const QrEyeStyle(
+                                          eyeShape: QrEyeShape.square,
+                                          color: Color(0xff174f3d),
+                                        ),
+                                        dataModuleStyle:
+                                            const QrDataModuleStyle(
+                                              dataModuleShape:
+                                                  QrDataModuleShape.square,
+                                              color: Color(0xff174f3d),
+                                            ),
+                                        semanticsLabel:
+                                            'Npay authenticator enrollment QR code',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  field(
+                                    code,
+                                    'Six-digit authenticator code',
+                                    keyboard: TextInputType.number,
+                                    max: 6,
+                                  ),
+                                  FilledButton(
+                                    onPressed: busy ? null : submit,
+                                    child: const Text('Verify and enable'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ],
                   );

@@ -122,8 +122,7 @@ export class AgentAccessController {
         );
         if (!set.rowCount)
           throw bad("An authenticator is already enrolled.", 409);
-        const uri = new URL(enrollmentUri(a.email, secret.toString("hex")));
-        return { setupKey: uri.searchParams.get("secret") };
+        return { otpauthUri: enrollmentUri(a.email, secret.toString("hex")) };
       } finally {
         secret.fill(0);
       }

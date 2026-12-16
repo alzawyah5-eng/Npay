@@ -706,16 +706,39 @@ class _Balance extends StatefulWidget {
   State<_Balance> createState() => _BalanceState();
 }
 
-class _BalanceState extends State<_Balance> with SingleTickerProviderStateMixin {
+class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
   bool _hidden = false;
+  bool _hiding = false;
   late final AnimationController _dust = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3200),
   )..repeat();
+  late final AnimationController _vanish = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  void _toggleBalance() {
+    if (_hiding) return;
+    if (_hidden) {
+      setState(() => _hidden = false);
+      return;
+    }
+    setState(() => _hiding = true);
+    _vanish.forward(from: 0).whenComplete(() {
+      if (!mounted) return;
+      setState(() {
+        _hidden = true;
+        _hiding = false;
+      });
+      _vanish.reset();
+    });
+  }
 
   @override
   void dispose() {
     _dust.dispose();
+    _vanish.dispose();
     super.dispose();
   }
 
@@ -747,24 +770,42 @@ class _BalanceState extends State<_Balance> with SingleTickerProviderStateMixin 
                       Text(tr(c, 'BALANCE', '??????'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .45)),
                     ]),
                     const SizedBox(height: 2),
-                    if (_hidden)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12, left: 2),
-                        child: Row(
-                          children: List.generate(
-                            5,
-                            (_) => const Padding(
-                              padding: EdgeInsets.only(right: 6),
-                              child: Icon(Icons.circle, size: 9, color: Colors.white),
+                    SizedBox(
+                      height: 44,
+                      width: double.infinity,
+                      child: _hidden
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 12, left: 2),
+                              child: Row(
+                                children: List.generate(
+                                  5,
+                                  (_) => const Padding(
+                                    padding: EdgeInsets.only(right: 6),
+                                    child: Icon(Icons.circle, size: 9, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : AnimatedBuilder(
+                              animation: _vanish,
+                              builder: (_, __) => CustomPaint(
+                                painter: _BalanceEscapePainter(_vanish.value, active: _hiding),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Opacity(
+                                    opacity: _hiding ? (1 - _vanish.value).clamp(0.0, 1.0) : 1,
+                                    child: Transform.translate(
+                                      offset: Offset(_hiding ? _vanish.value * 205 : 0, _hiding ? -_vanish.value * 7 : 0),
+                                      child: Text(
+                                        money(widget.wallet?['availableMinor']),
+                                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      )
-                    else
-                      Text(
-                        money(widget.wallet?['availableMinor']),
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1),
-                      ),
+                    ),
                   ],
                 ),
               ),
@@ -779,7 +820,7 @@ class _BalanceState extends State<_Balance> with SingleTickerProviderStateMixin 
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   tooltip: _hidden ? 'Show balance' : 'Hide balance',
-                  onPressed: () => setState(() => _hidden = !_hidden),
+                  onPressed: _toggleBalance,
                   icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17, color: Colors.white),
                 ),
               ),
@@ -789,6 +830,40 @@ class _BalanceState extends State<_Balance> with SingleTickerProviderStateMixin 
       ),
     ),
   );
+}
+
+class _BalanceEscapePainter extends CustomPainter {
+  const _BalanceEscapePainter(this.progress, {required this.active});
+  final double progress;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!active || progress <= 0) return;
+    final eased = Curves.easeInCubic.transform(progress);
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 30; i++) {
+      final seed = i * 2.399963;
+      final startX = size.width * (.08 + ((i * 37) % 55) / 100);
+      final startY = size.height * (.26 + ((i * 19) % 40) / 100);
+      final travel = size.width * (.34 + ((i * 13) % 35) / 100);
+      final x = startX + travel * eased;
+      final y = startY - (8 + (i % 7) * 4) * eased + math.sin(seed + progress * 8) * 3;
+      final fade = ((1 - progress) * (.45 + (i % 4) * .12)).clamp(0.0, .9);
+      paint.color = (i % 5 == 0 ? const Color(0xffb8f2d0) : Colors.white).withValues(alpha: fade);
+      paint.strokeWidth = i % 4 == 0 ? 1.8 : 1.2;
+      final length = 2.5 + (i % 3) * 1.5;
+      canvas.drawLine(Offset(x, y), Offset(x + length, y - length * .45), paint);
+      if (i % 3 == 0) {
+        canvas.drawCircle(Offset(x, y), 1.1 + (i % 2) * .4, paint..style = PaintingStyle.fill);
+        paint.style = PaintingStyle.stroke;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BalanceEscapePainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.active != active;
 }
 
 class _BalanceDustPainter extends CustomPainter {

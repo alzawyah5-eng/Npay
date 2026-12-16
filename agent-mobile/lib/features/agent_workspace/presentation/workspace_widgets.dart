@@ -106,26 +106,88 @@ Future<void> details(
   showDragHandle: true,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (ctx) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+  backgroundColor: Theme.of(c).colorScheme.surface,
+  clipBehavior: Clip.antiAlias,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  ),
+  builder: (ctx) => DraggableScrollableSheet(
+    expand: false,
+    initialChildSize: .62,
+    minChildSize: .42,
+    maxChildSize: .94,
+    builder: (ctx, controller) => ListView(
+      controller: controller,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
-        Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-        const SizedBox(height: 12),
+        Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: Theme.of(ctx).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(
+                Icons.article_outlined,
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr(ctx, 'Details and activity', 'التفاصيل والنشاط'),
+                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
         for (final e in rows.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Theme.of(ctx).colorScheme.outlineVariant,
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.key, style: Theme.of(ctx).textTheme.labelMedium),
-                SelectableText(e.value),
+                Text(
+                  e.key,
+                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                SelectableText(
+                  e.value,
+                  style: Theme.of(ctx).textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
-        ?action,
+        if (action != null) ...[
+          const SizedBox(height: 6),
+          SizedBox(width: double.infinity, child: action),
+        ],
       ],
     ),
   ),

@@ -180,7 +180,8 @@ try {
   const signed=await login.login(mkReq({email:agentEmail,password:privatePassword}),{});
   const mobile=(body)=>({body,path:'/v1/mobile/agent-access',get:n=>n==='Authorization'?'Bearer '+signed.token:undefined});
   const setup=await access.enroll(mobile({password:privatePassword}));
-  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',bits=[...setup.setupKey].map(c=>alphabet.indexOf(c).toString(2).padStart(5,'0')).join('');
+  const setupKey=new URL(setup.otpauthUri).searchParams.get('secret');
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',bits=[...setupKey].map(c=>alphabet.indexOf(c).toString(2).padStart(5,'0')).join('');
   const hex=Buffer.from(bits.match(/.{8}/g).map(n=>parseInt(n,2))).toString('hex');
   const counter=Math.floor(Date.now()/30000)*30000;
   const firstCode=totp(hex,counter-30000);
