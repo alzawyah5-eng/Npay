@@ -42,11 +42,18 @@ healthy() {
   done
   return 1
 }
+diagnose() {
+  echo "API status: $(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:4100/v1/admin/me || true)"
+  echo "Dashboard status: $(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:4300/ || true)"
+  systemctl --no-pager --full status npay-api npay-worker npay-web || true
+  journalctl --no-pager -n 40 -u npay-api -u npay-worker -u npay-web || true
+}
 switch_to "$release"
 if restart && healthy; then
   echo "Activated $commit"
 else
   echo "Activation failed. Restoring previous application release." >&2
+  diagnose >&2
   switch_to "$previous"
   restart && healthy || echo "Previous release also failed health checks." >&2
   exit 1
