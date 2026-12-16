@@ -47,6 +47,7 @@ diagnose() {
   echo "Dashboard status: $(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:4300/ || true)"
   systemctl --no-pager --full status npay-api npay-worker npay-web || true
   journalctl --no-pager -n 40 -u npay-api -u npay-worker -u npay-web || true
+  tail -n 100 /var/log/npay/api.log || true
 }
 switch_to "$release"
 if restart && healthy; then
