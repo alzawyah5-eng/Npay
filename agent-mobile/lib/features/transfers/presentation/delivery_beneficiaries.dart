@@ -1,3 +1,4 @@
+import '../../../shared/npay_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/beneficiary_route_header.dart';
@@ -106,7 +107,7 @@ class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
                 ),
               if (option != null) ...[
                 FilledButton.icon(
-                  icon: const Icon(Icons.person_add_alt),
+                  icon: const NpayIcon(NpayArt.beneficiary, size: 26),
                   label: const Text('Add beneficiary'),
                   onPressed: () async {
                     final result = await Navigator.push<DeliveryBeneficiary>(
@@ -167,7 +168,7 @@ class _SavedBeneficiariesState extends State<_SavedBeneficiaries> {
       final rows = snapshot.data['items'] as List;
       if (rows.isEmpty) {
         return const RecordPanel(
-          icon: Icons.people_outline,
+          art: NpayArt.beneficiary,
           title: 'No saved beneficiaries',
           subtitle: 'Add a beneficiary for this customer and delivery option.',
         );
@@ -176,7 +177,7 @@ class _SavedBeneficiariesState extends State<_SavedBeneficiaries> {
         children: [
           for (final row in rows)
             RecordPanel(
-              icon: Icons.person_outline,
+              art: NpayArt.beneficiary,
               title: row['legalName'],
               subtitle: row['maskedReference'],
               action: () => Navigator.pop(

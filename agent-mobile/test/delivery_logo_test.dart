@@ -45,7 +45,9 @@ void main() {
       }
     }
   });
-  test('delivery options resolve to their bundled provider artwork', () async {
+  testWidgets('delivery options resolve to their bundled provider artwork', (
+    tester,
+  ) async {
     for (final (method, institution, asset) in [
       ('Wallet', 'bKash', 'bkash'),
       ('Wallet', 'GCash', 'gcash'),
@@ -61,10 +63,22 @@ void main() {
         'label': institution,
         'branch': '',
       });
-      final image = deliveryLogo(option) as Image;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => deliveryMethodIcon(context, option),
+          ),
+        ),
+      );
+      final image = tester.widget<Image>(find.byType(Image));
       final path = (image.image as AssetImage).assetName;
       expect(path, 'assets/branding/payment-providers/$asset.png');
-      expect((await rootBundle.load(path)).lengthInBytes, greaterThan(0));
+      expect(
+        await tester.runAsync(
+          () async => (await rootBundle.load(path)).lengthInBytes,
+        ),
+        greaterThan(0),
+      );
     }
   });
 }

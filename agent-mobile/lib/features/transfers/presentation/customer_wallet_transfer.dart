@@ -210,7 +210,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 Text('UIN ending ${r['uinSuffix'] ?? ''}'),
                 const SizedBox(height: 16),
                 RecordPanel(
-                  icon: Icons.receipt_long,
+                  art: NpayArt.report,
                   title: 'Transaction history',
                   subtitle: 'View this customer’s $wallet transactions.',
                   action: () => Navigator.push(
@@ -225,7 +225,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                   ),
                 ),
                 RecordPanel(
-                  icon: Icons.people_outline,
+                  art: NpayArt.beneficiary,
                   title: 'Beneficiaries',
                   subtitle:
                       'View and manage this customer’s $wallet recipients.',
@@ -551,7 +551,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
         children: [
           TransferCustomerPicker(widget.repo, (c, r) {
             return RecordPanel(
-              icon: Icons.person_outline,
+              art: NpayArt.customer,
               title: 'UIN •••• ${r['uinSuffix']}',
               subtitle: titleCase(r['status'] ?? 'Draft'),
               action: () => selectCustomer(r),
@@ -1142,7 +1142,7 @@ class _CustomerTransferHistory extends StatelessWidget {
           children: [
             for (final row in items)
               RecordPanel(
-                icon: Icons.receipt_long,
+                art: NpayArt.report,
                 title: money(row['receiveMinor'], row['currency']),
                 subtitle:
                     '${titleCase(row['status'])} · ${stamp(row['createdAt'])}',

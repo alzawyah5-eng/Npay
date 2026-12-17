@@ -1,5 +1,4 @@
 import '../../../shared/npay_icon.dart';
-import '../../../shared/npay_glyph.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
 import '../data/agent_workspace_repository.dart';
@@ -49,20 +48,14 @@ class RecordPanel extends StatelessWidget {
     super.key,
     this.icon,
     this.art,
-    this.glyph,
     required this.title,
     this.subtitle,
     this.subtitleColor,
     this.action,
     this.trailing,
-  }) : assert(
-         (icon != null && art == null && glyph == null) ||
-             (icon == null && art != null && glyph == null) ||
-             (icon == null && art == null && glyph != null),
-       );
+  }) : assert((icon == null) != (art == null));
   final IconData? icon;
   final NpayArt? art;
-  final NpayGlyphName? glyph;
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
@@ -77,11 +70,7 @@ class RecordPanel extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: Theme.of(c).colorScheme.surfaceContainerHighest,
           foregroundColor: Theme.of(c).colorScheme.primary,
-          child: art != null
-              ? NpayIcon(art!)
-              : glyph != null
-              ? NpayGlyph(glyph!, size: 21)
-              : Icon(icon, size: 21),
+          child: art != null ? NpayIcon(art!) : Icon(icon, size: 21),
         ),
         title: Text(title),
         subtitle: subtitle == null
@@ -177,9 +166,9 @@ Future<void> details(
                 const SizedBox(height: 5),
                 SelectableText(
                   e.value,
-                  style: Theme.of(ctx).textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),

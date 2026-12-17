@@ -303,7 +303,9 @@ export function OperationalWorkspace({
         status: r.status ?? undefined,
         open: () => open(r.id),
         cells: [
-          "•••• " + r.uinSuffix,
+          <span key="customer" className="icon-label">
+            <Icon name="customer" />{"•••• " + r.uinSuffix}
+          </span>,
           r.agent,
           r.status ? state(r.status) : t("No case", "لا يوجد ملف"),
           "validUntil" in r ? r.validUntil : yes(r.phoneVerified),
@@ -319,7 +321,7 @@ export function OperationalWorkspace({
       <div className="cardhead">
         <h2>{heading}</h2>
         <button disabled={loading || busy} onClick={() => read()}>
-          <Icon name="reconciliation" />
+          <Icon name="refresh" />
           {t("Refresh", "تحديث")}
         </button>
       </div>
@@ -775,7 +777,7 @@ function CaseReview({
           {r.correctionRequest.sourceCaseId && <p>{t("This is a resubmission for case:", "This is a resubmission for case:")} {r.correctionRequest.sourceCaseId}</p>}
           <p>{r.correctionRequest.reason}</p>
           {r.correctionRequest.items.length===0&&<p>{t("Legacy correction request: no individual items were recorded. The agent can review the full profile and replace ID images as needed; use the original decision note above during review.","Legacy correction request: no individual items were recorded. The agent can review the full profile and replace ID images as needed; use the original decision note above during review.")}</p>}
-          <ul>{r.correctionRequest.items.map(i=><li key={i.type+":"+i.key}>{i.type==="DOCUMENT_SIDE"?`${i.key} ID image`:`Customer field: ${i.key}`}{i.reason?` — ${i.reason}`:""}</li>)}</ul>
+          <ul>{r.correctionRequest.items.map(i=><li key={i.type+":"+i.key}>{i.type==="DOCUMENT_SIDE" && <Icon name="rescan" size={16} />}{i.type==="DOCUMENT_SIDE"?`${i.key} ID image`:`Customer field: ${i.key}`}{i.reason?` — ${i.reason}`:""}</li>)}</ul>
           {r.correctionResponseCaseId && <p>{t("Agent resubmitted a new revision. New case:", "Agent resubmitted a new revision. New case:")} {r.correctionResponseCaseId}</p>}
         </div>}
         {reviewable?<div className="form-stack">

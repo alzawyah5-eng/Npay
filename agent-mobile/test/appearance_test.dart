@@ -15,12 +15,13 @@ void main() {
     Brightness brightness() =>
         Theme.of(tester.element(find.text('Agent sign in'))).brightness;
 
-    Future<void> select(String label) async {
-      await tester.tap(find.byTooltip(label));
-      await tester.pumpAndSettle();
-    }
-
     await tester.pumpWidget(const NpayApp());
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
     final sun = tester.getCenter(find.byTooltip('Light'));
@@ -33,8 +34,7 @@ void main() {
     await tester.pumpWidget(const NpayApp());
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.light);
-    await select('Use device setting');
-    expect(brightness(), Brightness.dark);
+    expect(find.byTooltip('Use device setting'), findsNothing);
     dispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.light);

@@ -1,3 +1,4 @@
+import '../../../shared/npay_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
@@ -38,7 +39,7 @@ class AccountHome extends StatelessWidget {
           actions: [
             if (account == null)
               TextButton.icon(
-                icon: const Icon(Icons.language),
+                icon: const NpayIcon(NpayArt.language, size: 26),
                 onPressed: () {
                   final lang = context.read<LanguageCubit>();
                   lang.select(lang.state == 'en' ? 'ar' : 'en');

@@ -17,6 +17,11 @@ void main() {
     testWidgets(
       '$country $institution quote, consent, payment evidence and confirmation',
       (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
         final useSaved = institution == 'SBI';
         final id = 'abc', submitted = <String>[];
         final draft = {

@@ -1,27 +1,13 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { translated } from "./labels";
 import { useLanguage } from "./language";
 import Image from "next/image";
 import { NpayLoader } from "./npay-loader";
 
 const paths = {
-  overview: "M3 3h7v8H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 15h7v6H3z",
-  agents:
-    "M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M16 5a3 3 0 0 1 0 6 M18 15a4 4 0 0 1 3 4",
-  wallets:
-    "M20 8H5a2 2 0 0 1 0-4h13v4 M3 6v13a2 2 0 0 0 2 2h15V8 M20 12h-5v5h5 M16.5 14.5h.2",
-  topups: "M4 7h16v13H4z M7 7V4h10v3 M12 16v-6 M9 13l3-3 3 3",
-  customers:
-    "M4 4h16v16H4z M8 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M7 16c0-3 6-3 6 0 M15 9h2m-2 4h2",
-  kyc: "M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M8.5 12l2.5 2.5 5-5",
-  transfers: "M3 7h16 M15 3l4 4-4 4 M21 17H5 M9 13l-4 4 4 4",
-  reconciliation:
+  refresh:
     "M3 10a9 9 0 0 1 15-5l2 2 M20 3v5h-5 M21 14a9 9 0 0 1-15 5l-2-2 M4 21v-5h5",
-  pricing: "M3 6h8m5 0h5 M3 17h3m5 0h10 M12 3v6h4V3z M7 14v6h4v-6z",
-  commissions: "M4 20h16 M7 16v-4m5 4V7m5 9V4",
-  reports: "M5 3h9l5 5v13H5z M14 3v5h5 M8 13h8m-8 4h6",
-  staff: "M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v2",
   audit: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6m-6 4h6",
   arrow: "M5 12h14 M14 7l5 5-5 5",
   chevron: "M9 6l6 6-6 6",
@@ -29,10 +15,7 @@ const paths = {
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
   menu: "M3 6h18M3 12h18M3 18h18",
-  bell: "M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20a2 2 0 0 0 4 0",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18 M12 7v5l3 2",
-  globe:
-    "M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18 M3 12h18 M12 3c5 6 5 12 0 18-5-6-5-12 0-18",
   logout: "M10 4H4v16h6 M8 12h12m-4-4 4 4-4 4",
   search: "M17 17l4 4 M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13",
   calendar: "M3 6h18v15H3z M7 3v6m10-6v6 M3 11h18",
@@ -42,48 +25,51 @@ const paths = {
   alert: "M12 3l10 17H2z M12 9v4m0 3v.1",
   layers: "M12 3l10 5-10 5L2 8z M3 12l9 5 9-5 M3 16l9 5 9-5",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
-  home: "M3 10.5 12 3l9 7.5 M5.5 9v12h13V9 M9.5 21v-7h5v7",
-  frontId: "M4 4h16v16H4z M8 9h3m-3 4h8m-8 3h6 M16 5v4h4",
-  backId: "M4 4h16v16H4z M8 9h8m-8 4h8m-8 3h5 M5 5v4h4",
-  rescan: "M20 7v5h-5 M4 17v-5h5 M5.6 9a7 7 0 0 1 11.8-2L20 12 M4 12l2.6 5a7 7 0 0 0 11.8-2",
-  gallery: "M3 5h18v14H3z M7 15l3-3 3 3 2-2 4 4 M8 9h.1",
-  profile: "M20 21a8 8 0 0 0-16 0 M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
-  filter: "M4 6h16 M7 12h10 M10 18h4",
-  attachment: "m8 12 6.5-6.5a4 4 0 0 1 5.7 5.7l-8.5 8.5a6 6 0 0 1-8.5-8.5l8.5-8.5",
-  accountDetails: "M4 4h16v16H4z M8 9a2 2 0 1 0 4 0 2 2 0 0 0-4 0 M7 16c0-2.5 6-2.5 6 0 M15 9h2m-2 4h2",
-  contactSupport: "M4 13v-2a8 8 0 0 1 16 0v2 M4 13H3v4h4v-5H4m16 1h1v4h-4v-5h3 M9 20h6",
-  privacy: "M12 3 20 6v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-4",
-  terms: "M6 3h9l4 4v14H6z M15 3v5h4 M9 12h7m-7 4h7",
-  deleteAccount: "M5 7h14 M10 11v6m4-6v6 M7 7l1 14h8l1-14 M9 7V4h6v3 M19 5l3 3m0-3-3 3",
-  guidedPractice: "m3 8 9-5 9 5-9 5z M7 11v5c3 3 7 3 10 0v-5 M21 9v6",
 };
-export type IconName = keyof typeof paths;
-const operationArtwork: Partial<Record<IconName, string>> = {
+
+const operationArtwork = {
+  bell: "notifications",
+  overview: "home",
+  home: "home",
+  customer: "customer",
+  customers: "customers",
+  frontId: "emirates_id_front",
+  backId: "emirates_id_back",
+  rescan: "scan_again",
+  gallery: "gallery",
+  profile: "profile",
+  attachment: "attachments",
+  accountDetails: "account_details",
+  privacy: "privacy_policy",
+  terms: "terms_conditions",
+  deleteAccount: "delete_account",
+  guidedPractice: "guide_practice",
+  reconciliation: "reconciliation",
+  commissions: "commission",
+  reports: "report",
+  globe: "language",
   wallets: "agent_wallet",
   topups: "receive_money",
   kyc: "kyc_verification",
   transfers: "transactions",
   pricing: "exchange_rate",
   staff: "security",
-  bell: "notifications",
   agents: "add_customer",
   contactSupport: "customer_support",
 };
 
+export type IconName = keyof typeof paths | keyof typeof operationArtwork;
+
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const root = document.documentElement;
-    const update = () => setDark(root.dataset.theme === "dark" || root.classList.contains("dark"));
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
-    return () => observer.disconnect();
-  }, []);
-  const artwork = operationArtwork[name];
-  if (artwork) {
-    return <Image src={`/branding/operations/${dark ? "dark_theme" : "light_theme"}/${artwork}.webp`} alt="" aria-hidden="true"
-      width={size + 6} height={size + 6} unoptimized style={{ objectFit: "contain", flexShrink: 0 }} />;
+  if (name in operationArtwork) {
+    const file = operationArtwork[name as keyof typeof operationArtwork];
+    const style = {
+      width: size + 6,
+      height: size + 6,
+      "--icon-light": 'url("/branding/operations/light_theme/' + file + '.webp")',
+      "--icon-dark": 'url("/branding/operations/dark_theme/' + file + '.webp")',
+    } as CSSProperties;
+    return <span aria-hidden="true" className="operation-icon" style={style} />;
   }
   return (
     <svg
@@ -97,7 +83,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d={paths[name]} />
+      <path d={paths[name as keyof typeof paths]} />
     </svg>
   );
 }

@@ -334,6 +334,22 @@ fieldset:not([hidden]) {
   font-size: 13px;
   font-weight: 550;
 }
+.operation-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  background: center / contain no-repeat var(--icon-light);
+}
+:root:is([data-theme="dark"], .dark) .operation-icon,
+.nav-group a[aria-current="page"] .operation-icon,
+.kyc-evidence-tabs button[aria-selected="true"] .operation-icon {
+  background-image: var(--icon-dark);
+}
+.icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .nav-group .nav-symbol {
   display: inline-grid;
   place-items: center;
@@ -937,6 +953,9 @@ dialog.detail-dialog.kyc-review-dialog {
   background: #edf3e9;
 }
 .kyc-evidence-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 34px;
   padding: 6px 14px;
   border: 0;

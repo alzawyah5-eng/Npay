@@ -98,7 +98,7 @@ export function Workspace({
           ))}
         </nav>
         <div className="nav-user">
-          <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>
+          <span className="avatar"><Icon name="profile" size={22} /></span>
           <div>
             <strong>{name}</strong>
             <small>
@@ -178,6 +178,7 @@ export function Workspace({
           </div>
           <div className="top-tools">
             <Badge tone={sample ? "amber" : "green"}>
+              {sample && <Icon name="guidedPractice" size={14} />}
               {sample
                 ? t("Sample workspace", "مساحة تجريبية")
                 : t("Local workspace", "المساحة المحلية")}

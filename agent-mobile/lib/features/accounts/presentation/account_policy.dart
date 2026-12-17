@@ -1,3 +1,4 @@
+import '../../../shared/npay_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../agent_workspace/presentation/workspace_widgets.dart' show tr;
@@ -93,12 +94,9 @@ class AccountPolicyPage extends StatelessWidget {
                                 top: 2,
                                 end: 12,
                               ),
-                              child: Icon(
-                                i == 0
-                                    ? Icons.delete_outline_rounded
-                                    : Icons.privacy_tip_outlined,
-                                color: Theme.of(context).colorScheme.primary,
-                                size: 21,
+                              child: NpayIcon(
+                                i == 0 ? NpayArt.deleteAccount : NpayArt.privacy,
+                                size: 26,
                               ),
                             ),
                           Expanded(
@@ -131,7 +129,7 @@ class AccountPolicyPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    icon: const Icon(Icons.delete_outline_rounded),
+                    icon: const NpayIcon(NpayArt.deleteAccount, size: 26),
                     label: Text(
                       tr(context, 'Request account deletion', 'طلب حذف الحساب'),
                     ),

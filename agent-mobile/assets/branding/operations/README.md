@@ -1,13 +1,9 @@
 # Npay operations icons
 
-The v2 artwork pack supplies 18 soft 3D illustrations in `light_theme/` and
-`dark_theme/`. `NpayIcon` selects the matching WebP folder from Flutter's active
-theme brightness.
+The v2 pack and additional icons supply 37 distinct illustrations per theme.
+The additional pack's contact_support matches customer_support byte for byte.
+Both apps use the existing customer_support file.
 
-The supplied illustrations cover the supported Npay operational concepts,
-including customer support. The compact interface actions that have no
-dedicated illustration use theme-colored outline glyphs from
-`lib/shared/npay_glyph.dart`: home, customer list, Emirates ID front/back,
-rescan, gallery, profile, filter, attachment, account details, privacy policy,
-terms, delete account, and guided practice. Front/back use the same ID outline
-with an F or B marker. Glyphs inherit the active theme's primary color.
+NpayIcon resolves the active Flutter brightness to light_theme or dark_theme.
+Use NpayArt for navigation, profile, documents, transfers and other operations.
+The transparent WebPs retain their original colours and aspect ratios.

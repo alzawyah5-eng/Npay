@@ -1,3 +1,4 @@
+import '../../../shared/npay_icon.dart';
 import 'transfer_quote_widgets.dart';
 import 'delivery_simulation_page.dart';
 import '../../agent_workspace/data/agent_workspace_repository.dart';
@@ -134,7 +135,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
                   (row['phoneVerified'] == true ||
                       row['transferPhoneVerificationRequired'] == false);
               return RecordPanel(
-                icon: Icons.person_outline,
+                art: NpayArt.customer,
                 title: 'UIN ending ${row['uinSuffix']}',
                 subtitle: row['status'] == 'APPROVED' && !eligible
                     ? 'Transfer requirements pending'
@@ -164,7 +165,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
             children: [
               Text('UIN ending ${customer!['uinSuffix']}'),
               RecordPanel(
-                icon: Icons.receipt_long,
+                art: NpayArt.report,
                 title: 'Transaction history',
                 subtitle:
                     'View transfer requests for this customer and destination.',
@@ -180,7 +181,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
                 ),
               ),
               RecordPanel(
-                icon: Icons.people_outline,
+                art: NpayArt.beneficiary,
                 title: 'Beneficiaries',
                 subtitle: 'Choose a saved beneficiary or add a new one.',
                 action: () => chooseBeneficiary(cubit),
@@ -534,7 +535,17 @@ class _ReadinessButtonState extends State<ReadinessButton>
       for (final reason in reasons) Text(reason),
       if (order?['state'] == 'OUTCOME_UNKNOWN' ||
           order?['state'] == 'RECONCILIATION_REQUIRED')
-        const Text('We are checking this transfer. Do not send it again.'),
+        const Row(
+          children: [
+            NpayIcon(NpayArt.reconciliation),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'We are checking this transfer. Do not send it again.',
+              ),
+            ),
+          ],
+        ),
       if ((order ?? terms) case final Map values) ...[
         if (values['state'] != null)
           Text('Transfer status · ${values['state']}'),

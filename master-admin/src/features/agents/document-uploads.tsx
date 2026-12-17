@@ -159,7 +159,10 @@ export function DocumentUploads({ active, select, report }: Props) {
         aria-label={t("Document preview", "معاينة المستند")}
       >
         <div className="attachment-heading">
-          <strong>{label}</strong>
+          <strong className="icon-label">
+            <Icon name={active === "idFront" ? "frontId" : active === "idBack" ? "backId" : "attachment"} />
+            {label}
+          </strong>
           <small aria-live="polite">
             {t(`${count} of 4 attached`, `تم إرفاق ${count} من ٤`)}
           </small>
@@ -178,7 +181,7 @@ export function DocumentUploads({ active, select, report }: Props) {
             className="attachment-empty"
             onClick={() => inputs.current[active]?.click()}
           >
-            <Icon name="attachment" size={21} />
+            <Icon name={active === "idFront" || active === "idBack" ? "gallery" : "attachment"} size={26} />
             <strong>{t("Choose file", "اختر ملفاً")}</strong>
             <small>
               {t(

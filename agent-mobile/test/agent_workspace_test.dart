@@ -5,11 +5,17 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/main.dart';
+import 'package:npay_agent/shared/npay_icon.dart';
 
 void main() {
   testWidgets(
     'Agent sees ledger capacity, masked case, pending decision, Arabic preference and expired-session sign-in',
     (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       bool expire = false;
       String language = 'en';
       final api = NpayApi(
@@ -81,7 +87,13 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('AED 1234.56'), findsOneWidget);
-      expect(find.textContaining('AED 0.45'), findsOneWidget);
+      expect(find.textContaining('AED 0.45'), findsNothing);
+      for (final art in [NpayArt.home, NpayArt.customers, NpayArt.profile]) {
+        expect(
+          find.byWidgetPredicate((w) => w is NpayIcon && w.art == art),
+          findsWidgets,
+        );
+      }
       await tester.tap(find.text('Customers').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('UIN ending abcd1234'));
@@ -120,6 +132,11 @@ void main() {
   testWidgets(
     'Unenrolled account has unavailable balance and spending disabled',
     (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       final api = NpayApi(
         client: MockClient(
           (r) async => http.Response(

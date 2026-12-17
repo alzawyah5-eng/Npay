@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import '../../../shared/npay_icon.dart';
-import '../../../shared/npay_glyph.dart';
 import '../../../shared/npay_brand.dart';
 import '../../../shared/npay_engraving.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,7 +130,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           actions: [
             IconButton(
               tooltip: t('Profile and support', 'الملف الشخصي والدعم'),
-              icon: const NpayGlyph(NpayGlyphName.profile),
+              icon: const NpayIcon(NpayArt.profile),
               onPressed: () => open(_Profile(widget.account, repo)),
             ),
           ],
@@ -141,8 +140,8 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           onDestinationSelected: (i) => setState(() => tab = i),
           destinations: [
             for (final (i, icon) in const [
-              NpayGlyph(NpayGlyphName.home),
-              NpayGlyph(NpayGlyphName.customers),
+              NpayIcon(NpayArt.home),
+              NpayIcon(NpayArt.customers),
               NpayIcon(NpayArt.transactions),
               NpayIcon(NpayArt.agentWallet),
             ].indexed)
@@ -365,8 +364,8 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                                     foregroundColor: Theme.of(
                                       c,
                                     ).colorScheme.primary,
-                                    child: const NpayGlyph(
-                                      NpayGlyphName.filter,
+                                    child: const NpayIcon(
+                                      NpayArt.filter,
                                     ),
                                   ),
                                   title: Text(t('Filters', 'عوامل التصفية')),
@@ -453,7 +452,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
         leading: CircleAvatar(
           backgroundColor: Theme.of(c).colorScheme.surfaceContainerHighest,
           foregroundColor: Theme.of(c).colorScheme.primary,
-          child: const NpayGlyph(NpayGlyphName.customers),
+          child: const NpayIcon(NpayArt.customer),
         ),
         title: Text(
           r['displayName'] is String && (r['displayName'] as String).isNotEmpty
@@ -536,6 +535,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
         : titleCase(status);
     return RecordPanel(
       art: switch (status) {
+        'RECONCILIATION_REQUIRED' => NpayArt.reconciliation,
         'COMPLETED' => NpayArt.successfulTransfer,
         'DEFINITELY_FAILED' || 'FAILED' || 'REJECTED' => NpayArt.failedTransfer,
         'SUBMITTING' ||
@@ -714,7 +714,7 @@ class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
   late final AnimationController _dust = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3200),
-  )..repeat();
+  );
   late final AnimationController _vanish = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
@@ -735,6 +735,16 @@ class _BalanceState extends State<_Balance> with TickerProviderStateMixin {
       });
       _vanish.reset();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _dust.stop();
+    } else if (!_dust.isAnimating) {
+      _dust.repeat();
+    }
   }
 
   @override
@@ -1037,7 +1047,7 @@ class _ProfileState extends State<_Profile> {
     final accountItems = [
       _item(
         title: tr(c, 'Account security', 'أمان الحساب'),
-        icon: const NpayIcon(NpayArt.security, size: 20),
+        icon: const NpayIcon(NpayArt.security, size: 26),
         onTap: () => Navigator.push(
           c,
           MaterialPageRoute<void>(
@@ -1047,7 +1057,7 @@ class _ProfileState extends State<_Profile> {
       ),
       _item(
         title: tr(c, 'Commissions', 'العمولات'),
-        icon: const Icon(Icons.percent_rounded, size: 20),
+        icon: const NpayIcon(NpayArt.commission, size: 26),
         onTap: () => Navigator.push(
           c,
           MaterialPageRoute<void>(
@@ -1060,7 +1070,7 @@ class _ProfileState extends State<_Profile> {
                     widget.repo,
                     'commissions',
                     (ctx, r) => RecordPanel(
-                      icon: Icons.percent,
+                      art: NpayArt.commission,
                       title: money(r['amountMinor']),
                       subtitle: stamp(r['createdAt']),
                       action: () => details(ctx, 'Commission', {
@@ -1088,7 +1098,7 @@ class _ProfileState extends State<_Profile> {
           'English · Change to Arabic',
           'العربية · التغيير إلى الإنجليزية',
         ),
-        icon: const Icon(Icons.language_rounded, size: 20),
+        icon: const NpayIcon(NpayArt.language, size: 26),
         onTap: busy
             ? null
             : () async {
@@ -1128,7 +1138,7 @@ class _ProfileState extends State<_Profile> {
           'Send a request about your account, wallet or transfer.',
           'أرسل طلبًا بشأن حسابك أو محفظتك أو تحويلك.',
         ),
-        icon: const NpayIcon(NpayArt.customerSupport, size: 20),
+        icon: const NpayIcon(NpayArt.customerSupport, size: 26),
         onTap: () => Navigator.push(
           c,
           MaterialPageRoute<void>(builder: (_) => SupportPage(widget.repo.api)),
@@ -1137,22 +1147,22 @@ class _ProfileState extends State<_Profile> {
       for (final policy in [AccountPolicy.privacy, AccountPolicy.terms])
         _item(
           title: tr(c, policy.en, policy.ar),
-          icon: NpayGlyph(
+          icon: NpayIcon(
             policy == AccountPolicy.privacy
-                ? NpayGlyphName.privacy
-                : NpayGlyphName.terms,
-            size: 20,
+                ? NpayArt.privacy
+                : NpayArt.terms,
+            size: 26,
           ),
           onTap: () => Navigator.pushNamed(c, policy.path),
         ),
       _item(
         title: tr(c, 'Delete account', 'حذف الحساب'),
-        icon: const NpayGlyph(NpayGlyphName.deleteAccount, size: 20),
+        icon: const NpayIcon(NpayArt.deleteAccount, size: 26),
         onTap: () => Navigator.pushNamed(c, AccountPolicy.deletion.path),
       ),
       _item(
         title: tr(c, 'Guided practice', 'تدريب إرشادي'),
-        icon: const NpayGlyph(NpayGlyphName.guidedPractice, size: 20),
+        icon: const NpayIcon(NpayArt.guidedPractice, size: 26),
         onTap: () => Navigator.push(
           c,
           MaterialPageRoute<void>(builder: (_) => const AgentGuide()),
@@ -1176,9 +1186,9 @@ class _ProfileState extends State<_Profile> {
                   child: _CompactProfileItem(
                     title: widget.account.name,
                     subtitle: widget.account.email,
-                    icon: const NpayGlyph(
-                      NpayGlyphName.accountDetails,
-                      size: 20,
+                    icon: const NpayIcon(
+                      NpayArt.accountDetails,
+                      size: 26,
                     ),
                     onTap: () => details(c, accountDetails, {
                       'Name': widget.account.name,

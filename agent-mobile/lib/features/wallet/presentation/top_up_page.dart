@@ -1,9 +1,9 @@
+import '../../../shared/npay_icon.dart';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/npay_loader.dart';
-import '../../../shared/npay_glyph.dart';
 import '../../../shared/form_body.dart';
 import '../bloc/top_up_cubit.dart';
 
@@ -138,7 +138,7 @@ class _TopUpPageState extends State<TopUpPage> {
                             ListTile(
                               title: Text(displayAmount(row)),
                               subtitle: Text('${row['status']} · ${row['id']}'),
-                              trailing: const NpayGlyph(NpayGlyphName.attachment),
+                              trailing: const NpayIcon(NpayArt.attachment),
                               onTap: state.busy || picking
                                   ? null
                                   : () => selectRequest(row),
@@ -173,7 +173,7 @@ class _TopUpPageState extends State<TopUpPage> {
                 ),
                 OutlinedButton.icon(
                   onPressed: state.busy || picking ? null : selectFile,
-                  icon: const NpayGlyph(NpayGlyphName.attachment),
+                  icon: const NpayIcon(NpayArt.attachment),
                   label: Text(filename ?? 'Choose payment receipt'),
                 ),
                 if (state.busy) const NpayLoader(),

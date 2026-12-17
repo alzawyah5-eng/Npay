@@ -125,9 +125,9 @@ export function SampleCompliance({
               {[
                 t("ID front", "الوجه الأمامي"),
                 t("ID back", "الوجه الخلفي"),
-              ].map((side) => (
+              ].map((side, index) => (
                 <div key={side}>
-                  <Icon name="customers" size={32} />
+                  <Icon name={index === 0 ? "frontId" : "backId"} size={32} />
                   <strong>{side}</strong>
                   <small>{t("SYNTHETIC SPECIMEN", "عينة تجريبية")}</small>
                 </div>

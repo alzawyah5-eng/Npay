@@ -1,4 +1,4 @@
-package com.example.npay_agent
+package com.nukhba.npay
 
 import android.Manifest
 import android.app.Activity

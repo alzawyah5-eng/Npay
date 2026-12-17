@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:npay_agent/core/agent_theme.dart';
 import 'package:npay_agent/core/api.dart';
 import 'package:npay_agent/features/practice/presentation/agent_guide.dart';
+import 'package:npay_agent/features/practice/presentation/practice_topics.dart';
 import 'package:npay_agent/features/support/presentation/support_page.dart';
 import 'package:npay_agent/features/transfers/presentation/customer_wallet_transfer.dart';
 import 'package:npay_agent/features/transfers/presentation/country_page.dart';
@@ -592,6 +593,109 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Amount & quote'), findsOneWidget);
   });
+  test('practice topics cover each bundled scenario exactly once', () {
+    final ids = <String>[];
+    for (final topic in practiceTopics) {
+      final lessons = topic.sections.values.expand((list) => list);
+      expect(lessons, contains(topic.start));
+      ids.addAll(lessons);
+    }
+    expect(ids, unorderedEquals((jsonDecode(manifest) as Map).keys));
+  });
+
+  Future<void> openGuide(WidgetTester tester, {bool large = false}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = large
+        ? const Size(320, 600)
+        : const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: agentTheme(
+          brightness: large ? Brightness.dark : Brightness.light,
+        ),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(large ? 1.5 : 1)),
+          child: child!,
+        ),
+        home: DefaultAssetBundle(
+          bundle: _LoadedGuide(manifest),
+          child: const AgentGuide(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> follow(WidgetTester tester, String label) async {
+    final target = find.text(label);
+    await tester.scrollUntilVisible(
+      target,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets(
+    'compact guide opens a transfer and follows it to a sample receipt',
+    (tester) async {
+      await openGuide(tester);
+      expect(find.text('Help & troubleshooting').hitTestable(), findsOneWidget);
+      expect(find.text('Recipient details'), findsNothing);
+      await follow(tester, 'Practice a transfer');
+      expect(find.text('Step 1 of 6'), findsOneWidget);
+      for (final step in [
+        'Demo Customer A',
+        'Philippines',
+        'Continue to amount',
+        'Review quote',
+        'Record consent & continue',
+        'Review submission',
+        'Submit demo transfer',
+        'View demo provider response',
+        'View simulated completion',
+        'View receipt',
+      ]) {
+        await follow(tester, step);
+      }
+      expect(find.text('Transfer receipt'), findsOneWidget);
+      expect(find.text('Practice · Sample data'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'topic sections and route search support back and large text in dark mode',
+    (tester) async {
+      await openGuide(tester, large: true);
+      await follow(tester, 'Send money');
+      await follow(tester, 'Bangladesh · bKash');
+      await follow(tester, 'Amount & quote');
+      expect(find.text('Step 3 of 6'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Amount & quote'), findsOneWidget);
+      await tester.tap(find.byTooltip('All practice scenarios'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'gcash recipient');
+      await tester.pumpAndSettle();
+      expect(find.text('Bangladesh · bKash'), findsNothing);
+      await follow(tester, 'Recipient details');
+      expect(find.text('Philippines · GCash'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('gcash recipient'), findsOneWidget);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Browse by topic'), findsOneWidget);
+    },
+  );
+
   testWidgets('bKash example proceeds from amount through consent to payment', (
     tester,
   ) async {
@@ -606,14 +710,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (final step in ['Review quote', 'Record consent & continue']) {
-      final item = find.text(step);
-      await tester.scrollUntilVisible(
-        item,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(item);
-      await tester.pumpAndSettle();
+      await follow(tester, step);
     }
     expect(
       find.textContaining('Payment evidence', findRichText: true).evaluate(),

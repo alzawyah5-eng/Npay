@@ -1,14 +1,10 @@
 # Npay operations icons
 
-The v2 artwork pack is installed in `light_theme/` and `dark_theme/`. The
-workspace `Icon` component uses the light art by default and selects the dark
-art whenever the root element has `data-theme="dark"` or the `dark` class.
-Admin-created outline symbols use `currentColor`, so they follow the active
-theme foreground color.
+The v2 and additional packs contain 37 distinct illustrations per theme.
+The additional pack's contact_support is identical to customer_support.
+Both apps use the existing customer_support file.
 
-The supplied illustrations cover the supported Npay operational concepts,
-including customer support. Compact interface actions without a dedicated
-illustration use inline outline symbols in `src/features/workspace/ui.tsx`:
-home, customer list, Emirates ID front/back, rescan, gallery, profile, filter,
-attachment, account details, privacy policy, terms, delete account, and guided
-practice. The symbols use `currentColor` and follow the active theme.
+The workspace Icon component maps names to artwork in src/features/workspace/ui.tsx.
+CSS selects the dark variant on dark navigation and KYC tabs and on a root
+with data-theme="dark" or the dark class. Other surfaces use the light variant.
+Generic controls such as arrows and refresh retain their outline symbols.

@@ -1,5 +1,4 @@
 import '../../../shared/npay_icon.dart';
-import '../../../shared/npay_glyph.dart';
 import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoSlidingSegmentedControl;
@@ -1087,9 +1086,9 @@ class _RegistrationState extends State<CustomerRegistration> {
               ],
               if (step == frontStep || step == backStep) ...[
                 RecordPanel(
-                  glyph: documentSide == 'front'
-                      ? NpayGlyphName.idFront
-                      : NpayGlyphName.idBack,
+                  art: documentSide == 'front'
+                      ? NpayArt.idFront
+                      : NpayArt.idBack,
                   title: step == frontStep
                       ? 'Front of Emirates ID'
                       : 'Back of Emirates ID',
@@ -1135,7 +1134,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                         onPressed: busy || !canReplaceSide
                             ? null
                             : () => scanEmiratesId(onlySide: documentSide),
-                        icon: const NpayGlyph(NpayGlyphName.scanAgain),
+                        icon: const NpayIcon(NpayArt.scanAgain),
                         label: Text(
                           docs.containsKey(documentSide)
                               ? 'Scan this side again'
@@ -1146,7 +1145,7 @@ class _RegistrationState extends State<CustomerRegistration> {
                       onPressed: busy || !canReplaceSide
                           ? null
                           : () => chooseDocument(documentSide),
-                      icon: const NpayGlyph(NpayGlyphName.gallery),
+                      icon: const NpayIcon(NpayArt.gallery),
                       label: const Text('Choose from gallery'),
                     ),
                   ],

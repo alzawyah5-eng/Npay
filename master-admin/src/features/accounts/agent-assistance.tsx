@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "../workspace/ui";
 import { NpayLoader } from "../workspace/npay-loader";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminRequest, type Account } from "./api";
@@ -527,7 +528,7 @@ export function AgentAssistance({ agents }: { agents: Account[] }) {
         />
       </section>
       <section className="access-support">
-        <h3>{t("Agent support requests", "طلبات دعم الوكلاء")}</h3>
+        <h3 className="icon-label"><Icon name="contactSupport" />{t("Agent support requests", "طلبات دعم الوكلاء")}</h3>
         {!queue && !loadError && (
           <p>{<NpayLoader compact label={t("Loading requests…", "جارٍ تحميل الطلبات…")} />}</p>
         )}
