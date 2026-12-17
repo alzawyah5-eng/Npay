@@ -197,6 +197,7 @@ void main() {
           );
         });
         await tester.pumpWidget(NpayApp(api: NpayApi(client: client)));
+        await tester.pumpAndSettle();
         Future<void> tap(String text) async {
           final target = text == 'Sign in'
               ? find.widgetWithText(FilledButton, text)

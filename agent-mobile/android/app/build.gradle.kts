@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -28,12 +30,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val configFile = file(providers.environmentVariable("NPAY_ANDROID_SIGNING_PROPERTIES")
+                .getOrElse(System.getProperty("user.home") + "/.npay/android-signing/upload.properties"))
+            val config = Properties()
+            if (configFile.isFile) {
+                configFile.inputStream().use { config.load(it) }
+            }
+            // An absent keystore fails release signing while debug builds use their own configuration.
+            storeFile = configFile.parentFile.toPath()
+                .resolve(config.getProperty("storeFile", "npay-upload.p12")).toFile()
+            storePassword = config.getProperty("storePassword")
+            keyAlias = config.getProperty("keyAlias", "npay-upload")
+            keyPassword = config.getProperty("keyPassword", storePassword)
+        }
+    }
+
     buildTypes {
         release {
             proguardFiles("proguard-rules.pro")
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

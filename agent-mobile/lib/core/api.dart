@@ -176,6 +176,7 @@ class NpayApi {
     token = null;
     final data = await _send('mobile/login', {
       'refreshSession': true,
+      'rememberDevice': true,
       'email': email.trim(),
       'password': password,
       'code': ?code,

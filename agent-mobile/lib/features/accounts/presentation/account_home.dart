@@ -19,6 +19,36 @@ class AccountHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocBuilder<SessionBloc, SessionState>(
     builder: (context, state) {
+      if (state.restoring) {
+        if (state.error == null) return const NpayLoader.startup();
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const NpayBrand(),
+                    const SizedBox(height: 16),
+                    Text(state.error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          context.read<SessionBloc>().add(RestoreSession()),
+                      child: Text(tr(context, 'Retry connection', 'إعادة محاولة الاتصال')),
+                    ),
+                    TextButton(
+                      onPressed: () => context.read<SessionBloc>().add(SignOut()),
+                      child: Text(tr(context, 'Sign out', 'تسجيل الخروج')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       final account = state.account, repo = context.read<AccountRepository>();
       if (account != null && account.role == "agent") {
         return AgentShell(account, key: ValueKey(account.email));

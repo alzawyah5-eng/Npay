@@ -10,6 +10,11 @@ class Account {
 class AccountRepository {
   AccountRepository(this.api);
   final NpayApi api;
+  Future<Account?> restore() async {
+    final principal = await api.restore();
+    return principal == null ? null : Account.fromJson(principal);
+  }
+
   Future<Account> login(String email, String password, [String? code]) async =>
       Account.fromJson(await api.login(email, password, code));
   Future<void> logout() => api.logout();

@@ -113,8 +113,8 @@ export class AccountsController implements OnModuleInit {
       if(row.role==='agent')await verifyAgentFactor(db,row.id,this.encryptionKey,req.body?.code);
       await db.query(`INSERT INTO npay_app.sessions(token_digest,account_id,channel,expires_at,refresh_digest,refresh_until)
         VALUES ($1,$2,$3,now()+CASE WHEN $4::bytea IS NULL THEN interval '8 hours' ELSE interval '15 minutes' END,
-          $4,CASE WHEN $4::bytea IS NOT NULL THEN now()+interval '30 days' END)`,
-        [digest(token),row.id,channel(req),refreshToken?digest(refreshToken):null]);
+          $4,CASE WHEN $4::bytea IS NULL THEN NULL WHEN $5::boolean THEN 'infinity'::timestamptz ELSE now()+interval '30 days' END)`,
+        [digest(token),row.id,channel(req),refreshToken?digest(refreshToken):null,req.body?.rememberDevice===true]);
       await db.query('COMMIT');
     }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
     const principal={id:row.id,name:row.name,email:row.email,role:row.role};

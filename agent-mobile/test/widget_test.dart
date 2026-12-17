@@ -95,6 +95,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(NpayApp(api: api));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).first,
         'test@example.invalid',

@@ -4,6 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:npay_agent/features/agent_workspace/presentation/id_capture_frame.dart';
 
 void main() {
+  test('padded YUV luma produces a complete grayscale NV21 preview', () {
+    final frame = Uint8List.fromList([1, 2, 3, 4, 99, 99, 5, 6, 7, 8]);
+    final crop = cropIdPreview(
+      frame,
+      4,
+      2,
+      0,
+      const Size(4, 2),
+      lumaStride: 6,
+      packedNv21: false,
+    );
+    expect(crop.bytes, [1, 2, 3, 4, 5, 6, 7, 8, 128, 128, 128, 128]);
+    expect(
+      () => cropIdPreview(Uint8List(6), 4, 2, 0, const Size(4, 2)),
+      throwsFormatException,
+    );
+  });
   test(
     'NV21 crop preserves sensor pixels, VU pairs and upright box offsets',
     () {

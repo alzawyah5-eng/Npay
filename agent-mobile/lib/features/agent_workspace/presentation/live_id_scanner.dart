@@ -32,6 +32,7 @@ class _LiveIdScannerState extends State<LiveIdScanner>
   bool cardEdgesVisible = false;
   double? progress;
   bool processing = false, finished = false, initializing = true;
+  int consecutiveFailures = 0;
   String? failure;
   String hint = 'Fit all four corners of the card inside the frame.';
 
@@ -69,6 +70,28 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       }
     } finally {
       initializing = false;
+    }
+  }
+
+  Future<void> retry() async {
+    if (initializing || processing || finished) return;
+    final previous = camera;
+    setState(() {
+      initializing = true;
+      failure = null;
+      camera = null;
+      consecutiveFailures = 0;
+      progress = null;
+      cardEdgesVisible = false;
+      hint = 'Fit all four corners of the $side inside the frame.';
+    });
+    readings.reset();
+    hold.reset();
+    wordBoxes.value = const [];
+    try {
+      await previous?.dispose();
+    } finally {
+      if (mounted && !finished) await open();
     }
   }
 
@@ -142,6 +165,7 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       return;
     }
     processing = true;
+    var stage = 'preview';
     try {
       final degrees = const {
         DeviceOrientation.portraitUp: 0,
@@ -156,7 +180,16 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       final portrait = degrees % 180 == 0;
       final aspect = controller.value.aspectRatio;
       final guide = idGuideInImage(upright, portrait ? 1 / aspect : aspect);
-      final plane = frame.planes.single;
+      final plane = frame.planes.first;
+      final crop = cropIdPreview(
+        plane.bytes,
+        frame.width,
+        frame.height,
+        rotation,
+        guide.size,
+        lumaStride: plane.bytesPerRow,
+        packedNv21: frame.planes.length == 1,
+      );
       final luma = IdFrameLuma(
         plane.bytes,
         frame.width,
@@ -171,14 +204,8 @@ class _LiveIdScannerState extends State<LiveIdScanner>
           showHint('Card in frame. Reading the $side.');
         }
       }
-      final crop = cropIdPreview(
-        plane.bytes,
-        frame.width,
-        frame.height,
-        rotation,
-        guide.size,
-      );
       final localGuide = guide.shift(-crop.origin);
+      stage = 'text recognition';
       final result = await reader.processImage(
         InputImage.fromBytes(
           bytes: crop.bytes,
@@ -191,11 +218,13 @@ class _LiveIdScannerState extends State<LiveIdScanner>
         ),
       );
       if (!mounted || finished) return;
+      stage = 'card reading';
       final lines = result.blocks
           .expand((b) => b.lines)
           .where((l) => insideIdGuide(l.boundingBox, localGuide))
           .toList();
       final live = readCard(lines);
+      consecutiveFailures = 0;
       final key = live.signature;
       wordBoxes.value = [
         if (key != null || hasEdges)
@@ -270,6 +299,7 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       }
 
       showHint('Capturing the $side…', held: 1);
+      stage = 'photo capture';
       await controller.stopImageStream();
       if (!mounted || finished) return;
       final shot = await controller.takePicture();
@@ -313,13 +343,25 @@ class _LiveIdScannerState extends State<LiveIdScanner>
       readings.reset();
       hold.reset();
       if (mounted && !finished) await controller.startImageStream(readFrame);
-    } catch (_) {
+    } catch (error) {
       if (mounted && !finished) {
+        hold.reset();
+        readings.reset();
         wordBoxes.value = const [];
-        setState(
-          () =>
-              failure = 'Scanning stopped. Go back and open the scanner again.',
-        );
+        // A single bad preview must not stop the camera. If capture already
+        // stopped the stream, allow the user to reopen it here.
+        if (++consecutiveFailures < 4 &&
+            controller.value.isStreamingImages &&
+            stage != 'photo capture') {
+          showHint('Getting a fresh camera frame. Hold the card steady.');
+        } else {
+          final code =
+              error is PlatformException &&
+                  RegExp(r'^[A-Za-z0-9_]{1,40}$').hasMatch(error.code)
+              ? ' (${error.code})'
+              : '';
+          setState(() => failure = 'Could not complete $stage$code.');
+        }
       }
     } finally {
       processing = false;
@@ -375,6 +417,8 @@ class _LiveIdScannerState extends State<LiveIdScanner>
                 child: Text(failure ?? hint, textAlign: TextAlign.center),
               ),
             ),
+            if (failure != null)
+              TextButton(onPressed: retry, child: const Text('Retry scan')),
           ],
         ),
       ),

@@ -19,8 +19,9 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
   const issued=await request(access+'/issue',200,{...issue,adminPassword});
   const nextPassword=randomBytes(24).toString('hex');
   await request('mobile/agent-access/redeem',200,{purpose:'activation',email,password:nextPassword,reference:issued.reference});
-  const session=await request('mobile/login',200,{email,password:nextPassword,refreshSession:true});
+  const session=await request('mobile/login',200,{email,password:nextPassword,refreshSession:true,rememberDevice:true});
   const rotated=await request('mobile/refresh',200,{refreshToken:session.refreshToken});
+  await request('mobile/refresh',401,{refreshToken:session.refreshToken});
   const token=rotated.token;
   const mobile=(route,status,body,key)=>request('mobile/'+route,status,body,token,key);
   assert.equal((await mobile('workspace/home',200)).wallet.status,'ACTIVE');
@@ -80,5 +81,6 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
   await request('admin/payout-verification',403,{});
   await mobile('logout',200,{});
   await mobile('me',401);
+  await request('mobile/refresh',401,{refreshToken:rotated.refreshToken});
   console.log('PASS: 3.52 MB agent enrollment, duplicate rejection, wallet activation, mobile sign-in/refresh, synthetic KYC submission and queue, top-up/receipt/rejection, support, mock estimate/draft/review, live-action blocks and logout');
 }

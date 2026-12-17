@@ -44,8 +44,19 @@ bool insideIdGuide(Rect text, Rect guide) {
   int width,
   int height,
   int rotation,
-  Size guide,
-) {
+  Size guide, {
+  int? lumaStride,
+  bool packedNv21 = true,
+}) {
+  final stride = lumaStride ?? width;
+  if (width <= 0 ||
+      height <= 0 ||
+      width.isOdd ||
+      height.isOdd ||
+      stride < width ||
+      bytes.length < (height - 1) * stride + width) {
+    throw const FormatException('Incomplete camera luminance plane');
+  }
   final sideways = rotation % 180 != 0;
   final target = sideways ? guide.flipped : guide;
   final x = math.max(0, (width - target.width * 1.08).floor() ~/ 4 * 2);
@@ -53,13 +64,18 @@ bool insideIdGuide(Rect text, Rect guide) {
   final w = width - 2 * x, h = height - 2 * y;
   final cropped = Uint8List(w * h * 3 ~/ 2);
   var dest = 0;
-  for (var row = 0; row < h + h ~/ 2; row++) {
+  // OCR only needs luminance. Flexible YUV frames can carry chroma in
+  // separate planes. Supply neutral VU samples for that layout.
+  final copyChroma =
+      packedNv21 && stride == width && bytes.length >= width * height * 3 ~/ 2;
+  for (var row = 0; row < (copyChroma ? h + h ~/ 2 : h); row++) {
     final src = row < h
-        ? (row + y) * width + x
+        ? (row + y) * stride + x
         : (height + y ~/ 2 + row - h) * width + x;
     cropped.setRange(dest, dest + w, bytes, src);
     dest += w;
   }
+  if (!copyChroma) cropped.fillRange(dest, cropped.length, 128);
   return (
     bytes: cropped,
     size: Size(w.toDouble(), h.toDouble()),

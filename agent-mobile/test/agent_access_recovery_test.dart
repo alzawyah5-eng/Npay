@@ -41,6 +41,7 @@ void main() {
           }),
         );
         await tester.pumpWidget(NpayApp(api: api));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, email);
         Future<void> press(String text) async {
           final button = find.text(text).last;

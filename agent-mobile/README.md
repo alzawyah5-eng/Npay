@@ -29,6 +29,8 @@ From the Npay repository root, build the backend with `npm.cmd run build:backend
 
 From `agent-mobile`, run `flutter test`, `flutter analyze` and `flutter build apk --debug`. To launch on a connected Android phone, use `flutter run`. The native API base is `https://caramel-unrented-thank.ngrok-free.dev/v1`.
 
+For Google Play internal testing, run `flutter build appbundle --release` from this directory. Upload `build/app/outputs/bundle/release/app-release.aab`. Release signing reads `~/.npay/android-signing/upload.properties`, or the file specified by `NPAY_ANDROID_SIGNING_PROPERTIES`. Set `storeFile` (relative to the properties file or absolute), `storePassword`, and `keyAlias`. Set `keyPassword` if it differs from the store password. Keep an encrypted backup of the upload keystore and signing properties outside the repository for future releases.
+
 
 ## Chrome or Edge on Windows
 

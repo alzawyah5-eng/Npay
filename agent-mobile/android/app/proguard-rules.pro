@@ -1,3 +1,8 @@
+# ML Kit discovers these manifest entries by name and calls getDeclaredConstructor().
+-keep class com.google.mlkit.** implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}
+
 # Npay selects the Latin recognizer. The Flutter plugin also references these optional models.
 -dontwarn com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 -dontwarn com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions$Builder
