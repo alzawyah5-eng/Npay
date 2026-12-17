@@ -25,8 +25,10 @@ export async function seedStagingWalletPool(db){
 // Installed by the migration login after the historical schema and dashboard grants.
 export async function applyStagingWorkflows(db, registrationMigration) {
   await db.query(`SET LOCAL ROLE npay_app_owner;
-    CREATE OR REPLACE FUNCTION npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[])
-    RETURNS TABLE(id uuid,name text,email text,role text) LANGUAGE plpgsql SECURITY DEFINER
+    -- PostgreSQL requires recreation when an existing OUT row gains a column.
+    DROP FUNCTION IF EXISTS npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[]);
+    CREATE FUNCTION npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[])
+    RETURNS TABLE(id uuid,name text,email text,role text,"agentCode" text) LANGUAGE plpgsql SECURITY DEFINER
     SET search_path=pg_catalog,pg_temp AS $body$
     #variable_conflict use_column
     BEGIN
@@ -92,7 +94,7 @@ export async function applyStagingWorkflows(db, registrationMigration) {
     GRANT EXECUTE ON FUNCTION npay_private.dashboard_open_wallet(uuid,uuid,uuid,bigint),
       npay_private.mobile_workspace(uuid,text,timestamptz,uuid),npay_private.mobile_transfer_history(uuid,text,text,uuid,timestamptz,timestamptz,uuid),
       npay_private.mobile_transfer_timeline(uuid,uuid),npay_private.mobile_topup_status(uuid,uuid),
-      npay_private.mobile_fixture_cases(uuid,uuid[]),npay_private.mobile_beneficiaries(uuid,uuid),
+      npay_private.mobile_fixture_cases(uuid,uuid[]),npay_private.mobile_beneficiaries(uuid,uuid),npay_private.mobile_beneficiary_records(uuid,uuid),
       npay_private.mobile_save_beneficiary(uuid,uuid,uuid,integer,text,bytea,bytea),npay_private.mobile_wallet_quote(uuid,uuid,uuid,bigint),
       npay_private.mobile_transfer_customer_ready(uuid,uuid),npay_private.mobile_case_revision_data(uuid,uuid),
       npay_private.dashboard_mobile_document(uuid,bytea,uuid,text),npay_private.dashboard_mobile_profile(uuid,bytea,uuid),
@@ -102,6 +104,13 @@ export async function applyStagingWorkflows(db, registrationMigration) {
       npay_private.dashboard_kyc_with_corrections(uuid,bytea,uuid,integer,text,text,jsonb),
       npay_private.dashboard_funding(uuid,bytea,text,uuid,integer,uuid,bigint,text),
       npay_private.dashboard_allocation(uuid,bytea,uuid,uuid,text,bigint,integer) TO npay_accounts`);
+  // A later directory migration replaces the beneficiary routine installed by 026.
+  // Retarget only its database check, preserving the installed ownership and hold checks.
+  const {rows:[{definition}]}=await db.query("SELECT pg_get_functiondef('npay_private.mobile_save_beneficiary(uuid,uuid,uuid,integer,text,bytea,bytea)'::regprocedure) AS definition");
+  const localGuard="current_database()<>'npay_local' OR session_user<>'npay_accounts'";
+  const stagingGuard="current_database()<>'npay_staging' OR session_user<>'npay_accounts'";
+  if(definition.includes(localGuard))await db.query(definition.replace(localGuard,stagingGuard));
+  else if(!definition.includes(stagingGuard))throw Error('Unexpected beneficiary database guard');
   // Reuse the reviewed KYC invariants in a separately named staging routine.
   // The original real-registration command retains its local database guard.
   const start=registrationMigration.indexOf('CREATE FUNCTION npay_private.mobile_register_customer(');

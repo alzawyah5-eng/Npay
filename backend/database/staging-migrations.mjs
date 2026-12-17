@@ -124,7 +124,10 @@ export async function migrateStaging(pool) {
       SET LOCAL ROLE npay_owner;
       GRANT USAGE ON SCHEMA npay_private TO npay_accounts;
       REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA npay_private FROM npay_accounts;
-      GRANT EXECUTE ON FUNCTION npay_private.dashboard_read(uuid,text,timestamptz,uuid),
+      GRANT EXECUTE ON FUNCTION npay_private.directory_codes(uuid,text,uuid[]),
+        npay_private.mobile_recipient_matches(uuid,uuid,uuid,text,integer),
+        npay_private.dashboard_directory_names(uuid,uuid[]),
+        npay_private.dashboard_read(uuid,text,timestamptz,uuid),
         npay_private.dashboard_wallet_link(uuid,uuid),npay_private.dashboard_wallet_draft_agents(uuid),
         npay_private.dashboard_mobile_cases(uuid,uuid[]),npay_private.dashboard_fixture_cases(uuid,uuid[]),
         npay_private.dashboard_kyc_review_state(uuid,uuid[]),npay_private.dashboard_topup_evidence(uuid,uuid),

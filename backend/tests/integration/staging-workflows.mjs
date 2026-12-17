@@ -34,6 +34,7 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     nationality:'AE',idExpiry:'2035-01-01',address:'TEST ADDRESS',company:'TEST SHOP',licenseNumber:'TEST-LICENSE',
     licenseExpiry:'2035-01-01',businessAddress:'TEST ADDRESS',documents:{idFront:pdf,idBack:pdf,tradeLicense:pdf,agreement:pdf}};
   const {agent}=await request('admin/agent',201,form);
+  assert.match(agent.agentCode,/^AG-\d{6,}$/);
   await request('admin/agent',409,form);
   assert((await request('admin/agents',200)).agents.some(a=>a.id===agent.id));
   const access='admin/agent-access/'+agent.id;
@@ -71,6 +72,7 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     await request(path+'decision',201,{...proof,decision:'APPROVED',version:active.version,reason:'Reviewed staging fixture'});
     const customer=(await mobile('workspace/customers',200)).items.find(c=>c.caseId===registration.caseId);
     const beneficiary=await mobile('workspace/customers/'+customer.id+'/beneficiaries',200,{route:'BDT_BKASH',walletRef:'12025550100',version:0},randomUUID());
+    assert((await mobile('workspace/customers/'+customer.id+'/beneficiaries',200)).items.some(b=>b.id===beneficiary.id && b.customerId===customer.id));
     await request('admin/finxplor/pricing',200,{currency:'BDT',baseCurrency:'AED',expectedRevision:0,source:'MANUAL',minutes:60,rate:'30',requestId:randomUUID()});
     const quote=await mobile('agent-requests/wallet-quotes',200,{customerId:customer.id,beneficiaryId:beneficiary.id,amountMinor:'100',revision:beneficiary.version},randomUUID());
     for(const stage of ['CONSENT_SIMULATED','PAYMENT_SIMULATED','SIMULATION_COMPLETE'])
