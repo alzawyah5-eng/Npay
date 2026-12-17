@@ -322,7 +322,7 @@ export class FinxplorService {
       await db.query("SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",[String(localUnverifiedPhoneTransferAllowed())]);
       const {rows:[eligibility]}=await db.query('SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready',[agent,customer]);
       if(!eligibility.ready)throw error('Customer unavailable.',404);
-      const {rows}=await db.query('SELECT id,agent_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE agent_id=$1 AND customer_id=$2 AND option_id=$3 AND recipient_instruction IS NOT NULL ORDER BY observed_at DESC,id DESC LIMIT 100',[agent,customer,option]);
+      const {rows}=await db.query('SELECT id,agent_id,customer_id,option_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE agent_id=$1 AND customer_id=$2 AND option_id=$3 AND recipient_instruction IS NOT NULL ORDER BY observed_at DESC,id DESC LIMIT 100',[agent,customer,option]);
       if(!rows.length)return [];
       const key=await onboardingKey(db), seen=new Set<string>();
       return rows.flatMap(row=>{
@@ -330,7 +330,7 @@ export class FinxplorService {
         const identity=JSON.stringify([legalName,reference]);
         if(seen.has(identity))return [];
         seen.add(identity);
-        return [{id:row.id,legalName,maskedReference:'•••• '+reference.slice(-4)}];
+        return [{id:row.id,customerId:row.customer_id,optionId:row.option_id,legalName,maskedReference:'•••• '+reference.slice(-4)}];
       });
     });
   }

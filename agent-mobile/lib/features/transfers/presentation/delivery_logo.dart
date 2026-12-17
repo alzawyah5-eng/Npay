@@ -13,35 +13,28 @@ final _brands = {
 };
 
 Widget _providerLogo(BuildContext context, String asset, String name) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  final colors = Theme.of(context).colorScheme;
+  // The bundled artwork is centered on square white canvases. Give wide
+  // wordmarks a landscape viewport while keeping taller marks fully visible.
+  final wide = const {'gcash', 'bkash', 'sbi', 'upi'}.contains(asset);
   return Container(
-    width: 58,
-    height: 58,
-    padding: const EdgeInsets.all(5),
+    width: 68,
+    height: 48,
+    clipBehavior: Clip.antiAlias,
+    padding: const EdgeInsets.all(4),
+    alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: dark ? const Color(0xffe9f0e8) : colors.surface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: dark ? const Color(0x6695b6a1) : colors.outlineVariant,
-      ),
-      boxShadow: dark
-          ? const [
-              BoxShadow(
-                color: Color(0x26000000),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ]
-          : null,
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
     ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: AspectRatio(
+      aspectRatio: wide ? 2 : 1.3,
       child: Image.asset(
         'assets/branding/payment-providers/$asset.png',
-        width: 48,
-        height: 48,
-        fit: BoxFit.contain,
+        fit: BoxFit.cover,
         semanticLabel: name,
       ),
     ),

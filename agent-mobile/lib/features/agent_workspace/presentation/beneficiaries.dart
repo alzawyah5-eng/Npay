@@ -14,10 +14,12 @@ class BeneficiariesPage extends StatefulWidget {
     this.customer, {
     super.key,
     this.route,
+    this.customerTitle,
     this.selectForTransfer = false,
   });
   final AgentWorkspaceRepository repo;
   final String customer;
+  final String? customerTitle;
   final bool selectForTransfer;
   final String? route;
   @override
@@ -31,6 +33,15 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
   String get path =>
       'mobile/workspace/customers/${widget.customer}/beneficiaries';
   late Future<dynamic> data = widget.repo.api.request(path);
+
+  @override
+  void didUpdateWidget(BeneficiariesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customer != widget.customer ||
+        oldWidget.repo != widget.repo) {
+      data = widget.repo.api.request(path);
+    }
+  }
 
   void reload() {
     final request = widget.repo.api.request(path);
@@ -52,7 +63,7 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
         ),
       ),
     );
-    if (saved != null && mounted) {
+    if (saved != null && mounted && saved['customerId'] == widget.customer) {
       if (widget.selectForTransfer) {
         Navigator.pop(context, saved);
         return;
@@ -67,6 +78,10 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (widget.customerTitle != null) ...[
+          Text(widget.customerTitle!),
+          const SizedBox(height: 12),
+        ],
         if (widget.route != null) ...[
           BeneficiaryRouteHeader(
             name: widget.route == 'PHP_GCASH' ? 'GCash' : 'bKash',
@@ -103,11 +118,11 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
                 action: reload,
               );
             }
-            final rows = List<WorkspaceRow>.from(s.data['items'])
-                .where(
-                  (row) => widget.route == null || row['route'] == widget.route,
-                )
-                .toList();
+            final rows = ownedBeneficiaries(
+              s.data,
+              widget.customer,
+              route: widget.route,
+            );
             if (rows.isEmpty) {
               return Text(
                 tr(
@@ -125,8 +140,10 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
                     title: r['route'] == 'BDT_BKASH'
                         ? 'Bangladesh · bKash'
                         : 'Philippines · GCash',
-                    subtitle:
-                        '•••• ${idSuffix(r['id'].toString())} · ${tr(c, 'Revision', 'الإصدار')} ${r['version']}',
+                    subtitle: r['legalName'] != null
+                        ? "${r['legalName']} · ${r['maskedWallet']}"
+                        : r['maskedWallet']?.toString() ??
+                              '•••• ${idSuffix(r['id'].toString())} · ${tr(c, 'Revision', 'الإصدار')} ${r['version']}',
                     action: widget.selectForTransfer
                         ? () => Navigator.pop(c, r)
                         : r['editable'] == true
@@ -205,8 +222,15 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
         'purpose': purpose.text.trim(),
         'version': widget.row?['version'] ?? 0,
       }, id);
+      if (widget.path !=
+          "mobile/workspace/customers/${result['customerId']}/beneficiaries") {
+        throw const FormatException(
+          'Recipient ownership could not be verified.',
+        );
+      }
       if (mounted) {
         Navigator.pop(context, <String, dynamic>{
+          'customerId': result['customerId'],
           'id': result['id'],
           'version': result['version'],
           'route': route,

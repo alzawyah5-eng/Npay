@@ -97,12 +97,16 @@ void main() {
                 isIn([id, 'second-branch']),
               );
               result = {
+                'customerId': 'customer-id',
+                'optionId': request.url.queryParameters['optionId'],
                 'items': [
                   if (useSaved &&
                       request.url.queryParameters['optionId'] ==
                           'second-branch')
                     {
                       'id': 'saved-id',
+                      'customerId': 'customer-id',
+                      'optionId': 'second-branch',
                       'legalName': 'Saved beneficiary',
                       'maskedReference': '****1234',
                     },

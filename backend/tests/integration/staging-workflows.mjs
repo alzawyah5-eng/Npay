@@ -1,5 +1,30 @@
 import assert from 'node:assert/strict';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {totp} from '../../packages/security/index.mjs';
+
+async function checkAgentMfa(request,mobile,email,password) {
+  const security='agent-access/';
+  const setup=async()=>new URL((await mobile(security+'enrollment',200,{password})).otpauthUri).searchParams.get('secret');
+  const secret=await setup();
+  const bits=[...secret].map(c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('');
+  const key=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2))).toString('hex');
+  const enrollmentCode=totp(key,Date.now()-30000);
+  await mobile(security+'confirm',200,{code:enrollmentCode});
+  await request('mobile/login',401,{email,password});
+  const second=await request('mobile/login',200,{email,password,code:totp(key),refreshSession:true});
+  const fresh=totp(key,Date.now()+30000);
+  await mobile(security+'disable',403,{password:'wrong',code:fresh});
+  await mobile(security+'disable',401,{password,code:enrollmentCode});
+  assert.equal((await mobile(security+'security',200)).enrolled,true);
+  await mobile(security+'disable',200,{password,code:fresh});
+  assert.equal((await mobile(security+'security',200)).enrolled,false);
+  await request('mobile/refresh',401,{refreshToken:second.refreshToken});
+  await mobile(security+'confirm',409,{code:fresh});
+  const signed=await request('mobile/login',200,{email,password});
+  await request('mobile/logout',200,{},signed.token);
+  assert.notEqual(await setup(),secret);
+  console.log('PASS: agent MFA enrollment, required code at login, disable reauthentication, session revocation, password-only login and new enrollment secret');
+}
 
 // The caller supplies an authenticated HTTPS client and a named test admin.
 export async function exerciseWorkflows(request,adminPassword,operators) {
@@ -24,6 +49,7 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
   await request('mobile/refresh',401,{refreshToken:session.refreshToken});
   const token=rotated.token;
   const mobile=(route,status,body,key)=>request('mobile/'+route,status,body,token,key);
+  await checkAgentMfa(request,mobile,email,nextPassword);
   assert.equal((await mobile('workspace/home',200)).wallet.status,'ACTIVE');
   await mobile('workspace/language',200,{language:'en'});
   const ref=randomUUID();

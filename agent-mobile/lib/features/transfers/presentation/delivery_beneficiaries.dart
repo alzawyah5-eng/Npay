@@ -1,3 +1,4 @@
+import '../../agent_workspace/data/agent_workspace_repository.dart';
 import '../../../shared/npay_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,7 +124,7 @@ class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
                 ),
                 const SectionHeading('Saved beneficiaries'),
                 _SavedBeneficiaries(
-                  key: ValueKey(option.id),
+                  key: ValueKey((widget.customerId, option.id)),
                   customerId: widget.customerId,
                   option: option,
                 ),
@@ -164,8 +165,15 @@ class _SavedBeneficiariesState extends State<_SavedBeneficiaries> {
           action: () => setState(() => results = load()),
         );
       }
-      if (!snapshot.hasData) return const NpayLoader();
-      final rows = snapshot.data['items'] as List;
+      if (snapshot.connectionState != ConnectionState.done ||
+          !snapshot.hasData) {
+        return const NpayLoader();
+      }
+      final rows = ownedBeneficiaries(
+        snapshot.data,
+        widget.customerId,
+        optionId: widget.option.id,
+      );
       if (rows.isEmpty) {
         return const RecordPanel(
           art: NpayArt.beneficiary,

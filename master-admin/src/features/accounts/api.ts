@@ -1,6 +1,7 @@
 export type Account = {
   id: string;
   name: string;
+  agentCode?: string;
   email: string;
   role: "admin" | "agent";
 };

@@ -11,7 +11,7 @@ const writes = [
   /^\/v1\/admin\/workspace\/wallets\/[a-f0-9-]{36}\/allocations\/[a-f0-9-]{36}$/,
   /^\/v1\/mobile\/(login|logout|refresh|top-ups|workspace\/language|workspace\/staging-customer)$/,
   /^\/v1\/mobile\/top-ups\/[a-f0-9-]{36}\/receipt$/,
-  /^\/v1\/mobile\/agent-access\/(enrollment|confirm|request-recovery|redeem)$/,
+  /^\/v1\/mobile\/agent-access\/(enrollment|confirm|disable|request-recovery|redeem)$/,
   /^\/v1\/mobile\/agent-requests\/(support|drafts|quote-review|wallet-quotes|wallet-quotes\/[a-f0-9-]{36}\/steps)$/,
   /^\/v1\/mobile\/finxplor\/(estimates|drafts|delivery-requests)$/,
   /^\/v1\/mobile\/finxplor\/simulation-quotes(?:\/[a-f0-9-]{36}\/steps)?$/,

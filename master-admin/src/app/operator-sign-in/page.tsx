@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { LanguageProvider, useLanguage } from "../../features/workspace/language";
 import Image from "next/image";
+import Link from "next/link";
 
 const staging = process.env.NEXT_PUBLIC_NPAY_STAGING === "true";
 const origin = staging ? "http://localhost:4111" : "http://localhost:4110";
@@ -53,7 +54,7 @@ function OperatorSignIn() {
       <p>{t("Run this command in PowerShell from the Npay folder on this computer. Keep the window open, then retry.", "شغّل هذا الأمر في PowerShell من مجلد Npay على هذا الجهاز. اترك النافذة مفتوحة ثم أعد المحاولة.")}</p>
       <pre dir="ltr">{command}</pre>
       <button type="button" onClick={() => { setState("checking"); setAttempt(n => n + 1); }}>{t("Retry connection", "إعادة محاولة الاتصال")}</button>
-      {state === "unreachable" && <p>{t("If the service is already running, open it directly.", "إذا كانت الخدمة تعمل بالفعل، فافتحها مباشرةً.")} <a href={origin} rel="noreferrer">{origin}</a></p>}
+      {state === "unreachable" && <p>{t("If the service is already running, open it directly.", "إذا كانت الخدمة تعمل بالفعل، فافتحها مباشرةً.")} <Link prefetch={false} href={origin} rel="noreferrer">{origin}</Link></p>}
     </>}
   </article></main>;
 }

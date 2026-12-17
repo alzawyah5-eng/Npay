@@ -54,7 +54,7 @@ export function seal(key,bytes,context){
   return Buffer.concat([iv,cipher.getAuthTag(),data]);
 }
 
-export const insertAgent = "WITH account AS (INSERT INTO npay_app.accounts(id,name,email,password_hash,role) VALUES ($1,$2,$3,$4,'agent') ON CONFLICT (email) DO NOTHING RETURNING id,name,email,role), "+
+export const insertAgent = "WITH account AS (INSERT INTO npay_app.accounts(id,name,email,password_hash,role) VALUES ($1,$2,$3,$4,'agent') ON CONFLICT (email) DO NOTHING RETURNING id,name,email,role,agent_code AS \"agentCode\"), "+
     "profile AS (INSERT INTO npay_app.agent_onboarding(account_id,created_by,profile_ciphertext,key_id) SELECT id,$5,$6,$7 FROM account RETURNING account_id), "+
     "docs AS (INSERT INTO npay_app.agent_documents(account_id,kind,mime_type,ciphertext) SELECT p.account_id,d.* FROM profile p CROSS JOIN unnest($8::text[],$9::text[],$10::bytea[]) d) SELECT * FROM account";
 

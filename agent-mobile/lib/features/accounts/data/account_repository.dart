@@ -1,10 +1,11 @@
 import '../../../core/api.dart';
 
 class Account {
-  const Account(this.name, this.email, this.role);
+  const Account(this.name, this.email, this.role, [this.agentCode]);
+  final String? agentCode;
   final String name, email, role;
   factory Account.fromJson(Map data) =>
-      Account(data['name'], data['email'], data['role']);
+      Account(data['name'], data['email'], data['role'], data['agentCode']);
 }
 
 class AccountRepository {

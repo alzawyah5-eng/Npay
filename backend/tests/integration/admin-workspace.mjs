@@ -159,8 +159,9 @@ SELECT 'KYC_DOC:'||'front'||':'||encode(ciphertext,'hex')||':'||encode(digest,'h
 SELECT 'KYC_DOC:'||'back'||':'||encode(ciphertext,'hex')||':'||encode(digest,'hex')||':'||account_id||':'||request_id
  FROM npay_private.dashboard_mobile_document(${ad},${proof('reviewer')},${id('kyc')},'back');
 SELECT 'KYC_PROFILE:'||encode(p.profile_ciphertext,'hex')||':'||m.account_id||':'||m.request_id
- FROM npay_private.dashboard_mobile_profile(${ad},${proof('reviewer')},${id('kyc')}) m
- JOIN npay_app.mobile_case_profiles p USING(account_id,request_id);
+ FROM unnest(ARRAY[${id('kyc')}]::uuid[]) x(id)
+ CROSS JOIN LATERAL npay_private.dashboard_mobile_profile(${ad},${proof('reviewer')},x.id) m
+ JOIN npay_app.mobile_case_profiles p ON p.account_id=m.account_id AND p.request_id=m.request_id AND p.case_id=x.id;
 SELECT npay_private.dashboard_mobile_review_evidence(${ad},${proof('reviewer')},${id('kyc')},true,true,true,true,true,true,'Synthetic mobile KYC review');
 SELECT ${checklistCall(firstChecklistKey,{profile_name:'REVIEW'})};
 SELECT ${checklistCall(firstChecklistKey,{profile_name:'REVIEW'})};

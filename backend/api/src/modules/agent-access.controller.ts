@@ -47,7 +47,7 @@ export async function verifyAgentFactor(
   id: string,
   key: Buffer,
   code: unknown,
-  enroll = false,
+  action: "verify" | "enroll" | "disable" = "verify",
 ) {
   const {
     rows: [a],
@@ -55,7 +55,10 @@ export async function verifyAgentFactor(
     "SELECT *,expires_at>now() AS current FROM npay_app.agent_authenticator WHERE account_id=$1 FOR UPDATE",
     [id],
   );
-  if (!enroll && !a?.enabled) return;
+  const enroll = action === "enroll";
+  if (action === "verify" && !a?.enabled) return;
+  if (action === "disable" && !a?.enabled)
+    throw bad("Authenticator is already off.", 409);
   if (enroll && (!a || a.enabled || !a.current))
     throw bad("Start authenticator setup again.", 409);
   if (typeof code !== "string" || !/^\d{6}$/.test(code))
@@ -73,6 +76,14 @@ export async function verifyAgentFactor(
     );
     if (found == null)
       throw bad("Use a fresh authenticator code.", enroll ? 400 : 401);
+    if (action === "disable") {
+      // Invalidate the setup and discard the old secret with the existing column grants.
+      await db.query(
+        "UPDATE npay_app.agent_authenticator SET enabled=false,secret_ciphertext=''::bytea,expires_at='-infinity',last_counter=-1 WHERE account_id=$1",
+        [id],
+      );
+      return;
+    }
     await db.query(
       "UPDATE npay_app.agent_authenticator SET last_counter=$2,enabled=true WHERE account_id=$1",
       [id, found],
@@ -90,6 +101,27 @@ function newPassword(p: unknown): string {
 @Controller("v1/mobile/agent-access")
 export class AgentAccessController {
   constructor(@Inject("NPAY_ACCOUNT_POOL") private readonly db: Pool) {}
+  private async confirmCurrentPassword(db: PoolClient, id: string, password: unknown) {
+    const {rows: [account]} = await db.query(
+      process.env.NPAY_ENV === "staging" ? "SELECT password_hash FROM npay_app.lock_staging_agent($1,NULL)" : "SELECT password_hash FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
+      [id],
+    );
+    if (!account || !(await matchesPassword(password, account.password_hash)))
+      throw bad("Current password is incorrect.", 403);
+  }
+  private async revokeOtherSessions(db: PoolClient, id: string, req: Request) {
+    const tokenDigest = digest(req.get("Authorization")!.slice(7));
+    // Keep this session stable through commit, including when a refresh races the change.
+    const current = await db.query(
+      "SELECT token_digest FROM npay_app.sessions WHERE account_id=$1 AND token_digest=$2 AND channel='mobile' AND expires_at>clock_timestamp() FOR UPDATE",
+      [id, tokenDigest],
+    );
+    if (!current.rowCount) throw bad("Sign in again.", 401);
+    await db.query(
+      "DELETE FROM npay_app.sessions WHERE account_id=$1 AND token_digest<>$2 AND channel='mobile'",
+      [id, tokenDigest],
+    );
+  }
   @Get("security") async security(@Req() req: Request) {
     const a = await authenticatedAccount(this.db, req, "agent");
     const {
@@ -105,14 +137,7 @@ export class AgentAccessController {
     const a = await authenticatedAccount(this.db, req, "agent"),
       key = await onboardingKey(this.db);
     return transaction(this.db, async (db) => {
-      const {
-        rows: [account],
-      } = await db.query(
-        process.env.NPAY_ENV === "staging" ? "SELECT password_hash FROM npay_app.lock_staging_agent($1,NULL)" : "SELECT password_hash FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
-        [a.id],
-      );
-      if (!(await matchesPassword(req.body?.password, account.password_hash)))
-        throw bad("Current password is incorrect.", 403);
+      await this.confirmCurrentPassword(db, a.id, req.body?.password);
       const secret = randomBytes(20);
       try {
         const set = await db.query(
@@ -131,19 +156,25 @@ export class AgentAccessController {
   @Post("confirm") @HttpCode(200) async confirm(@Req() req: Request) {
     const a = await authenticatedAccount(this.db, req, "agent"),
       key = await onboardingKey(this.db);
-    const token = req.get("Authorization")!.slice(7);
     await transaction(this.db, async (db) => {
       await db.query(
         process.env.NPAY_ENV === "staging" ? "SELECT id FROM npay_app.lock_staging_agent($1,NULL)" : "SELECT id FROM npay_app.accounts WHERE id=$1 FOR UPDATE",
         [a.id],
       );
-      await verifyAgentFactor(db, a.id, key, req.body?.code, true);
-      await db.query(
-        "DELETE FROM npay_app.sessions WHERE account_id=$1 AND token_digest<>$2 AND channel='mobile'",
-        [a.id, digest(token)],
-      );
+      await verifyAgentFactor(db, a.id, key, req.body?.code, "enroll");
+      await this.revokeOtherSessions(db, a.id, req);
     });
     return { enrolled: true };
+  }
+  @Post("disable") @HttpCode(200) async disable(@Req() req: Request) {
+    const a = await authenticatedAccount(this.db, req, "agent");
+    const key = await onboardingKey(this.db);
+    return transaction(this.db, async (db) => {
+      await this.confirmCurrentPassword(db, a.id, req.body?.password);
+      await verifyAgentFactor(db, a.id, key, req.body?.code, "disable");
+      await this.revokeOtherSessions(db, a.id, req);
+      return { enrolled: false };
+    });
   }
   @Post("request-recovery") @HttpCode(200) async requestRecovery(
     @Req() req: Request,

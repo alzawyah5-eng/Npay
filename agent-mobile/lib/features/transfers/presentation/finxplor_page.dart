@@ -95,20 +95,21 @@ class _FinxplorPageState extends State<FinxplorPage> {
   }
 
   Future<void> chooseBeneficiary(FinxplorCubit cubit) async {
+    final owner = customer!['id'] as String;
     final picked = await Navigator.push<DeliveryBeneficiary>(
       context,
       MaterialPageRoute(
         builder: (_) => BlocProvider.value(
           value: cubit,
           child: DeliveryBeneficiaries(
-            customerId: customer!['id'] as String,
+            customerId: owner,
             initialOptionId: widget.initialOptionId,
             selectedOptionId: selected,
           ),
         ),
       ),
     );
-    if (!mounted || picked == null) return;
+    if (!mounted || picked == null || customer?['id'] != owner) return;
     setState(() {
       beneficiary = picked;
       purpose.clear();
@@ -136,7 +137,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
                       row['transferPhoneVerificationRequired'] == false);
               return RecordPanel(
                 art: NpayArt.customer,
-                title: 'UIN ending ${row['uinSuffix']}',
+                title: customerLabel(row),
                 subtitle: row['status'] == 'APPROVED' && !eligible
                     ? 'Transfer requirements pending'
                     : titleCase(row['status'] ?? 'Pending'),
@@ -163,7 +164,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
           appBar: AppBar(title: const Text('Customer')),
           body: FormBody(
             children: [
-              Text('UIN ending ${customer!['uinSuffix']}'),
+              Text(customerLabel(customer!)),
               RecordPanel(
                 art: NpayArt.report,
                 title: 'Transaction history',
@@ -206,7 +207,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
             ? DeliverySimulationPage(
                 repo: cubit.repo,
                 initial: state.draft!,
-                customerLabel: 'UIN ending ${customer!['uinSuffix']}',
+                customerLabel: customerLabel(customer!),
                 beneficiaryName:
                     '${beneficiary!.name} · ${beneficiary!.maskedReference}',
                 purpose: purpose.text,

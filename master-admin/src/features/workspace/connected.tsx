@@ -158,15 +158,16 @@ export function ConnectedSection({
               label="Agent directory"
               empty={t("No agent added yet", "لم تتم إضافة وكيل بعد")}
               headers={[
+                t("Agent ID", "رقم الوكيل"),
                 t("Full name", "الاسم الكامل"),
                 t("Email address", "البريد الإلكتروني"),
                 t("Role", "الدور"),
               ]}
               rows={data.agents.map((agent) => ({
                 key: agent.id,
-                match: agent.name + " " + agent.email,
+                match: (agent.agentCode ?? "") + " " + agent.name + " " + agent.email,
                 open: () => show(agent),
-                cells: [agent.name, agent.email, t("Agent", "وكيل")],
+                cells: [agent.agentCode ?? "—", agent.name, agent.email, t("Agent", "وكيل")],
               }))}
             />
           ) : (

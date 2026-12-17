@@ -2,6 +2,36 @@ import '../../../core/api.dart';
 
 typedef WorkspaceRow = Map<String, dynamic>;
 
+String customerLabel(WorkspaceRow row) {
+  final code = row['customerCode'] ?? "UIN ending ${row['uinSuffix'] ?? '—'}";
+  final name = row['displayName'];
+  return name is String && name.trim().isNotEmpty ? '$code · $name' : code;
+}
+
+List<WorkspaceRow> ownedBeneficiaries(
+  dynamic response,
+  String owner, {
+  String? route,
+  String? optionId,
+}) {
+  if (owner.isEmpty ||
+      response is! Map ||
+      response['customerId'] != owner ||
+      (optionId != null && response['optionId'] != optionId) ||
+      response['items'] is! List) {
+    return const [];
+  }
+  return (response['items'] as List)
+      .whereType<WorkspaceRow>()
+      .where(
+        (row) =>
+            row['customerId'] == owner &&
+            (route == null || row['route'] == route) &&
+            (optionId == null || row['optionId'] == optionId),
+      )
+      .toList();
+}
+
 class WorkspacePage {
   final List<WorkspaceRow> items;
   final Map? next;

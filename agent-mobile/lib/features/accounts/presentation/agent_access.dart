@@ -28,7 +28,8 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
       code = TextEditingController();
   String? message, enrollmentUri, error;
   bool busy = false, recoverWithCode = false, done = false, needsCode = false;
-  late final Future<dynamic>? security = widget.mode == 'security'
+  bool disabling = false;
+  late Future<dynamic>? security = widget.mode == 'security'
       ? widget.api.request('mobile/agent-access/security')
       : null;
   @override
@@ -39,6 +40,28 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
     super.dispose();
   }
 
+  void finishMfaChange(bool enabled) {
+    if (!mounted) return;
+    setState(() {
+      pass.clear();
+      code.clear();
+      enrollmentUri = null;
+      disabling = false;
+      message = enabled
+          ? tr(
+              context,
+              'Authenticator enabled. Use a fresh code at your next sign-in.',
+              'تم تفعيل المصادقة. استخدم رمزاً جديداً عند تسجيل الدخول التالي.',
+            )
+          : tr(
+              context,
+              'Authenticator disabled. You can now sign in with your password.',
+              'تم إيقاف المصادقة. يمكنك الآن تسجيل الدخول بكلمة المرور.',
+            );
+      security = widget.api.request('mobile/agent-access/security');
+    });
+  }
+
   Future<void> submit() async {
     if (busy) return;
     setState(() {
@@ -47,7 +70,28 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
     });
     try {
       if (widget.mode == 'security') {
-        if (enrollmentUri == null) {
+        if (disabling) {
+          if (pass.text.isEmpty ||
+              !RegExp(r'^\d{6}$').hasMatch(code.text.trim())) {
+            throw StateError(
+              tr(
+                context,
+                'Enter your current password and a six-digit code.',
+                'أدخل كلمة المرور الحالية والرمز المكوّن من ستة أرقام.',
+              ),
+            );
+          }
+          final result = await widget.api.request(
+            'mobile/agent-access/disable',
+            {'password': pass.text, 'code': code.text.trim()},
+          );
+          if (result is! Map || result['enrolled'] != false) {
+            throw StateError(
+              'Could not confirm that the authenticator was disabled.',
+            );
+          }
+          finishMfaChange(false);
+        } else if (enrollmentUri == null) {
           final r = await widget.api.request('mobile/agent-access/enrollment', {
             'password': pass.text,
           });
@@ -84,17 +128,16 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
             });
           }
         } else {
-          await widget.api.request('mobile/agent-access/confirm', {
-            'code': code.text.trim(),
-          });
-          if (mounted) {
-            setState(() {
-              enrollmentUri = null;
-              done = true;
-              message =
-                  'Authenticator enabled. Use a fresh code at your next sign-in.';
-            });
+          final result = await widget.api.request(
+            'mobile/agent-access/confirm',
+            {'code': code.text.trim()},
+          );
+          if (result is! Map || result['enrolled'] != true) {
+            throw StateError(
+              'Could not confirm that the authenticator was enabled.',
+            );
           }
+          finishMfaChange(true);
         }
       } else if (widget.mode == 'recovery' && !recoverWithCode) {
         if (!RegExp(
@@ -237,8 +280,29 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
               FutureBuilder(
                 future: security,
                 builder: (c, s) {
-                  if (s.hasError) return Text(errorText(s.error!));
-                  if (!s.hasData) return const NpayLoader();
+                  if (s.connectionState != ConnectionState.done)
+                    return const NpayLoader();
+                  if (s.hasError ||
+                      s.data is! Map ||
+                      s.data['enrolled'] is! bool) {
+                    return Column(
+                      children: [
+                        Text(
+                          s.hasError
+                              ? errorText(s.error!)
+                              : 'Could not read authenticator status.',
+                        ),
+                        TextButton(
+                          onPressed: () => setState(
+                            () => security = widget.api.request(
+                              'mobile/agent-access/security',
+                            ),
+                          ),
+                          child: Text(tr(c, 'Retry', 'إعادة المحاولة')),
+                        ),
+                      ],
+                    );
+                  }
                   final enrolled = s.data['enrolled'] == true;
                   final colors = Theme.of(c).colorScheme;
                   return Column(
@@ -307,7 +371,89 @@ class _AgentAccessPageState extends State<AgentAccessPage> {
                           ),
                         ),
                       ),
-                      if (!enrolled) ...[
+                      if (enrolled) ...[
+                        const SizedBox(height: 12),
+                        if (!disabling)
+                          OutlinedButton(
+                            onPressed: busy
+                                ? null
+                                : () => setState(() {
+                                    disabling = true;
+                                    message = error = null;
+                                  }),
+                            child: Text(
+                              tr(c, 'Turn off MFA', 'إيقاف المصادقة الثنائية'),
+                            ),
+                          )
+                        else
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    tr(
+                                      c,
+                                      'Turn off two-step verification?',
+                                      'هل تريد إيقاف التحقق بخطوتين؟',
+                                    ),
+                                    style: Theme.of(c).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    tr(
+                                      c,
+                                      'Future sign-ins will use your password only. Other devices will be signed out.',
+                                      'ستستخدم كلمة المرور فقط عند تسجيل الدخول لاحقاً. سيتم تسجيل الخروج من الأجهزة الأخرى.',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  field(
+                                    pass,
+                                    tr(
+                                      c,
+                                      'Current password',
+                                      'كلمة المرور الحالية',
+                                    ),
+                                    hide: true,
+                                  ),
+                                  field(
+                                    code,
+                                    tr(
+                                      c,
+                                      'Six-digit authenticator code',
+                                      'رمز المصادقة المكوّن من ستة أرقام',
+                                    ),
+                                    keyboard: TextInputType.number,
+                                    max: 6,
+                                  ),
+                                  FilledButton(
+                                    onPressed: busy ? null : submit,
+                                    child: Text(
+                                      tr(
+                                        c,
+                                        'Confirm and turn off MFA',
+                                        'تأكيد إيقاف المصادقة الثنائية',
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: busy
+                                        ? null
+                                        : () => setState(() {
+                                            disabling = false;
+                                            error = null;
+                                            pass.clear();
+                                            code.clear();
+                                          }),
+                                    child: Text(tr(c, 'Cancel', 'إلغاء')),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ] else ...[
                         const SizedBox(height: 12),
                         if (enrollmentUri == null)
                           Card(

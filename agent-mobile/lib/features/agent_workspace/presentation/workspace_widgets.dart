@@ -264,8 +264,13 @@ class _RecordListState extends State<RecordList> {
                 prefixIcon: const Icon(Icons.search),
                 hintText: tr(
                   context,
-                  widget.searchHint ?? 'Search loaded records',
-                  'بحث في السجلات المحملة',
+                  widget.searchHint ??
+                      (widget.section == 'customers'
+                          ? 'Customer ID or name'
+                          : 'Search loaded records'),
+                  widget.section == 'customers'
+                      ? 'رقم العميل أو اسمه'
+                      : 'بحث في السجلات المحملة',
                 ),
               ),
               onChanged: (s) => setState(() => query = s.trim()),

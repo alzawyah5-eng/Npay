@@ -341,5 +341,33 @@
     "sha256": "ac43136358fc87c549b861a886bb58a29b990df04426d9f756f27537b52ff6ef",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 53,
+    "filename": "053_customer_directory.sql",
+    "sha256": "70225e27f8c09df69a53d2c9f10678d9cdef57cc16b75b78cb2c2fd093fa865e",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 54,
+    "filename": "054_beneficiary_projection.sql",
+    "sha256": "52e6675ab6d3ccecb7d99096e85f48e0ef1ff7e6d8fab27c49ef0d26a387aec2",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 55,
+    "filename": "055_operational_customer_serials.sql",
+    "sha256": "d46173209db0b54a3c31e6f28cd22cdd2731e828897ec3da0de8da0774cd361f",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 56,
+    "filename": "056_dashboard_directory_names.sql",
+    "sha256": "710fba3df882fec92fdf235eaae2d405223e4af96511706d3eda8e2b1e08326e",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

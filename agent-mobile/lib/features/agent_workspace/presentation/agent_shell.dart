@@ -364,9 +364,7 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                                     foregroundColor: Theme.of(
                                       c,
                                     ).colorScheme.primary,
-                                    child: const NpayIcon(
-                                      NpayArt.filter,
-                                    ),
+                                    child: const NpayIcon(NpayArt.filter),
                                   ),
                                   title: Text(t('Filters', 'عوامل التصفية')),
                                   subtitle: Text(
@@ -455,10 +453,8 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
           child: const NpayIcon(NpayArt.customer),
         ),
         title: Text(
-          r['displayName'] is String && (r['displayName'] as String).isNotEmpty
-              ? r['displayName'] as String
-              : 'UIN ending ${r['uinSuffix'] ?? '—'}',
-          maxLines: 1,
+          customerLabel(r),
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(titleCase(r['status'] ?? 'DRAFT')),
@@ -1148,9 +1144,7 @@ class _ProfileState extends State<_Profile> {
         _item(
           title: tr(c, policy.en, policy.ar),
           icon: NpayIcon(
-            policy == AccountPolicy.privacy
-                ? NpayArt.privacy
-                : NpayArt.terms,
+            policy == AccountPolicy.privacy ? NpayArt.privacy : NpayArt.terms,
             size: 26,
           ),
           onTap: () => Navigator.pushNamed(c, policy.path),
@@ -1186,12 +1180,11 @@ class _ProfileState extends State<_Profile> {
                   child: _CompactProfileItem(
                     title: widget.account.name,
                     subtitle: widget.account.email,
-                    icon: const NpayIcon(
-                      NpayArt.accountDetails,
-                      size: 26,
-                    ),
+                    icon: const NpayIcon(NpayArt.accountDetails, size: 26),
                     onTap: () => details(c, accountDetails, {
                       'Name': widget.account.name,
+                      if (widget.account.agentCode != null)
+                        'Agent ID': widget.account.agentCode!,
                       'Email': widget.account.email,
                       'Role': titleCase(widget.account.role),
                     }),

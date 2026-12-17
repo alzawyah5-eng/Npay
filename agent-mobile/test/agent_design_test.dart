@@ -129,12 +129,19 @@ void main() {
           }
           if (request.url.path.endsWith('/beneficiaries')) {
             if (request.method == 'GET') {
-              return http.Response('{"items":[]}', 200);
+              return http.Response(
+                '{"customerId":"registered-customer","items":[]}',
+                200,
+              );
             }
             expect(request.method, 'POST');
             expect(jsonDecode(request.body)['purpose'], 'Family support');
             return http.Response(
-              jsonEncode({'id': 'bd-beneficiary', 'version': 1}),
+              jsonEncode({
+                'customerId': 'registered-customer',
+                'id': 'bd-beneficiary',
+                'version': 1,
+              }),
               200,
             );
           }
@@ -362,9 +369,11 @@ void main() {
           final beneficiaryList = path.endsWith('/beneficiaries');
           return http.Response(
             jsonEncode({
+              if (beneficiaryList) 'customerId': 'fixture',
               'items': [
                 if (beneficiaryList)
                   {
+                    'customerId': 'fixture',
                     'id': recipient,
                     'route': 'PHP_GCASH',
                     'version': 4,
@@ -477,7 +486,10 @@ void main() {
           'purpose': 'Family support',
         });
         saved++;
-        return http.Response('{"id":"fixture-beneficiary","version":1}', 200);
+        return http.Response(
+          '{"customerId":"fixture","id":"fixture-beneficiary","version":1}',
+          200,
+        );
       }),
     );
     addTearDown(api.close);
@@ -549,8 +561,10 @@ void main() {
         );
         return http.Response(
           jsonEncode({
+            'customerId': 'customer-ref',
             'items': [
               {
+                'customerId': 'customer-ref',
                 'id': 'beneficiary-ref',
                 'route': 'BDT_BKASH',
                 'version': 1,

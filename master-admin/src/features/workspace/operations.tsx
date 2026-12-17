@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { adminRequest } from "../accounts/api";
 import { Badge, DataList, Grid, Icon, Modal, type TableRow } from "./ui";
 import { amount, fromDecimal, tone } from "./model";
@@ -48,8 +49,12 @@ type Customer = {
   id: string;
   agent: string;
   uinSuffix: string;
+  customerCode?: string;
+  agentCode?: string;
+  agentName?: string;
   hasConsent: boolean;
   phoneVerified: boolean;
+  displayName?: string;
   caseId: string | null;
   status: string | null;
 };
@@ -57,6 +62,9 @@ type Case = {
   id: string;
   agent: string;
   uinSuffix: string;
+  customerCode?: string;
+  agentCode?: string;
+  agentName?: string;
   status: string;
   version: number;
   validUntil: string;
@@ -79,7 +87,7 @@ export type Page = {
   items: Item[];
   nextCursor: string | null;
   treasuryMinor?: string | null;
-  mobileAgents?: { id: string; name: string; walletAgentId: string | null }[];
+  mobileAgents?: { agentCode?: string; id: string; name: string; walletAgentId: string | null }[];
   branches?: { id: string; name: string }[];
   recoveryRequests?: RecoveryRow[];
 };
@@ -230,7 +238,7 @@ export function OperationalWorkspace({
         t("Status", "الحالة"),
         t("Actions", "الإجراءات"),
       ];
-      const agentNames = new Map(agents.map((agent) => [agent.id, agent.name]));
+      const agentNames = new Map(agents.map((agent) => [agent.id, [agent.agentCode,agent.name].filter(Boolean).join(" · ")]));
       rows = (page.items as Wallet[]).map((r) => {
         const label = (r.accountId && agentNames.get(r.accountId)) || r.code;
         return {
@@ -290,7 +298,8 @@ export function OperationalWorkspace({
       }));
     } else {
       headers = [
-        t("Customer reference", "مرجع العميل"),
+        t("Customer ID", "رقم العميل"),
+        ...(section==="customers"?[t("Customer name","اسم العميل")]:[]),
         t("Agent", "الوكيل"),
         t("KYC status", "حالة الهوية"),
         section === "kyc"
@@ -299,14 +308,15 @@ export function OperationalWorkspace({
       ];
       rows = (page.items as (Customer | Case)[]).map((r) => ({
         key: r.id,
-        match: r.uinSuffix + " " + r.agent + " " + r.id,
+        match: [r.uinSuffix,r.agent,r.id,r.customerCode,r.agentCode,r.agentName,"displayName" in r ? r.displayName : ""].join(" "),
         status: r.status ?? undefined,
         open: () => open(r.id),
         cells: [
           <span key="customer" className="icon-label">
-            <Icon name="customer" />{"•••• " + r.uinSuffix}
+            <Icon name="customer" />{r.customerCode} · {"•••• " + r.uinSuffix}
           </span>,
-          r.agent,
+          ...(section==="customers"?["displayName" in r && r.displayName ? r.displayName : "—"]:[]),
+          r.agentName ? [r.agentCode,r.agentName].filter(Boolean).join(" · ") : r.agent,
           r.status ? state(r.status) : t("No case", "لا يوجد ملف"),
           "validUntil" in r ? r.validUntil : yes(r.phoneVerified),
         ],
@@ -476,9 +486,10 @@ export function OperationalWorkspace({
             items={[
               [
                 t("Customer reference", "مرجع العميل"),
-                "•••• " + customer.uinSuffix,
+                [customer.customerCode,"•••• " + customer.uinSuffix].filter(Boolean).join(" · "),
               ],
-              [t("Assigned agent", "الوكيل"), customer.agent],
+              [t("Customer name","اسم العميل"), customer.displayName ?? "—"],
+              [t("Assigned agent", "الوكيل"), customer.agentName ? [customer.agentCode,customer.agentName].filter(Boolean).join(" · ") : customer.agent],
               [
                 t("Consent recorded", "الموافقة مسجلة"),
                 yes(customer.hasConsent),
@@ -531,11 +542,11 @@ function OperatorField({ role, inputRef }: { role: string; inputRef?: RefObject<
         required
         maxLength={512}
       />
-      <a href="/operator-sign-in" target="_blank" rel="noreferrer">
+      <Link prefetch={false} href="/operator-sign-in" target="_blank" rel="noreferrer">
         {role === "compliance"
           ? t("Sign in as a named compliance member", "تسجيل الدخول كعضو امتثال")
           : t("Sign in as a named ledger member", "تسجيل الدخول كعضو في السجل المالي")}
-      </a>
+      </Link>
     </label>
   );
 }
@@ -711,7 +722,7 @@ function CaseReview({
       <DataList
         items={[
           [t("Case reference", "مرجع الملف"), r.id],
-          [t("Customer", "العميل"), "•••• " + r.uinSuffix],
+          [t("Customer", "العميل"), [r.customerCode,"•••• " + r.uinSuffix].filter(Boolean).join(" · ")],
           [t("Status", "الحالة"), r.status],
           [t("ID expiry", "انتهاء الهوية"), r.validUntil],
           [
@@ -756,8 +767,7 @@ function CaseReview({
       {r.mobileEvidence && <section className="form-stack kyc-evidence-section">
         <h3>{t("Customer identity & documents","Customer identity & documents")}</h3>
         {Boolean(r.disputedFields?.length) && <p role="status">{t("Identity fields requiring correction","حقول تختلف عن الهوية التجريبية")} · {r.disputedFields?.join(", ")}</p>}
-        <label>{t("Compliance member session","Compliance member session")}<input ref={proofField} type="password" autoComplete="off" /></label>
-        <small>{t("Sign in with your enrolled compliance member passkey, then paste the five-minute session here.","Sign in with your enrolled compliance member passkey, then paste the five-minute session here.")}</small>
+        <OperatorField role="compliance" inputRef={proofField} />
         <div className="kyc-evidence-tabs" role="tablist" aria-label={t("Identity evidence views","Identity evidence views")}>
           <button type="button" role="tab" aria-selected={activeEvidenceTab==="identity"} className={activeEvidenceTab==="identity"?"active":""} onClick={()=>void loadProfile()}><Icon name="accountDetails" size={16} />{t("Identity details","Identity details")}</button>
           <button type="button" role="tab" aria-selected={activeEvidenceTab==="front"} className={activeEvidenceTab==="front"?"active":""} disabled={loadingSide} onClick={()=>void preview("front")}><Icon name="frontId" size={16} />{t("Front ID","Front ID")}</button>
@@ -818,7 +828,8 @@ function CaseReview({
           className="form-stack"
           onSubmit={(e) => {
             e.preventDefault();
-            const f = new FormData(e.currentTarget);
+            if (!proofField.current?.reportValidity()) return;
+            const operatorToken = proofField.current.value;
             const decisionReason = decision === "APPROVED"
               ? "Compliance reviewer recorded approval after completing the checklist."
               : decision === "CHANGES_REQUIRED"
@@ -830,7 +841,7 @@ function CaseReview({
               version: r.version,
               decision,
               reason: decisionReason,
-              operatorToken: f.get("proof"),
+              operatorToken,
               corrections: [...corrections].map(value=>{const [type,key]=value.split(":");return {type,key,reason:`Compliance reviewer requested correction of ${key}.`};}),
             };
             if (decision === "APPROVED") {
@@ -839,7 +850,7 @@ function CaseReview({
                 { result: currentResults[requirement] ?? "REVIEW", reason: `Compliance checklist marked ${requirement} as ${currentResults[requirement] ?? "REVIEW"}.` },
               ]));
               void approveKyc(r.id, {
-                operatorToken: f.get("proof"),
+                operatorToken,
                 results: evidenceResults,
                 reason: "Compliance checklist submitted for final approval.",
                 idempotencyKey: crypto.randomUUID(),
@@ -871,7 +882,7 @@ function CaseReview({
             {[["front","Front of Emirates ID"],["back","Back of Emirates ID"]].map(([key,label])=>{const id="DOCUMENT_SIDE:"+key;return <label key={id}><input type="checkbox" checked={corrections.has(id)} onChange={e=>setCorrections(old=>{const next=new Set(old);if(e.target.checked)next.add(id);else next.delete(id);return next;})}/>{label}</label>;})}
             {!corrections.size&&<p className="error">{t("Select at least one field or image side.", "Select at least one field or image side.")}</p>}
           </fieldset>}
-          <OperatorField role="compliance" />
+          {!r.mobileEvidence && <OperatorField role="compliance" inputRef={proofField} />}
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy||(decision==="CHANGES_REQUIRED"&&!corrections.size)}>
             {t("Record decision", "Record decision")}

@@ -143,6 +143,10 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
   void pickCustomer(WorkspaceRow r) {
     setState(() {
       customer = r;
+      quoteExpiry?.cancel();
+      saved = null;
+      field.clear();
+      key = widget.repo.api.key();
       recipient = null;
       review = null;
       step = widget.directToRecipient ? 1 : 0;
@@ -175,6 +179,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
           builder: (_) => BeneficiariesPage(
             widget.repo,
             owner['id'],
+            customerTitle: customerLabel(owner),
             route: widget.route,
             selectForTransfer: customerReady(owner),
           ),
@@ -182,7 +187,11 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
       );
 
   void useSaved(WorkspaceRow owner, WorkspaceRow selected) {
-    if (!customerReady(owner)) return;
+    if (!customerReady(owner) ||
+        owner['id'] != selected['customerId'] ||
+        (widget.route != null && selected['route'] != widget.route)) {
+      return;
+    }
     setState(() {
       quoteExpiry?.cancel();
       customer = owner;
@@ -207,7 +216,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
             body: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text('UIN ending ${r['uinSuffix'] ?? ''}'),
+                Text(customerLabel(r)),
                 const SizedBox(height: 16),
                 RecordPanel(
                   art: NpayArt.report,
@@ -386,7 +395,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
           children: [
             const TransferProgress(step: 0),
             Text(
-              "UIN ending ${selected['uinSuffix'] ?? '?'}",
+              customerLabel(selected),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -552,7 +561,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
           TransferCustomerPicker(widget.repo, (c, r) {
             return RecordPanel(
               art: NpayArt.customer,
-              title: 'UIN •••• ${r['uinSuffix']}',
+              title: customerLabel(r),
               subtitle: titleCase(r['status'] ?? 'Draft'),
               action: () => selectCustomer(r),
             );
@@ -570,10 +579,14 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
               child: const Text('Retry recipients'),
             );
           }
-          if (!s.hasData) return const NpayLoader();
-          final items = List<WorkspaceRow>.from(s.data['items'])
-              .where((r) => widget.route == null || r['route'] == widget.route)
-              .toList();
+          if (s.connectionState != ConnectionState.done || !s.hasData) {
+            return const NpayLoader();
+          }
+          final items = ownedBeneficiaries(
+            s.data,
+            customer!['id'],
+            route: widget.route,
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -582,7 +595,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                 'Choose a beneficiary',
                 style: Theme.of(c).textTheme.headlineSmall,
               ),
-              Text('Customer · UIN ending ${customer?['uinSuffix'] ?? '—'}'),
+              Text(customerLabel(customer!)),
               const SizedBox(height: 12),
               if (items.isEmpty)
                 const _NoticeCard(
@@ -600,8 +613,10 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                   title: r['route'] == 'BDT_BKASH'
                       ? 'Bangladesh · bKash'
                       : 'Philippines · GCash',
-                  subtitle:
-                      'Saved wallet · ending ${r['id'].toString().split('-').last}',
+                  subtitle: r['legalName'] != null
+                      ? "${r['legalName']} · ${r['maskedWallet']}"
+                      : r['maskedWallet']?.toString() ??
+                            'Recipient reference · ${r['id'].toString().split('-').last}',
                   action: () => useSaved(customer!, r),
                 ),
               OutlinedButton(
@@ -679,6 +694,9 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
   String get currency => isBangladesh ? 'BDT' : 'PHP';
 
   String partyLabel(WorkspaceRow? party, String referenceType) {
+    if (party != null && party['customerCode'] != null) {
+      return customerLabel(party);
+    }
     final name = party?['displayName'] ?? party?['legalName'];
     if (name is String && name.trim().isNotEmpty) return name;
     final ref = (party?['uinSuffix'] ?? party?['id'])?.toString() ?? '';
@@ -967,7 +985,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                   ? () {
                       setState(() {
                         step = 1;
-                        recipients ??= widget.repo.api.request(
+                        recipients = widget.repo.api.request(
                           'mobile/workspace/customers/${customer!['id']}/beneficiaries',
                         );
                       });
@@ -1037,7 +1055,9 @@ class _StatusBadge extends StatelessWidget {
     final approved = status == 'APPROVED';
     final scheme = Theme.of(context).colorScheme;
     final color = approved ? scheme.primary : scheme.onTertiaryContainer;
-    final bg = approved ? scheme.surfaceContainerHighest : scheme.tertiaryContainer;
+    final bg = approved
+        ? scheme.surfaceContainerHighest
+        : scheme.tertiaryContainer;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: bg,
@@ -1077,7 +1097,11 @@ class _NoticeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: Theme.of(context).colorScheme.onTertiaryContainer, size: 19),
+              Icon(
+                icon,
+                color: Theme.of(context).colorScheme.onTertiaryContainer,
+                size: 19,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

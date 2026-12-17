@@ -57,7 +57,7 @@ export class AgentFinxplorController {
   @Get('customers/:id/recipients') @Header('Cache-Control','no-store')
   async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option:string) {
     const actor=await authenticatedAccount(this.pool,req,'agent');
-    return {items:await this.transfers.savedRecipients(actor.id,id,option)};
+    return {customerId:id.toLowerCase(),optionId:option,items:await this.transfers.savedRecipients(actor.id,id,option)};
   }
   @Get('drafts/:id')
   async status(@Req() req:Request,@Param('id') id:string) {

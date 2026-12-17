@@ -11,7 +11,7 @@ import {PhotonPayError} from '../../../packages/provider-photonpay/protocol.mjs'
 import {payoutWalletKey} from '../../../database/payout-wallet-key.mjs';
 import {attachTopUpReceipt,createTopUp,downloadTopUpReceipt,missingTopUpReceipts} from './top-up-receipts.js';
 
-const publicFields='id,role,name,email';
+const publicFields='id,role,name,email,agent_code AS "agentCode"';
 const cookie='npay_admin_session';
 const cookieOptions={httpOnly:true,sameSite:'strict' as const,path:'/v1/admin',secure:process.env.NODE_ENV==='production'};
 const invalid=(text:string,status=400)=>new HttpException(text,status);
@@ -48,7 +48,7 @@ function sessionToken(req:Request){
 
 export async function authenticatedAccount(pool:Pick<Pool,'query'>,req:Request,role?:string){
   channelGuard(req);
-  const {rows:[a]}=await pool.query(`SELECT a.id,a.name,a.email,a.role FROM npay_app.sessions s JOIN npay_app.accounts a ON a.id=s.account_id
+  const {rows:[a]}=await pool.query(`SELECT a.id,a.name,a.email,a.role,a.agent_code AS "agentCode" FROM npay_app.sessions s JOIN npay_app.accounts a ON a.id=s.account_id
     WHERE s.token_digest=$1 AND s.channel=$2 AND s.expires_at>clock_timestamp()`,[sessionToken(req),channel(req)]);
   if(!a)throw invalid('Sign in again.',401);
   if((role&&a.role!==role)||(isWeb(req)&&a.role!=='admin'))throw invalid('Access denied.',403);
@@ -117,7 +117,7 @@ export class AccountsController implements OnModuleInit {
         [digest(token),row.id,channel(req),refreshToken?digest(refreshToken):null,req.body?.rememberDevice===true]);
       await db.query('COMMIT');
     }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
-    const principal={id:row.id,name:row.name,email:row.email,role:row.role};
+    const principal={id:row.id,name:row.name,email:row.email,role:row.role,agentCode:row.agentCode};
     if(isWeb(req)){res.cookie(cookie,token,{...cookieOptions,maxAge:8*3600000});return {principal};}
     res.set('Cache-Control','no-store');
     return {principal,token,refreshToken};

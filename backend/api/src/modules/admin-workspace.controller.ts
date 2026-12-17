@@ -4,6 +4,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpException,
   HttpCode,
   Inject,
@@ -130,11 +131,11 @@ export class AdminWorkspaceController {
   constructor(@Inject("NPAY_ACCOUNT_POOL") private readonly pool: Pool) {}
   private async transaction<T>(
     req: Request,
-    write: boolean,
+    write: boolean | "audited-read",
     work: (db: PoolClient, actor: Actor) => Promise<T>,
   ) {
     if (
-      write &&
+      write === true &&
       (!dashboardOrigin(req) ||
         !req.is("application/json"))
     )
@@ -142,7 +143,8 @@ export class AdminWorkspaceController {
     const db = await this.pool.connect();
     try {
       await db.query(
-        write ? "BEGIN" : "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
+        write === "audited-read" ? "BEGIN ISOLATION LEVEL REPEATABLE READ" :
+          write ? "BEGIN" : "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
       );
       const actor = await authenticatedAccount(db, req, "admin");
       const result = await work(db, actor);
@@ -289,7 +291,28 @@ export class AdminWorkspaceController {
       return saved.result;
     });
   }
-  @Get(":section")
+  @Post('customers/names') @HttpCode(200) @Header('Cache-Control','no-store')
+  async directoryNames(@Req() req:Request){
+    const ids:unknown=req.body?.caseIds;
+    if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>typeof id!=='string'||!uuid.test(id)))
+      throw fail('Invalid case references.');
+    return this.transaction(req,true,async(db,admin)=>{
+      const digest=proof(req.body?.operatorToken);
+      const eligible=await db.query('SELECT npay_private.dashboard_mobile_cases($1,$2::uuid[]) AS id',[admin.id,[...new Set(ids)]]);
+      if(!eligible.rowCount)return {items:[]};
+      // Each lookup passes the same compliance session check and access audit as the profile view.
+      const {rows}=await db.query(
+        'SELECT p.account_id,p.request_id,p.case_id,p.profile_ciphertext FROM unnest($3::uuid[]) x(id) '+
+        'CROSS JOIN LATERAL npay_private.dashboard_mobile_profile($1,$2,x.id) m '+
+        'JOIN npay_app.mobile_case_profiles p ON p.account_id=m.account_id AND p.request_id=m.request_id AND p.case_id=x.id',
+        [admin.id,digest,eligible.rows.map(r=>r.id)]);
+      const key=await onboardingKey(db);
+      return {items:rows.map(r=>({caseId:r.case_id,displayName:decryptMobileKycProfile(
+        key,r.profile_ciphertext,r.account_id+'/'+r.request_id+'/profile').name}))};
+    });
+  }
+
+  @Get(":section") @Header('Cache-Control','no-store')
   read(
     @Req() req: Request,
     @Param("section") section: string,
@@ -298,9 +321,9 @@ export class AdminWorkspaceController {
     if (!["wallets", "topups", "customers", "kyc"].includes(section))
       throw fail("Unknown workspace.", 404);
     const [at, id] = cursor(next);
-    return this.transaction(req, false, async (db, actor) => {
+    return this.transaction(req, section === "customers" ? "audited-read" : false, async (db, actor) => {
       const agents = (section === "wallets" || section === "topups") ? (await db.query(
-        `SELECT a.id,a.name,npay_private.dashboard_wallet_link($1,a.id) AS "walletAgentId"
+        `SELECT a.id,a.name,a.agent_code AS "agentCode",npay_private.dashboard_wallet_link($1,a.id) AS "walletAgentId"
          FROM npay_app.accounts a WHERE a.role='agent' ORDER BY a.created_at,a.id`,
         [actor.id],
       )).rows : [];
@@ -313,6 +336,12 @@ export class AdminWorkspaceController {
       ).rows[0].page;
       let rows: Row[] = result.items;
       if((section==='customers'||section==='kyc')&&rows.length){
+        const info=await db.query(
+          'SELECT d.row_id,d.customer_id AS "customerId",d.customer_code AS "customerCode",a.agent_code AS "agentCode",a.name AS "agentName" '+
+          "FROM npay_private.directory_codes($1,$2,$3::uuid[]) d LEFT JOIN npay_app.accounts a ON a.id=d.account_id AND a.role='agent'",
+          [actor.id,section,rows.map(r=>r.id)]);
+        const codes=new Map(info.rows.map(({row_id,...fields})=>[row_id,fields]));
+        rows=rows.map(r=>({...r,...codes.get(r.id)}));
         const ids=rows.map(r=>section==='kyc'?r.id:r.caseId).filter((v):v is string=>typeof v==='string'&&uuid.test(v));
         if(ids.length){const fixtures=await db.query('SELECT npay_private.dashboard_fixture_cases($1,$2::uuid[]) AS id',[actor.id,ids]);
           const hidden=new Set<string>(fixtures.rows.map((r:{id:string})=>r.id));
@@ -376,6 +405,26 @@ export class AdminWorkspaceController {
       }
       const items = rows.slice(0, 50),
         last = items.at(-1);
+      if (section === "customers" && items.length) {
+        // Audit only this page. Never return the profile or decrypt the pagination lookahead.
+        const { rows: profiles } = await db.query(
+          `SELECT d.customer_id,d.case_id,d.account_id,d.request_id,p.profile_ciphertext
+           FROM npay_private.dashboard_directory_names($1,$2::uuid[]) d
+           JOIN npay_app.mobile_case_profiles p
+             ON (p.account_id,p.request_id,p.case_id)=(d.account_id,d.request_id,d.case_id)`,
+          [actor.id, items.map(row => row.id)],
+        );
+        if (profiles.length) {
+          const key = await onboardingKey(db);
+          const byCustomer = new Map(profiles.map(p => [p.customer_id, p]));
+          for (const item of items) {
+            const p = byCustomer.get(item.id);
+            if (!p || p.case_id !== item.caseId) continue;
+            const { name } = decryptMobileKycProfile(key, p.profile_ciphertext, p.account_id + "/" + p.request_id + "/profile");
+            if (typeof name === "string" && name.trim()) item.displayName = name.trim();
+          }
+        }
+      }
       return {
         ...result,
         items: section === "topups" ? items.map(r => ({...r,availableActions:fundingActions(r)})) : items,

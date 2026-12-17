@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {Controller,Get,Post,Req,Query,Param,HttpException,Inject,HttpCode} from '@nestjs/common';
+import {Controller,Get,Post,Req,Query,Param,HttpException,Inject,HttpCode,Header} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
 import {createHmac,createHash,createDecipheriv,timingSafeEqual,randomInt} from 'node:crypto';
@@ -90,7 +90,7 @@ export class AgentWorkspaceController {
       return {phone,phoneCiphertext:Buffer.from(target.phone_ciphertext)};
     }catch{throw bad('Npay could not verify the encrypted phone record. No SMS was sent.',503);}
   }
-  @Get(':section')
+  @Get(':section') @Header('Cache-Control','no-store')
   async read(@Req() req:Request,@Param('section') section:string,@Query('before') before?:string,@Query('id') id?:string) {
     const actor=await authenticatedAccount(this.pool,req,'agent');
     if(!sections.includes(section))throw bad('Unknown workspace view.',404);
@@ -119,6 +119,23 @@ export class AgentWorkspaceController {
       if(ids.length){const fixtures=await this.pool.query('SELECT npay_private.mobile_fixture_cases($1,$2::uuid[]) AS id',[actor.id,ids]);
         const hidden=new Set<string>(fixtures.rows.map((r:{id:string})=>r.id));result.items=result.items.filter((r:Record<string,unknown>)=>typeof r.caseId!=='string'||!hidden.has(r.caseId));}
     }
+    if(section==='customers' && result.items.length){
+      const customers=result.items as {id:string,caseId?:string}[];
+      const {rows}=await this.pool.query(
+        "SELECT d.row_id,d.customer_code,p.request_id,p.profile_ciphertext FROM npay_private.directory_codes($1,'mobile',$2::uuid[]) d "+
+        "JOIN unnest($2::uuid[],$3::uuid[]) r(id,case_id) ON r.id=d.row_id "+
+        "LEFT JOIN npay_app.mobile_case_profiles p ON p.account_id=d.account_id AND p.case_id=r.case_id",
+        [actor.id,customers.map(r=>r.id),customers.map(r=>r.caseId)]);
+      const key=rows.some(r=>r.profile_ciphertext)?await onboardingKey(this.pool):null;
+      const byId=new Map(rows.map(r=>[r.row_id,r]));
+      result.items=customers.map(r=>{
+        const entry=byId.get(r.id);
+        if(!entry)throw bad('Customer unavailable.',404);
+        const displayName=key&&entry.profile_ciphertext
+          ?decryptMobileKycProfile(key,entry.profile_ciphertext,actor.id+'/'+entry.request_id+'/profile').name:undefined;
+        return {...r,customerCode:entry.customer_code,displayName};
+      });
+    }
     if(section!=='home')return page(result.items);
     const {rows:[state]}=await this.pool.query(`SELECT coalesce((SELECT language FROM npay_app.mobile_preferences WHERE account_id=$1),'en') AS language,
       (SELECT count(*)::int FROM npay_app.top_up_requests r WHERE account_id=$1 AND coalesce(npay_private.mobile_topup_status(r.account_id,r.id),upper(r.status)) IN ('PENDING','REQUESTED','IN_REVIEW','APPROVED','POST_FAILED')) AS "pendingTopups"`,[actor.id]);
@@ -132,12 +149,23 @@ export class AgentWorkspaceController {
     if(!result)throw bad('Transfer unavailable.',404);
     return result;
   }
-  @Get('customers/:id/beneficiaries')
+  @Get('customers/:id/beneficiaries') @Header('Cache-Control','no-store')
   async beneficiaries(@Req() req:Request,@Param('id') id:string){
     const actor=await authenticatedAccount(this.pool,req,'agent');
     if(!uuid.test(id))throw bad('Invalid customer reference.');
-    const {rows:[{items}]}=await this.pool.query('SELECT npay_private.mobile_beneficiaries($1,$2) AS items',[actor.id,id]);
-    return {items};
+    const {rows:[{items}]}=await this.pool.query('SELECT npay_private.mobile_beneficiary_records($1,$2) AS items',[actor.id,id]);
+    const customers=items as {id:string,customerId:string,route:string,version:number,editable:boolean,createdAt:string,walletCipher?:string}[];
+    const key=customers.some(r=>r.walletCipher)?await onboardingKey(this.pool):null;
+    return {customerId:id.toLowerCase(),items:customers.map(r=>{
+      if(r.customerId!==id.toLowerCase())throw bad('Recipient unavailable.',409);
+      const out={id:r.id,customerId:r.customerId,route:r.route,version:r.version,editable:r.editable,createdAt:r.createdAt};
+      if(!key||!r.walletCipher)return out;
+      try{
+        const [owner,route,wallet,prior,name]=JSON.parse(unseal(key,Buffer.from(r.walletCipher,'hex'),actor.id+'/'+r.id+'/beneficiary/'+r.version).toString('utf8'));
+        if(owner.toLowerCase()!==r.customerId||route!==r.route||prior+1!==r.version)throw Error();
+        return {...out,legalName:typeof name==='string'?name:undefined,maskedWallet:'•••• '+wallet.replace(/\D/g,'').slice(-4)};
+      }catch{throw bad('Cannot verify saved recipient. Contact support.',409);}
+    })};
   }
   @Post('customers/:id/beneficiaries') @HttpCode(200)
   async saveBeneficiary(@Req() req:Request,@Param('id') id:string){
@@ -159,7 +187,7 @@ export class AgentWorkspaceController {
       const pin=await db.query('INSERT INTO npay_app.mobile_kyc_key(key_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET key_id=excluded.key_id WHERE npay_app.mobile_kyc_key.key_id=excluded.key_id RETURNING singleton',[hash(key).toString('hex')]);
       if(pin.rowCount!==1)throw bad('Customer encryption unavailable.',503);
       const {rows:[{version}]}=await db.query('SELECT npay_private.mobile_save_beneficiary($1,$2,$3,$4,$5,$6,$7) AS version',[actor.id,id,ref,body.version,body.route,encrypted,digest]);
-      await db.query('COMMIT');return {id:ref,version};
+      await db.query('COMMIT');return {id:ref,version,customerId:id.toLowerCase()};
     } catch(e){await db.query('ROLLBACK');const code=(e as {code?:string}).code;
       if(['23514','23505'].includes(code??''))throw bad('The beneficiary changed. Reload its current revision.',409);
       if(['42501','P0002'].includes(code??''))throw bad('Customer unavailable for this agent.',403);
@@ -381,7 +409,13 @@ export class AgentWorkspaceController {
       }
       const requestDigest=mac('npay/mobile/customer-submission/v3',JSON.stringify([profile,body.revision??null,front.bytes,back.bytes,true,phoneVerified]));
       const prior=await db.query('SELECT case_id AS "caseId" FROM npay_app.mobile_case_profiles WHERE account_id=$1 AND request_id=$2 AND payload_digest=$3',[accountId,id,requestDigest]);
-      if(prior.rowCount){await db.query('COMMIT');return prior.rows[0];}
+      const registration=async(caseId:string)=>{
+        const {rows:[entry]}=await db.query("SELECT customer_code,customer_id FROM npay_private.directory_codes($1,'mobile_case',ARRAY[$2::uuid])",[accountId,caseId]);
+        if(!entry)throw bad('Customer registration unavailable.',409);
+        await db.query('COMMIT');
+        return {caseId,customerId:entry.customer_id,customerCode:entry.customer_code};
+      };
+      if(prior.rowCount)return await registration(prior.rows[0].caseId);
       const fingerprint=hash(key).toString('hex');
       const pin=await db.query('INSERT INTO npay_app.mobile_kyc_key(key_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET key_id=excluded.key_id WHERE npay_app.mobile_kyc_key.key_id=excluded.key_id RETURNING singleton',[fingerprint]);
       if(pin.rowCount!==1)throw bad('Customer encryption unavailable.',503);
@@ -393,7 +427,7 @@ export class AgentWorkspaceController {
       await db.query('INSERT INTO npay_app.mobile_case_profiles(account_id,request_id,case_id,payload_digest,profile_ciphertext) VALUES($1,$2,$3,$4,$5) ON CONFLICT(account_id,request_id) DO NOTHING',
         [accountId,id,row.caseId,requestDigest,seal(key,Buffer.from(JSON.stringify(profile)),accountId+'/'+id+'/profile')]);
       if(!fixture)await db.query('UPDATE npay_app.customer_phone_challenges SET expires_at=now() WHERE account_id=$1 AND request_id=$2',[accountId,id]);
-      await db.query('COMMIT');return row;
+      return await registration(row.caseId);
     }catch(e){
       await db.query('ROLLBACK');
       const code=(e as {code?:string}).code;
