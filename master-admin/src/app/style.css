@@ -1257,6 +1257,25 @@ dialog::backdrop {
 .step-actions {
   padding-top: 18px;
 }
+.agent-step-count { margin: 16px 0 6px; font-size: .85rem; color: var(--muted); }
+.agent-step-track { display: flex; gap: 5px; margin-bottom: 16px; }
+.agent-step-track span { flex: 1; height: 3px; border-radius: 4px; background: var(--line); }
+.agent-step-track [data-complete="true"] { background: var(--teal); }
+.agent-signin-email {
+  display: grid; gap: 4px; padding: 12px 16px; border-inline-start: 3px solid var(--teal);
+  border-radius: 8px; background: var(--soft); overflow-wrap: anywhere;
+}
+.agent-signin-email span, #agent-password-hint { font-size: .85rem; color: var(--muted); }
+.agent-signin-email strong { text-align: start; justify-self: start; max-width: 100%; }
+#agent-password-hint { margin-top: -10px; }
+.agent-dialog label.agent-synthetic-check {
+  display: flex; align-items: center; gap: 12px; min-height: 44px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+.agent-dialog .agent-synthetic-check input[type="checkbox"] {
+  width: 18px; height: 18px; min-height: 0; flex: 0 0 18px; margin: 0; padding: 0;
+  accent-color: var(--teal);
+}
 .attachment-gallery { display: grid; gap: 10px; min-width: 0; }
 .attachment-switch {
   position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));

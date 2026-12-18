@@ -177,9 +177,12 @@ export function OnboardingForm({
           {t("Cancel", "إلغاء")}
         </button>
       </div>
-      <p className="hint">
+      <p className="agent-step-count">
         {t("Step", "الخطوة")} {step + 1} {t("of", "من")} {steps.length}
       </p>
+      <div className="agent-step-track" aria-hidden="true">
+        {steps.map((name, index) => <span key={name} data-complete={index <= step} />)}
+      </div>
       <h3 ref={stepTitle} tabIndex={-1}>
         {labelFor(steps[step])}
       </h3>
@@ -307,15 +310,10 @@ export function OnboardingForm({
           <DocumentUploads active={activeDocument} select={setActiveDocument} report={setError} />
         </fieldset>
         <fieldset hidden={!last} aria-label={steps[3]}>
-          {process.env.NEXT_PUBLIC_NPAY_STAGING === "true" && (
-            <label><input type="checkbox" name="syntheticConfirmation" value="confirmed" required />
-              {t("I confirm that all details and attachments are synthetic.", "أؤكد أن جميع البيانات والمرفقات تجريبية.")}
-            </label>
-          )}
-          <p className="hint">
-            {t("Mobile sign-in email", "البريد لتسجيل الدخول إلى الهاتف")}:{" "}
-            <strong>{email}</strong>
-          </p>
+          <div className="agent-signin-email">
+            <span>{t("Mobile sign-in email", "البريد لتسجيل الدخول إلى الهاتف")}</span>
+            <strong dir="ltr">{email}</strong>
+          </div>
           <label>
             {labelFor("Agent password")}
             <input
@@ -326,8 +324,16 @@ export function OnboardingForm({
               required
               readOnly={busy}
               autoComplete="new-password"
+              aria-describedby="agent-password-hint"
             />
           </label>
+          <small id="agent-password-hint">{t("Use at least 8 characters.", "استخدم ٨ أحرف على الأقل.")}</small>
+          {process.env.NEXT_PUBLIC_NPAY_STAGING === "true" && (
+            <label className="agent-synthetic-check">
+              <input type="checkbox" name="syntheticConfirmation" value="confirmed" required />
+              <span>{t("I confirm that all details and attachments are synthetic.", "أؤكد أن جميع البيانات والمرفقات تجريبية.")}</span>
+            </label>
+          )}
         </fieldset>
         {error && (
           <p role="alert" className="error">

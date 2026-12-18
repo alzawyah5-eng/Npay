@@ -148,6 +148,16 @@ test('Add agent opens in a populated directory and preserves both agents after a
   await next.click();
   await expect(dialog.getByText('agent@example.invalid',{exact:true})).toBeVisible();
   await dialog.getByLabel('Agent password').fill('test app password');
+  const confirmation=dialog.getByRole('checkbox',{name:'I confirm that all details and attachments are synthetic.'});
+  if(process.env.NEXT_PUBLIC_NPAY_STAGING==='true'){
+    await expect(confirmation).toHaveCSS('width','18px');
+    await expect(confirmation).toHaveCSS('height','18px');
+    await dialog.getByRole('button',{name:'Add agent',exact:true}).click();
+    await expect(confirmation).toBeFocused();
+    await confirmation.check();
+  }else{
+    await expect(confirmation).toHaveCount(0);
+  }
   await dialog.getByRole('button',{name:'Add agent',exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('TEST AGENT',{exact:true})).toBeVisible();
