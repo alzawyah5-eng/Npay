@@ -17,6 +17,8 @@ void main() {
 
     await tester.pumpWidget(const NpayApp());
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+    await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
     dispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
@@ -32,6 +34,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await tester.pumpWidget(const NpayApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.light);
     expect(find.byTooltip('Use device setting'), findsNothing);

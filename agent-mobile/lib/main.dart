@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,10 @@ class NpayApp extends StatefulWidget {
 
 class _NpayAppState extends State<NpayApp> {
   final nav = GlobalKey<NavigatorState>();
+  Map<String, String> get welcomePreferences =>
+      kIsWeb && Uri.base.queryParameters['entry'] == 'sign-in'
+      ? Uri.base.queryParameters
+      : const {};
   @override
   Widget build(BuildContext context) => RepositoryProvider(
     create: (_) =>
@@ -39,8 +44,25 @@ class _NpayAppState extends State<NpayApp> {
     child: MultiBlocProvider(
       providers: [
         BlocProvider(create: (c) => SessionBloc(c.read<AccountRepository>())),
-        BlocProvider(create: (_) => LanguageCubit()),
-        BlocProvider(create: (_) => AppearanceCubit()..restore()),
+        BlocProvider(
+          create: (_) =>
+              LanguageCubit()
+                ..select(welcomePreferences['lang'] == 'ar' ? 'ar' : 'en'),
+        ),
+        BlocProvider(
+          create: (_) {
+            final appearance = AppearanceCubit();
+            switch (welcomePreferences['theme']) {
+              case 'light':
+                appearance.select(ThemeMode.light);
+              case 'dark':
+                appearance.select(ThemeMode.dark);
+              default:
+                appearance.restore();
+            }
+            return appearance;
+          },
+        ),
       ],
       child: BlocListener<SessionBloc, SessionState>(
         listenWhen: (old, next) => old.account != null && next.account == null,
@@ -52,7 +74,10 @@ class _NpayAppState extends State<NpayApp> {
           builder: (c, lang) => MaterialApp(
             navigatorKey: nav,
             title: 'Npay',
-            routes: {for (final policy in AccountPolicy.values) policy.path: (_) => AccountPolicyPage(policy)},
+            routes: {
+              for (final policy in AccountPolicy.values)
+                policy.path: (_) => AccountPolicyPage(policy),
+            },
             debugShowCheckedModeBanner: false,
             theme: agentTheme(),
             darkTheme: agentTheme(brightness: Brightness.dark),

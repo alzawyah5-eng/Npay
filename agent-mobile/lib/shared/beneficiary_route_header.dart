@@ -4,10 +4,9 @@ class BeneficiaryRouteHeader extends StatelessWidget {
   const BeneficiaryRouteHeader({
     super.key,
     required this.name,
-    required this.detail,
     required this.logo,
   });
-  final String name, detail;
+  final String name;
   final Widget logo;
 
   @override
@@ -24,15 +23,7 @@ class BeneficiaryRouteHeader extends StatelessWidget {
           children: [
             ExcludeSemantics(child: logo),
             const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: theme.textTheme.titleMedium),
-                  Text(detail, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
+            Expanded(child: Text(name, style: theme.textTheme.titleMedium)),
           ],
         ),
       ),

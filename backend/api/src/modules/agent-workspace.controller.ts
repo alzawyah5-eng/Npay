@@ -150,19 +150,23 @@ export class AgentWorkspaceController {
     return result;
   }
   @Get('customers/:id/beneficiaries') @Header('Cache-Control','no-store')
-  async beneficiaries(@Req() req:Request,@Param('id') id:string){
+  async beneficiaries(@Req() req:Request,@Param('id') id:string,@Query('editId') editId?:string){
     const actor=await authenticatedAccount(this.pool,req,'agent');
     if(!uuid.test(id))throw bad('Invalid customer reference.');
     const {rows:[{items}]}=await this.pool.query('SELECT npay_private.mobile_beneficiary_records($1,$2) AS items',[actor.id,id]);
     const customers=items as {id:string,customerId:string,route:string,version:number,editable:boolean,createdAt:string,walletCipher?:string,cipherAccountId?:string}[];
-    const key=customers.some(r=>r.walletCipher)?await onboardingKey(this.pool):null;
-    return {customerId:id.toLowerCase(),items:customers.map(r=>{
+    if(editId!==undefined && (typeof editId!=='string'||!uuid.test(editId)))throw bad('Invalid recipient reference.');
+    const records=editId===undefined?customers:customers.filter(r=>r.id===editId.toLowerCase()&&r.editable&&r.walletCipher);
+    if(editId!==undefined&&records.length!==1)throw bad('Editable recipient unavailable.',404);
+    const key=records.some(r=>r.walletCipher)?await onboardingKey(this.pool):null;
+    return {customerId:id.toLowerCase(),items:records.map(r=>{
       if(r.customerId!==id.toLowerCase())throw bad('Recipient unavailable.',409);
       const out={id:r.id,customerId:r.customerId,route:r.route,version:r.version,editable:r.editable,createdAt:r.createdAt};
       if(!key||!r.walletCipher)return out;
       try{
-        const [owner,route,wallet,prior,name]=JSON.parse(unseal(key,Buffer.from(r.walletCipher,'hex'),r.cipherAccountId+'/'+r.id+'/beneficiary/'+r.version).toString('utf8'));
+        const [owner,route,wallet,prior,name,relationship,purpose]=JSON.parse(unseal(key,Buffer.from(r.walletCipher,'hex'),r.cipherAccountId+'/'+r.id+'/beneficiary/'+r.version).toString('utf8'));
         if(owner.toLowerCase()!==r.customerId||route!==r.route||prior+1!==r.version)throw Error();
+        if(editId!==undefined)return {...out,walletRef:wallet,legalName:name,relationship,purpose};
         return {...out,legalName:typeof name==='string'?name:undefined,maskedWallet:'•••• '+wallet.replace(/\D/g,'').slice(-4)};
       }catch{throw bad('Cannot verify saved recipient. Contact support.',409);}
     })};

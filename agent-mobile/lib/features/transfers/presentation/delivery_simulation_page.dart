@@ -4,11 +4,13 @@ import '../../../shared/form_body.dart';
 import '../../../shared/transfer_action_bar.dart';
 import '../data/finxplor_repository.dart';
 import 'transfer_quote_widgets.dart';
+import 'delivery_logo.dart';
 
 class DeliverySimulationPage extends StatefulWidget {
   const DeliverySimulationPage({
     super.key,
     required this.repo,
+    required this.country,
     required this.initial,
     required this.customerLabel,
     required this.beneficiaryName,
@@ -16,6 +18,7 @@ class DeliverySimulationPage extends StatefulWidget {
     this.onNewQuote,
   });
   final FinxplorRepository repo;
+  final TransferCountry country;
   final SandboxDraft initial;
   final String customerLabel;
   final String beneficiaryName, purpose;
@@ -104,62 +107,39 @@ class _DeliverySimulationState extends State<DeliverySimulationPage> {
       appBar: AppBar(title: Text(title)),
       body: FormBody(
         children: [
-          TransferProgress(step: step),
           Text(
-            [
-              draft.institution,
-              if (draft.branch.isNotEmpty) draft.branch,
-            ].join(' · '),
-            style: Theme.of(context).textTheme.titleMedium,
+            deliveryRouteLabel(widget.country, draft.method, draft.institution),
           ),
-          const Text('Simulation · No funds will move.'),
+          const SizedBox(height: 10),
+          TransferProgress(step: step),
           if (step == 3) ...[
-            TransferFact('Sender', widget.customerLabel),
-            TransferFact('Beneficiary', widget.beneficiaryName),
-            TransferFact('Transfer purpose', widget.purpose),
-            TransferFact('Delivery method', draft.method),
-            TransferFact('Send amount', draft.source),
-            TransferAmountSummary(
-              standalone: true,
-              currency: draft.currency,
+            TransferConsentReceipt(
+              recipientName: widget.beneficiaryName,
+              delivery: deliveryName(draft.method, draft.institution),
+              sender: widget.customerLabel,
               received: draft.receive,
-              rate:
-                  '1 ${draft.sourceCurrency} = ${draft.rate} ${draft.currency}',
+              sent: draft.source,
               fee: displayMoney(simulation['fee']),
               debit: total,
+              rate:
+                  '1 ${draft.sourceCurrency} = ${draft.rate} ${draft.currency}',
+              current: !blocked,
             ),
-            const Text('Simulate customer consent for these quoted terms.'),
-          ] else ...[
-            TransferFact(
-              'Customer consent',
-              simulation['consentAt'] == null ? 'Pending' : 'Simulated',
+            TransferFact('Transfer purpose', widget.purpose),
+          ] else if (step == 4)
+            TransferPaymentSummary(
+              amount: total,
+              recorded: simulation['evidenceAt'] != null,
+              simulated: true,
+              current: !blocked,
+            )
+          else
+            TransferConfirmationSummary(
+              received: draft.receive,
+              recipient: widget.beneficiaryName,
+              debit: total,
             ),
-            TransferFact('Service fee', displayMoney(simulation['fee'])),
-            TransferFact('Total payable', total),
-            TransferFact(
-              'Payment evidence',
-              simulation['evidenceAt'] == null
-                  ? 'Awaiting simulation'
-                  : 'Simulated',
-            ),
-            if (step == 5) TransferFact('Recipient gets', draft.receive),
-            if (step == 4)
-              const Text('Record simulated payment evidence for this quote.'),
-            if (step == 5)
-              Text(
-                complete
-                    ? 'The administrator can view the completed simulation.'
-                    : 'Confirm to record this simulation for the administrator.',
-              ),
-          ],
-          SelectableText('Quote reference ${draft.id}'),
-          if (!complete)
-            TransferFact(
-              'Quote expires',
-              MaterialLocalizations.of(
-                context,
-              ).formatTimeOfDay(TimeOfDay.fromDateTime(expires)),
-            ),
+          if (complete) SelectableText('Reference ${draft.id}'),
           if (!complete && blocked)
             Text(
               declined

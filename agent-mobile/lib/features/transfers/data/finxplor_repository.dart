@@ -12,12 +12,13 @@ enum TransferCountry {
 }
 
 class TransferOption {
-  TransferOption(Map data, {this.estimateOnly = false})
+  TransferOption(Map data, {required this.country, this.estimateOnly = false})
     : id = data['optionId'],
       method = data['deliveryMethod'],
       institution = data['label'],
       branch = data['branch'];
   final String id, method, institution, branch;
+  final TransferCountry country;
   final bool estimateOnly;
   String get label => [
     method == 'BankAccount' ? 'Bank account' : method,
@@ -99,7 +100,11 @@ class FinxplorRepository {
         if (country != null && seen.add(row['optionId'])) {
           result.add((
             country: country,
-            option: TransferOption(row, estimateOnly: estimate),
+            option: TransferOption(
+              row,
+              country: country,
+              estimateOnly: estimate,
+            ),
           ));
         }
       }

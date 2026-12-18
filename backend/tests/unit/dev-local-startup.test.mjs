@@ -60,3 +60,17 @@ test('an occupied port owned by an unrecognized process is not stopped or overwr
   }), /occupied by a process that did not identify as a ready Npay API/);
   assert.deepEqual(calls, ['db:migrate']);
 });
+
+test('a listener that becomes ready on the second probe is reused', async () => {
+  const calls = [];
+  let probes = 0;
+  const code = await runStartupSequence(async name => {
+    calls.push(name);
+    return 0;
+  }, {
+    apiAlreadyReady: async () => ++probes === 2,
+    apiPortAvailable: async () => false,
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(calls, ['db:migrate']);
+});

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'agent_welcome.dart';
 import '../../../shared/npay_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,48 +55,72 @@ class AccountHome extends StatelessWidget {
       if (account != null && account.role == "agent") {
         return AgentShell(account, key: ValueKey(account.email));
       }
+      if (account == null) {
+        return _AgentEntry(state);
+      }
       return Scaffold(
-        extendBodyBehindAppBar: account == null,
         appBar: AppBar(
-          backgroundColor: account == null ? Colors.transparent : null,
           centerTitle: true,
-          title: account == null ? null : const NpayBrand(),
-          flexibleSpace: account == null
-              ? SafeArea(
-                  child: Center(
-                    child: const AppearanceSelector(),
-                  ),
-                )
-              : null,
+          title: const NpayBrand(),
           actions: [
-            if (account == null)
-              TextButton.icon(
-                icon: const NpayIcon(NpayArt.language, size: 26),
-                onPressed: () {
-                  final lang = context.read<LanguageCubit>();
-                  lang.select(lang.state == 'en' ? 'ar' : 'en');
-                },
-                label: Text(tr(context, 'العربية', 'English')),
-              ),
-            if (account != null)
-              IconButton(
-                tooltip: 'Sign out',
-                onPressed: state.busy
-                    ? null
-                    : () => context.read<SessionBloc>().add(SignOut()),
-                icon: const Icon(Icons.logout),
-              ),
+            IconButton(
+              tooltip: 'Sign out',
+              onPressed: state.busy ? null : () => context.read<SessionBloc>().add(SignOut()),
+              icon: const Icon(Icons.logout),
+            ),
           ],
         ),
-        body: account == null
-            ? LoginForm(state: state)
-            : BlocProvider(
-                create: (_) => OnboardingCubit(repo)..load(),
-                child: const OnboardingPage(),
-              ),
+        body: BlocProvider(
+          create: (_) => OnboardingCubit(repo)..load(),
+          child: const OnboardingPage(),
+        ),
       );
     },
   );
+}
+
+class _AgentEntry extends StatefulWidget {
+  const _AgentEntry(this.session);
+  final SessionState session;
+  @override
+  State<_AgentEntry> createState() => _AgentEntryState();
+}
+
+class _AgentEntryState extends State<_AgentEntry> {
+  late final bool direct = kIsWeb && Uri.base.queryParameters['entry'] == 'sign-in';
+  late bool signingIn = direct || widget.session.error != null;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!signingIn) {
+      return AgentWelcome(onSignIn: () => setState(() => signingIn = true));
+    }
+    void back() => setState(() => signingIn = false);
+    return PopScope(
+      canPop: direct,
+      onPopInvokedWithResult: (popped, _) { if (!popped && !direct) back(); },
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          leading: direct ? null : BackButton(onPressed: back),
+          title: const AppearanceSelector(),
+          centerTitle: true,
+          actions: [
+            TextButton.icon(
+              icon: const NpayIcon(NpayArt.language, size: 26),
+              onPressed: () {
+                final lang = context.read<LanguageCubit>();
+                lang.select(lang.state == 'en' ? 'ar' : 'en');
+              },
+              label: Text(tr(context, 'العربية', 'English')),
+            ),
+          ],
+        ),
+        body: LoginForm(state: widget.session),
+      ),
+    );
+  }
 }
 
 class LoginForm extends StatefulWidget {

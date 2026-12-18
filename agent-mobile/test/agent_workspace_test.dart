@@ -80,6 +80,8 @@ void main() {
       );
       await tester.pumpWidget(NpayApp(api: api));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).first,
         'agent@example.invalid',
@@ -106,8 +108,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('back, front'), findsOneWidget);
-      expect(find.text('Not verified'), findsOneWidget);
+      expect(find.text('ID images received'), findsNothing);
+      expect(find.text('The customer phone number has not been verified.'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Profile and support'));
@@ -158,6 +160,8 @@ void main() {
         ),
       );
       await tester.pumpWidget(NpayApp(api: api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).first,

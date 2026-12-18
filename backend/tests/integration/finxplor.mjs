@@ -19,9 +19,13 @@ const db=await pool.connect();
 const prefix='ft_'+randomUUID().replaceAll('-','').slice(0,12)+'_';
 const fixtureSql=sql=>sql.replace('npay_private.mobile_transfer_customer_ready($1,$2)','EXISTS(SELECT FROM npay_app.'+prefix+'assignments WHERE agent_id=$1 AND customer_id=$2)')
   .replace('npay_private.dashboard_wallet_draft_agents($1::uuid) scope','(SELECT agent_id AS account_id FROM npay_app.'+prefix+'assignments WHERE admin_id=$1) scope')
-  .replace(/npay_app\.(delivery_simulations|accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
+  .replace("npay_private.directory_codes(actor,'mobile',ARRAY[customer_])",'npay_app.'+prefix+'assignments WHERE agent_id=actor AND customer_id=customer_')
+  .replace("npay_private.directory_codes(admin_,'customers',ARRAY[customer_])",'npay_app.'+prefix+'assignments WHERE admin_id=admin_ AND customer_id=customer_')
+  .replace("npay_private.directory_codes($1,'customers',ARRAY[$2::uuid])",'npay_app.'+prefix+'assignments WHERE admin_id=$1 AND customer_id=$2')
+  .replace(/npay_app\.(admin_delivery_recipient_visible|delivery_recipient_visible|available_delivery_recipients|saved_delivery_recipients|capture_delivery_recipient|delivery_recipient_records|delivery_simulations|accounts|sessions|top_up_requests|finxplor_sandbox_drafts|finxplor_sandbox_reviews|agent_exchange_rates|finxplor_jobs|finxplor_observations|finxplor_rate_observations)\b/g,
   (_,table)=>'npay_app.'+prefix+table).replace("source_currency text NOT NULL CHECK (source_currency = 'USD')","source_currency text NOT NULL CONSTRAINT finxplor_sandbox_drafts_source_currency_check CHECK (source_currency = 'USD')")
   .replace(/DROP CONSTRAINT (agent_exchange_rates_\w+)/g,(_,name)=>'DROP CONSTRAINT '+prefix+name)
+  .replace(/\bsaved_delivery_recipients\./g,prefix+'saved_delivery_recipients.')
   .replace(/CREATE INDEX (\w+)/g,(_,name)=>'CREATE INDEX '+prefix+name);
 // Keep the synthetic data inside the outer rollback transaction. Each checked-out
 // connection owns its savepoint exclusively, including during concurrent HTTP calls.
@@ -34,7 +38,7 @@ const fixturePool={query:(sql,args)=>db.query(fixtureSql(sql),args),async connec
     if(sql==='BEGIN')return db.query('SAVEPOINT fixture_call');
     if(sql==='ROLLBACK')return db.query('ROLLBACK TO SAVEPOINT fixture_call; RELEASE SAVEPOINT fixture_call');
     if(sql==='COMMIT'){
-      await db.query("SELECT set_config('npay.finxplor_actor','',true),set_config('npay.finxplor_account','',true)");
+      await db.query("SELECT set_config('npay.finxplor_actor','',true),set_config('npay.finxplor_account','',true),set_config('npay.directory_admin','',true)");
       return db.query('RELEASE SAVEPOINT fixture_call');
     }
       return fixturePool.query(sql,sql.includes('pg_advisory_xact_lock')&&args?.[0]?.startsWith('npay:agent-rate:')?[prefix+args[0]]:args);
@@ -70,6 +74,7 @@ const transport=async(url,init)=>{
     quotes:methods.filter(([c])=>c===dest).map(([,deliveryMethod])=>({deliveryMethod,exchangeRate:110,destinationAmount:amount*110}))}});
 };
 const provider=live?configuredReads(process.env,pool,transport):new FinxplorReads('offline-fixture',transport);
+async function run(){
 try{
   assert.ok((await accountMigrationPlan(db)).every(m=>['034_delivery_simulations.sql','035_aed_delivery_pricing.sql'].includes(m.file)));
   await db.query('BEGIN');
@@ -77,11 +82,12 @@ try{
   await db.query('CREATE TABLE npay_app.'+prefix+'assignments (agent_id uuid, customer_id uuid, admin_id uuid)');
   for(const name of ['finxplor_jobs','finxplor_observations','finxplor_rate_observations'])
     await db.query('CREATE TABLE '+fixtureSql('npay_app.'+name)+' (LIKE npay_app.'+name+' INCLUDING ALL)');
-  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql','034_delivery_simulations.sql','035_aed_delivery_pricing.sql']){
+  for(const file of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql','034_delivery_simulations.sql','035_aed_delivery_pricing.sql','038_shared_delivery_recipients.sql','039_saved_delivery_recipients.sql','040_scope_saved_recipient_writes.sql','041_delivery_recipient_edits.sql','042_admin_delivery_recipient_read.sql']){
     const sql=await readFile(new URL('../../database/accounts/'+file,import.meta.url),'utf8');
     await db.query(fixtureSql(sql));
   }
   await db.query(fixtureSql('ALTER TABLE npay_app.finxplor_sandbox_drafts ADD COLUMN quote_observation_id uuid'));
+  await fixturePool.query('ALTER TABLE npay_app.accounts ADD COLUMN agent_code text');
   const session=async(role,channel)=>{
     const token=randomBytes(32).toString('base64url');
     const {rows:[actor]}=await fixturePool.query("INSERT INTO npay_app.accounts(role,name,email,password_hash) VALUES($1,'Test operator',$2,'unusable-fixture') RETURNING id",
@@ -113,6 +119,32 @@ try{
   await call(mobile+'estimates',400,agent,{amountMinor:'1',fee:'0'});
   const {options,estimateOptions}=await call(mobile+'routes',200,agent);
   assert.ok(options.every(o=>['INR','BDT','PKR'].includes(o.currency)));
+  if(!live){
+    const sbi=options.find(o=>o.label==='State Bank of India');
+    assert.ok(sbi);
+    const customer=randomUUID();
+    await fixturePool.query("INSERT INTO npay_app."+prefix+"assignments SELECT a.id,$1,b.id FROM npay_app.accounts a,npay_app.accounts b WHERE a.role='agent' AND b.role='admin'",[customer]);
+    const path=mobile+'customers/'+customer+'/recipients';
+    const body={optionId:sbi.optionId,legalName:'Fixture recipient',reference:'1234567890'};
+    const first=await call(path,200,{...agent,'Idempotency-Key':randomUUID()},body);
+    const editPath=path+'/'+first.id+'/edit?optionId='+sbi.optionId;
+    assert.equal((await call(editPath,200,agent)).reference,body.reference);
+    await call(editPath,401,admin);
+    await call(editPath.replace(customer,randomUUID()),404,agent);
+    const edit={...body,replacesId:first.id,legalName:'Updated fixture',reference:'9999991234'};
+    const headers={...agent,'Idempotency-Key':randomUUID()};
+    const updated=await call(path,200,headers,edit);
+    assert.equal((await call(path,200,headers,edit)).id,updated.id);
+    await call(path,409,{...agent,'Idempotency-Key':randomUUID()},edit);
+    await call(editPath,404,agent);
+    const directory=review+'/customers/'+customer+'/recipients';
+    assert.deepEqual((await call(directory,200,admin)).items,[{id:updated.id,legalName:edit.legalName,maskedReference:'•••• 1234'}]);
+    await call(directory,401,agent);
+    await call(directory.replace(customer,randomUUID()),404,admin);
+    assert.equal((await call(path,200,agent)).items[0].reference,undefined);
+    console.log('PASS SBI edit, immutable replacement, replay, customer scope and masked dashboard read');
+    if(process.argv.includes('--recipient-edit'))return;
+  }
   const saved=[];
   for(const [currency,method] of methods){
     const option=options.find(o=>o.currency===currency&&o.deliveryMethod===method);
@@ -287,7 +319,7 @@ try{
     assert.deepEqual(await call(details,200,admin),{legalName:'Fixture Recipient',maskedReference:'•••• 7890',purpose:'Family support'});
     const recipients=mobile+'customers/'+customerId+'/recipients?optionId='+request.optionId;
     const savedRecipient=(await call(recipients,200,agent)).items[0];
-    assert.deepEqual(savedRecipient,{id:delivery.id,legalName:'Fixture Recipient',maskedReference:'•••• 7890'});
+    assert.deepEqual(savedRecipient,{id:delivery.id,customerId,optionId:request.optionId,legalName:'Fixture Recipient',maskedReference:'•••• 7890'});
     await call(recipients.replace(customerId,randomUUID()),404,agent);
     await call(mobile+'delivery-requests',404,h,{...instruction,recipient:{savedRecipient:randomUUID(),deliveryMethod:'BankAccount',purpose:'Family support',receiveMinor:estimate.receive.amountMinor}});
     assert.equal((await call(mobile+'delivery-requests',200,h,{...instruction,recipient:{savedRecipient:delivery.id,deliveryMethod:'BankAccount',purpose:'Family support',receiveMinor:estimate.receive.amountMinor}})).id,delivery.id);
@@ -363,3 +395,5 @@ try{
     finally{db.release();await pool.end();}
   }
 }
+}
+await run();

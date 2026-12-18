@@ -62,7 +62,7 @@ void main() {
         'deliveryMethod': method,
         'label': institution,
         'branch': '',
-      });
+      }, country: TransferCountry.india);
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(

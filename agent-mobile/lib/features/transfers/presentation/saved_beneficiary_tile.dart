@@ -11,9 +11,11 @@ class SavedBeneficiaryTile extends StatelessWidget {
     this.option,
     this.onTap,
     this.onEdit,
+    this.compact = false,
   });
 
   final WorkspaceRow row;
+  final bool compact;
   final TransferOption? option;
   final VoidCallback? onTap, onEdit;
 
@@ -33,10 +35,15 @@ class SavedBeneficiaryTile extends StatelessWidget {
     final name = (row['legalName'] as String?)?.trim();
     final reference = row['maskedWallet'] ?? row['maskedReference'];
     final branch = delivery?.branch ?? '';
+    final providerAsTitle = compact && (name == null || name.isEmpty);
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        dense: compact,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: compact ? 0 : 4,
+        ),
         minLeadingWidth: 68,
         leading: wallet != null
             ? walletDeliveryLogo(context, wallet)
@@ -44,7 +51,9 @@ class SavedBeneficiaryTile extends StatelessWidget {
             ? deliveryMethodIcon(context, delivery)
             : const Icon(Icons.account_balance),
         title: Text(
-          name == null || name.isEmpty
+          providerAsTitle
+              ? provider
+              : name == null || name.isEmpty
               ? tr(
                   context,
                   'Recipient name unavailable',
@@ -54,7 +63,7 @@ class SavedBeneficiaryTile extends StatelessWidget {
         ),
         subtitle: Text(
           [
-            provider,
+            if (!providerAsTitle) provider,
             if (branch.isNotEmpty && branch.toLowerCase() != 'anywhere') branch,
             if (reference != null) reference,
           ].join(' · '),

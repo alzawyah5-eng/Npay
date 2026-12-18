@@ -48,7 +48,7 @@ List<int> pixel(Uint8List rgba, int width, int x, int y) {
 
 void main() {
   testWidgets(
-    'startup paints the reference holds, eased split and four-second loop, then opens sign-in',
+    'startup paints the reference holds, eased split and four-second loop, then opens welcome',
     (tester) async {
       final startup = Completer<void>();
       await tester.pumpWidget(NpayApp(startup: startup.future));
@@ -75,6 +75,7 @@ void main() {
       startup.complete();
       await tester.pumpAndSettle();
       expect(find.byType(NpayLoader), findsNothing);
+      expect(find.text('Welcome to Npay.'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
     },
   );

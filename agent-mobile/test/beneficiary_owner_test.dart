@@ -28,6 +28,12 @@ void main() {
                     'editable': true,
                     'maskedWallet': '**** 4567',
                     if (id == firstId) 'legalName': 'Test Recipient',
+                    if (req.url.queryParameters['editId'] == id) ...{
+                      'version': 1,
+                      'walletRef': '+8801712344567',
+                      'relationship': 'Family',
+                      'purpose': 'Education',
+                    },
                   },
               ],
             }),
@@ -56,6 +62,9 @@ void main() {
       expect(find.textContaining(firstId), findsNothing);
       expect(find.textContaining(secondId), findsNothing);
       expect(find.byTooltip('Next page'), findsNothing);
+      expect(find.byTooltip('Edit beneficiary'), findsNothing);
+      await tester.tap(find.text('Manage beneficiary'));
+      await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
           of: named,
@@ -67,6 +76,9 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         'Test Recipient',
       );
+      expect(find.text('+8801712344567'), findsOneWidget);
+      expect(find.text('Family'), findsOneWidget);
+      expect(find.text('Education'), findsOneWidget);
     },
   );
 
@@ -101,6 +113,8 @@ void main() {
                           'route': 'BDT_BKASH',
                           'editable': true,
                           'version': 1,
+                          if (req.url.queryParameters['editId'] == 'record-$i')
+                            'walletRef': '+8801712344567',
                         } else ...{
                           'optionId': 'upi',
                           'maskedReference': '**** 4567',
@@ -166,6 +180,13 @@ void main() {
         isNull,
       );
       final last = find.widgetWithText(ListTile, 'Recipient 11');
+      expect(find.byTooltip('Edit beneficiary'), findsNothing);
+      await tester.ensureVisible(find.text('Manage beneficiary'));
+      await tester.tap(find.text('Manage beneficiary'));
+      await tester.pumpAndSettle();
+      await change('Next page');
+      await change('Next page');
+      await tester.ensureVisible(last);
       await tester.tap(
         find.descendant(of: last, matching: find.byTooltip('Edit beneficiary')),
       );
@@ -176,7 +197,13 @@ void main() {
       );
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await change('Previous page');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      if (find.text('Page 1 of 3').evaluate().isNotEmpty) {
+        await change('Next page');
+      } else {
+        await change('Previous page');
+      }
       await tester.tap(find.text('Recipient 5'));
       await tester.pumpAndSettle();
       expect(selected?['id'], 'record-5');
@@ -248,7 +275,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Right'), findsOneWidget);
     expect(find.textContaining('Recipient ID'), findsNothing);
-    expect(find.textContaining('Philippines'), findsNothing);
+    expect(find.text('Philippines · GCash'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Right'),
+        matching: find.textContaining('Philippines'),
+      ),
+      findsNothing,
+    );
     expect(find.textContaining('Wrong'), findsNothing);
     slow.complete(
       http.Response(

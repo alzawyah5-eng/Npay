@@ -55,14 +55,19 @@ export class AgentFinxplorController {
     return this.transfers.simulationStep(id,actor.id,body);
   }
   @Get('customers/:id/recipients') @Header('Cache-Control','no-store')
-  async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option?:string) {
+  async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option?:string,@Query('editId') editId?:string) {
     const actor=await authenticatedAccount(this.pool,req,'agent');
-    return {customerId:id.toLowerCase(),optionId:option,items:await this.transfers.savedRecipients(actor.id,id,option)};
+    return {customerId:id.toLowerCase(),optionId:option,items:await this.transfers.savedRecipients(actor.id,id,option,editId)};
   }
   @Post('customers/:id/recipients') @HttpCode(200)
   async saveRecipient(@Req() req:Request,@Param('id') id:string,@Body() body:unknown) {
     const actor=await authenticatedAccount(this.pool,req,'agent');
     return this.transfers.saveRecipient(actor.id,id,req.get('Idempotency-Key'),body);
+  }
+  @Get('customers/:id/recipients/:recipientId/edit') @Header('Cache-Control','private, no-store')
+  async recipientForEdit(@Req() req:Request,@Param('id') id:string,@Param('recipientId') recipientId:string,@Query('optionId') option?:string) {
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    return this.transfers.recipientForEdit(actor.id,id,recipientId,option);
   }
   @Get('drafts/:id')
   async status(@Req() req:Request,@Param('id') id:string) {
@@ -101,6 +106,11 @@ export class AdminRateController {
 @Controller('v1/admin/finxplor/drafts')
 export class AdminFinxplorController {
   constructor(@Inject('NPAY_ACCOUNT_POOL') private readonly pool:Pool,private readonly transfers:FinxplorService) {}
+  @Get('customers/:customer/recipients') @Header('Cache-Control','private, no-store')
+  async savedRecipients(@Req() req:Request,@Param('customer') customer:string) {
+    const admin=await authenticatedAccount(this.pool,req,'admin');
+    return {items:await this.transfers.adminSavedRecipients(admin.id,customer)};
+  }
   @Get('monitoring')
   async monitoring(@Req() req:Request){
     const admin=await authenticatedAccount(this.pool,req,'admin');

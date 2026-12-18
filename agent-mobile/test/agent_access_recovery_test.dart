@@ -42,6 +42,8 @@ void main() {
         );
         await tester.pumpWidget(NpayApp(api: api));
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, email);
         Future<void> press(String text) async {
           final button = find.text(text).last;

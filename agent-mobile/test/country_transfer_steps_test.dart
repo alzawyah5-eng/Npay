@@ -176,7 +176,7 @@ void main() {
 
           await tap(route.country);
           if (sbi) {
-            final bank = find.widgetWithText(Card, 'Bank account');
+            final bank = find.widgetWithText(Card, 'SBI Bank');
             final upi = find.widgetWithText(Card, 'UPI');
             expect(bank, findsOneWidget);
             expect(upi, findsOneWidget);
@@ -192,15 +192,16 @@ void main() {
             final tile = find.widgetWithText(ListTile, 'GCash');
             expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
           }
-          await tap(
-            route == PracticeRoute.philippines
-                ? 'GCash'
-                : wallet
-                ? 'bKash'
-                : providerMethod == 'BankAccount'
-                ? 'Bank account'
-                : providerMethod,
-          );
+          final provider = route == PracticeRoute.philippines
+              ? 'GCash'
+              : wallet
+              ? 'bKash'
+              : sbi
+              ? 'SBI Bank'
+              : providerMethod == 'UPI'
+              ? 'UPI'
+              : 'Fixture institution';
+          await tap(provider);
           expect(find.text('Select customer'), findsOneWidget);
           expect(find.text('Add customer'), findsOneWidget);
           expect(
@@ -218,6 +219,9 @@ void main() {
               providerMethod == 'UPI' ? 'demo@upi' : '1234567890',
             );
             await tap('Continue to amount');
+            expect(find.text('Test Recipient'), findsNothing);
+            expect(find.byTooltip('Change beneficiary'), findsNothing);
+            expect(find.text('Simulation · No funds will move.'), findsNothing);
             await tester.enterText(find.byType(TextField).first, '1.00');
             await tester.enterText(
               find.widgetWithText(TextField, 'Transfer purpose'),
@@ -225,8 +229,8 @@ void main() {
             );
             await tap('Get estimate');
             expect(find.text('Review & consent'), findsOneWidget);
-            expect(find.text(route.destination), findsOneWidget);
-            expect(find.text('32.10'), findsOneWidget);
+            expect(find.text('${route.destination} 32.10'), findsOneWidget);
+            expect(find.text('1 AED = 32.10 ${route.destination}'), findsOneWidget);
             expect(find.text('Get estimate and save draft'), findsNothing);
           }
           expect(find.text('Practice a transfer'), findsNothing);

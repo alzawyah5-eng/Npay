@@ -31,6 +31,7 @@ flutter:
   assets:
     - assets/branding/
     - assets/branding/payment-providers/
+    - assets/branding/welcome/
     - assets/branding/flags/
     - assets/branding/operations/light_theme/
     - assets/branding/operations/dark_theme/

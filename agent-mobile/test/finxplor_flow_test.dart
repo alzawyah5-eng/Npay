@@ -202,6 +202,8 @@ void main() {
         });
         await tester.pumpWidget(NpayApp(api: NpayApi(client: client)));
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+        await tester.pumpAndSettle();
         Future<void> tap(String text) async {
           final target = text == 'Sign in'
               ? find.widgetWithText(FilledButton, text)
@@ -227,9 +229,21 @@ void main() {
         await tap('Sign in');
         await tap('Send money');
         await tap(country);
-        await tap(method == 'BankAccount' ? 'Bank account' : method);
+        final routeLabel =
+            '$country · ${switch (institution) {
+              'SBI' => 'SBI Bank',
+              'UPI Transfer' => 'UPI',
+              _ => institution,
+            }}';
+        await tap(routeLabel.split(' · ').last);
+        expect(find.text(routeLabel), findsOneWidget);
         await tap('UIN ending 98765432');
         await tap('Beneficiaries');
+        expect(find.text(routeLabel), findsNothing);
+        expect(
+          tester.getTopLeft(find.text('Manage beneficiary')).dy,
+          greaterThan(tester.getTopLeft(find.text('Add beneficiary')).dy),
+        );
         expect(find.text('Saved beneficiaries'), findsOneWidget);
         if (useSaved) {
           expect(find.text('Saved beneficiary'), findsNothing);
@@ -275,6 +289,7 @@ void main() {
           'PKR': 'Pakistan',
         }[currency];
         expect(find.bySemanticsLabel('$flag flag'), findsOneWidget);
+        expect(find.text(routeLabel), findsOneWidget);
         await tester.enterText(find.byType(TextField).first, '1.00');
         await tester.enterText(
           find.widgetWithText(TextField, 'Transfer purpose'),
@@ -286,12 +301,20 @@ void main() {
         }
         expect(find.text('AED 5.00'), findsOneWidget);
         expect(find.text('AED 6.00'), findsOneWidget);
+        expect(find.text(routeLabel), findsOneWidget);
         expect(find.text('Review & consent'), findsOneWidget);
         await tap('Simulate consent');
+        expect(find.text(routeLabel), findsOneWidget);
         expect(find.text('Payment evidence'), findsWidgets);
+        expect(find.text('Total payable'), findsOneWidget);
+        expect(find.text('AED 6.00'), findsOneWidget);
         await tap('Simulate payment');
+        expect(find.text(routeLabel), findsOneWidget);
         expect(find.text('Confirm transfer'), findsOneWidget);
+        expect(find.text('Total wallet debit'), findsOneWidget);
+        expect(find.text('$currency 120.00'), findsOneWidget);
         await tap('Confirm synthetic transfer');
+        expect(find.text(routeLabel), findsOneWidget);
         expect(find.text('Simulation complete'), findsOneWidget);
         expect(submitted, hasLength(useSaved ? 2 : 1));
         expect(submitted.toSet(), hasLength(1));

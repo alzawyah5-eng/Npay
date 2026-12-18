@@ -33,7 +33,7 @@ function loadAndValidateLocalConfiguration(env = process.env) {
 export async function isNpayApiReady(port) {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/v1/health`, {
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return false;
     const health = await response.json();
@@ -66,6 +66,11 @@ export async function runStartupSequence(runScript, {
     return 0;
   }
   if (!await apiPortAvailable()) {
+    // A listener can finish starting, or respond after the first probe timed out.
+    if (await apiAlreadyReady()) {
+      onAlreadyReady();
+      return 0;
+    }
     throw new Error('The local API port is occupied by a process that did not identify as a ready Npay API. No process was stopped.');
   }
   return runScript('dev:api');

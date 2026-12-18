@@ -14,6 +14,7 @@ import '../bloc/finxplor_cubit.dart';
 import '../bloc/agent_rate_cubit.dart';
 import '../data/finxplor_repository.dart';
 import 'delivery_beneficiaries.dart';
+import 'delivery_logo.dart';
 import 'transfer_customer_picker.dart';
 
 class FinxplorPage extends StatefulWidget {
@@ -129,12 +130,19 @@ class _FinxplorPageState extends State<FinxplorPage> {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<FinxplorCubit>();
+    final route = context.select(
+      (FinxplorCubit c) => c.state.options
+          .where((o) => o.id == selected)
+          .firstOrNull
+          ?.routeLabel,
+    );
     if (customer == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Select customer')),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (route != null) Text(route),
             TransferCustomerPicker(AgentWorkspaceRepository(cubit.repo.api), (
               c,
               row,
@@ -173,6 +181,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
           appBar: AppBar(title: const Text('Customer')),
           body: FormBody(
             children: [
+              if (route != null) Text(route),
               Text(customerLabel(customer!)),
               RecordPanel(
                 art: NpayArt.report,
@@ -219,6 +228,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
         child: state.draft != null
             ? DeliverySimulationPage(
                 repo: cubit.repo,
+                country: cubit.country,
                 initial: state.draft!,
                 customerLabel: customerLabel(customer!),
                 beneficiaryName:
@@ -230,31 +240,13 @@ class _FinxplorPageState extends State<FinxplorPage> {
                 appBar: AppBar(title: const Text('Amount & quote')),
                 body: Builder(
                   builder: (context) {
-                    final chosen = state.options
-                        .where((o) => o.id == selected)
-                        .firstOrNull;
                     final estimate = state.estimate;
                     return FormBody(
                       children: [
-                        if (chosen != null) ...[
-                          TransferProgress(step: 2),
-                          Text('Simulation · No funds will move.'),
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(beneficiary!.name),
-                            subtitle: Text(chosen.label),
-                            trailing: IconButton(
-                              tooltip: 'Change beneficiary',
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: state.loading
-                                  ? null
-                                  : () async {
-                                      cubit.editEstimate();
-                                      await chooseBeneficiary(cubit);
-                                    },
-                            ),
-                          ),
+                        if (route != null) ...[
+                          Text(route),
+                          const SizedBox(height: 10),
+                          const TransferProgress(step: 2),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -381,7 +373,8 @@ class _FinxplorPageState extends State<FinxplorPage> {
 }
 
 class DraftSummary extends StatelessWidget {
-  const DraftSummary(this.draft, {super.key});
+  const DraftSummary(this.draft, this.country, {super.key});
+  final TransferCountry country;
   final SandboxDraft draft;
   @override
   Widget build(BuildContext context) => Column(
@@ -389,7 +382,8 @@ class DraftSummary extends StatelessWidget {
     children: [
       Text('Estimated receipt', style: Theme.of(context).textTheme.titleMedium),
       Text(draft.receive, style: Theme.of(context).textTheme.headlineMedium),
-      Text('${draft.source} · ${draft.method} · ${draft.institution}'),
+      Text(deliveryRouteLabel(country, draft.method, draft.institution)),
+      Text(draft.source),
       Text('1 ${draft.sourceCurrency} = ${draft.rate} ${draft.currency}'),
       if (draft.publishedSource != null)
         Text(
@@ -624,6 +618,7 @@ class _DraftHistoryState extends State<DraftHistory> {
         MaterialPageRoute(
           builder: (_) => DeliverySimulationPage(
             repo: widget.repo,
+            country: widget.country,
             initial: SandboxDraft(data),
             customerLabel: 'Customer •••• ${widget.customerId.split('-').last}',
             beneficiaryName:
@@ -695,7 +690,7 @@ class _DraftHistoryState extends State<DraftHistory> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      DraftSummary(draft),
+                      DraftSummary(draft, widget.country),
                       if (draft.simulation != null)
                         OutlinedButton(
                           onPressed: opening

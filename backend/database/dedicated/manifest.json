@@ -383,5 +383,12 @@
     "sha256": "8afa6946d223d9c8983e45d78d2b10431a3b23d1eb4ad0f3887cd8d20be073d4",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 59,
+    "filename": "059_shared_beneficiary_edits.sql",
+    "sha256": "9a1351ff104ecc101ab642f23c70c72075b0bf46cd8898eac0fa1f9f74bbcde9",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

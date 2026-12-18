@@ -148,37 +148,22 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text('${widget.country.flag}  ${widget.country.name}'),
-    ),
+    appBar: AppBar(title: const Text('Payment gateway')),
     body: FormBody(
       children: [
-        Text(
-          'Choose a delivery option',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
         if (widget.country.walletRoute case final route?)
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              minLeadingWidth: 68,
-              leading: walletDeliveryLogo(context, route.wallet),
-              title: Text(route.wallet),
-              subtitle: Text(
-                route.currency,
-                semanticsLabel: 'Registered customer · ${route.currency}',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => CustomerWalletTransfer(
-                    AgentWorkspaceRepository(widget.api),
-                    route: route == WalletRoute.philippines
-                        ? 'PHP_GCASH'
-                        : 'BDT_BKASH',
-                    directToRecipient: true,
-                  ),
+          _GatewayTile(
+            logo: walletDeliveryLogo(context, route.wallet),
+            label: route.wallet,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => CustomerWalletTransfer(
+                  AgentWorkspaceRepository(widget.api),
+                  route: route == WalletRoute.philippines
+                      ? 'PHP_GCASH'
+                      : 'BDT_BKASH',
+                  directToRecipient: true,
                 ),
               ),
             ),
@@ -238,29 +223,13 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
                 spacing: 16,
                 children: [
                   for (final option in deliveryChoices)
-                    Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                        ),
-                        minLeadingWidth: 68,
-                        leading: deliveryMethodIcon(context, option),
-                        title: Text(
-                          option.method == 'BankAccount'
-                              ? 'Bank account'
-                              : option.method,
-                        ),
-                        subtitle: Text(
-                          option.institution.isEmpty
-                              ? '${widget.country.currency} · Finxplor'
-                              : '${widget.country.currency} · ${option.institution}',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () {
-                          selectedOptionId = option.id;
-                          openFinxplor(context, destination);
-                        },
-                      ),
+                    _GatewayTile(
+                      logo: deliveryMethodIcon(context, option),
+                      label: deliveryName(option.method, option.institution),
+                      onTap: () {
+                        selectedOptionId = option.id;
+                        openFinxplor(context, destination);
+                      },
                     ),
                 ],
               );
@@ -269,4 +238,44 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
       ],
     ),
   );
+}
+
+class _GatewayTile extends StatelessWidget {
+  const _GatewayTile({
+    required this.logo,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Widget logo;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 16,
+          vertical: 8,
+        ),
+        horizontalTitleGap: compact ? 8 : 16,
+        leading: SizedBox(
+          width: compact ? 52 : 68,
+          child: Center(widthFactor: 1, heightFactor: 1, child: logo),
+        ),
+        title: Text(
+          label,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        trailing: Icon(Icons.chevron_right, color: theme.colorScheme.primary),
+        onTap: onTap,
+      ),
+    );
+  }
 }

@@ -422,3 +422,223 @@ class TransferProgress extends StatelessWidget {
     );
   }
 }
+
+class TransferPaymentSummary extends StatelessWidget {
+  const TransferPaymentSummary({
+    super.key,
+    required this.amount,
+    required this.recorded,
+    required this.simulated,
+    required this.current,
+  });
+  final String amount;
+  final bool recorded, simulated, current;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              current ? 'Total payable' : 'Previous quote total',
+              style: theme.textTheme.labelLarge,
+            ),
+            Text(
+              amount,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Divider(height: 28),
+            Row(
+              children: [
+                Icon(
+                  !current
+                      ? Icons.update
+                      : recorded
+                      ? Icons.check_circle_outline
+                      : Icons.schedule,
+                  color: colors.primary,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    !current
+                        ? 'Quote needs refreshing'
+                        : simulated
+                        ? (recorded
+                              ? 'Simulation recorded'
+                              : 'Awaiting simulated payment')
+                        : recorded
+                        ? 'Payment verified'
+                        : 'Awaiting payment verification',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TransferConsentReceipt extends StatelessWidget {
+  const TransferConsentReceipt({
+    super.key,
+    required this.recipientName,
+    required this.delivery,
+    required this.sender,
+    required this.received,
+    required this.sent,
+    required this.fee,
+    required this.debit,
+    required this.rate,
+    required this.current,
+  });
+
+  final String recipientName,
+      delivery,
+      sender,
+      received,
+      sent,
+      fee,
+      debit,
+      rate;
+  final bool current;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: colors.primaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    current
+                        ? 'Recipient gets'
+                        : 'Recipient gets · Previous quote',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  Text(
+                    received,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    recipientName,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  Text(
+                    delivery,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sender',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                Text(sender, style: theme.textTheme.titleSmall),
+                const Divider(height: 20),
+                TransferFact('Send amount', sent),
+                TransferFact('Service fee', fee),
+                TransferFact('Exchange rate', rate),
+                const Divider(height: 16),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      'Total wallet debit',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    Text(
+                      debit,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TransferConfirmationSummary extends StatelessWidget {
+  const TransferConfirmationSummary({
+    super.key,
+    required this.received,
+    required this.recipient,
+    required this.debit,
+  });
+  final String received, recipient, debit;
+  @override
+  Widget build(BuildContext context) => Card.outlined(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Recipient gets', style: Theme.of(context).textTheme.labelLarge),
+          Text(
+            received,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(recipient),
+          const Divider(height: 24),
+          TransferFact('Total wallet debit', debit),
+        ],
+      ),
+    ),
+  );
+}

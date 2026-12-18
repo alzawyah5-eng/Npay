@@ -191,7 +191,10 @@ class _BranchPickerState extends State<_BranchPicker> {
                 return ListTile(
                   leading: deliveryMethodIcon(c, e.option),
                   title: Text(
-                    e.option.branch.isEmpty ? e.option.label : e.option.branch,
+                    e.option.branch.trim().isEmpty ||
+                            e.option.branch.trim().toLowerCase() == 'anywhere'
+                        ? e.option.routeLabel
+                        : e.option.branch,
                   ),
                   onTap: () => Navigator.pop(c, e),
                 );

@@ -198,18 +198,16 @@ void main() {
       expect(find.text('GCash'), findsNothing);
       await tester.tap(find.text('Pakistan'));
       await tester.pumpAndSettle();
-      expect(find.text('Bank account'), findsOneWidget);
-      expect(find.text('PKR · Test bank'), findsOneWidget);
+      expect(find.text('Test bank'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bangladesh'));
       await tester.pumpAndSettle();
       expect(find.text('bKash'), findsOneWidget);
-      expect(find.text('COTC'), findsOneWidget);
-      expect(find.widgetWithText(ListTile, 'BDT'), findsOneWidget);
+      expect(find.text('Cash pickup'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('bKash')).dx,
-        tester.getTopLeft(find.text('COTC')).dx,
+        tester.getTopLeft(find.text('Cash pickup')).dx,
       );
       await tester.tap(find.text('bKash'));
       await tester.pumpAndSettle();
@@ -234,6 +232,7 @@ void main() {
       await tester.ensureVisible(next);
       await tester.tap(next);
       await tester.pumpAndSettle();
+      expect(find.text('Bangladesh · bKash'), findsOneWidget);
       expect(find.text('Amount & quote'), findsOneWidget);
     },
   );
@@ -284,8 +283,8 @@ void main() {
         find.text('The customer phone number has not been verified.'),
         findsOneWidget,
       );
-      expect(find.text('front, back'), findsOneWidget);
-      expect(paths, ['/v1/mobile/workspace/customers/case']);
+      expect(find.text('ID images received'), findsNothing);
+      expect(paths, isEmpty);
     },
   );
   testWidgets(
@@ -425,6 +424,7 @@ void main() {
       expect(find.text('Recipient gets · Estimate'), findsOneWidget);
       expect(find.textContaining('Estimated receipt'), findsNothing);
       expect(find.textContaining('Indicative rate'), findsNothing);
+      expect(find.text('Philippines · GCash'), findsOneWidget);
       expect(find.text('Review quote'), findsNothing);
       await tester.enterText(find.byType(TextField), '1.25');
       await tester.tap(find.text('Get transfer quote'));
@@ -438,11 +438,13 @@ void main() {
         'Simulate payment',
         'Confirm synthetic transfer',
       ]) {
+        expect(find.text('Philippines · GCash'), findsOneWidget);
         await tester.tap(find.text(action));
         await tester.pumpAndSettle();
       }
       expect(find.text('Confirm transfer'), findsOneWidget);
-      expect(find.text('AED 100.00'), findsOneWidget);
+      expect(find.text('Philippines · GCash'), findsOneWidget);
+      expect(find.text('Available capacity'), findsNothing);
       expect(find.text('AED 1.35'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
       expect(writes, [
@@ -555,12 +557,24 @@ void main() {
   testWidgets('approved customer details continue to recipient selection', (
     tester,
   ) async {
-    String? requested;
+    final requested = <String>[];
     final api = NpayApi(
       client: MockClient((request) async {
-        requested = request.url.path;
-        if (request.url.path.endsWith('/workspace/customers/case')) {
-          return http.Response(jsonEncode({'status': 'APPROVED'}), 200);
+        requested.add(request.url.path);
+        if (request.url.path.endsWith('/workspace/transfers')) {
+          expect(request.url.queryParameters['customer'], 'customer-ref');
+          return http.Response(jsonEncode({'items': []}), 200);
+        }
+        if (request.url.path.endsWith('/finxplor/customers/customer-ref/recipients')) {
+          return http.Response(jsonEncode({'customerId': 'customer-ref', 'items': [
+            {'id': 'delivery-ref', 'customerId': 'customer-ref', 'optionId': 'upi',
+             'legalName': 'Saved UPI recipient', 'maskedReference': '1234'},
+          ]}), 200);
+        }
+        if (request.url.path.endsWith('/routes')) {
+          return http.Response(jsonEncode({'options': [
+            {'optionId': 'upi', 'currency': 'INR', 'label': 'UPI', 'deliveryMethod': 'UPI'},
+          ]}), 200);
         }
         expect(
           request.url.path,
@@ -602,13 +616,32 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Customer details'), findsOneWidget);
+    expect(find.text('APPROVED'), findsOneWidget);
+    expect(find.text('Refresh customer status'), findsNothing);
+    expect(find.text('Identity status'), findsNothing);
+    expect(find.text('Beneficiaries'), findsOneWidget);
+    expect(find.text('Transfer history'), findsOneWidget);
+    expect(requested, isEmpty);
+    await tester.tap(find.text('Transfer history'));
+    await tester.pumpAndSettle();
+    expect(find.text('No transfers recorded for this customer.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Beneficiaries'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved beneficiaries'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Send money'));
     await tester.pumpAndSettle();
     expect(find.text('Select beneficiary'), findsOneWidget);
+    expect(find.text('Manage beneficiaries'), findsNothing);
+    expect(find.text('Choose a beneficiary'), findsNothing);
+    expect(find.text('Saved UPI recipient'), findsOneWidget);
     expect(find.textContaining('bKash'), findsOneWidget);
     expect(
       requested,
-      '/v1/mobile/workspace/customers/customer-ref/beneficiaries',
+      contains('/v1/mobile/workspace/customers/customer-ref/beneficiaries'),
     );
     await tester.tap(find.textContaining('bKash').first);
     await tester.pumpAndSettle();

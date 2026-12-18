@@ -78,19 +78,25 @@ void main() {
             };
           } else if (path.endsWith('/one/recipients') && req.method == 'POST') {
             final body = jsonDecode(req.body);
+            final editing = body['replacesId'] != null;
             expect(body, {
               'optionId': 'p$index',
-              'legalName': 'Test Recipient',
+              'legalName': editing ? 'Updated Recipient' : 'Test Recipient',
+              if (editing) 'replacesId': 'saved',
               'reference': route.$5,
             });
+            if (editing) records.clear();
             records.add({
-              'id': 'saved',
+              'id': editing ? 'updated' : 'saved',
               'customerId': 'one',
               'optionId': body['optionId'],
               'legalName': body['legalName'],
               'maskedReference': '•••• 1234',
             });
             result = records.single;
+          } else if (path.endsWith('/one/recipients/saved/edit')) {
+            expect(req.url.queryParameters['optionId'], 'p$index');
+            result = {...records.single, 'reference': route.$5};
           } else {
             expect(
               path,
@@ -202,6 +208,23 @@ void main() {
       expect(find.text('Test Recipient'), findsOneWidget);
       expect(find.textContaining('Recipient ID'), findsNothing);
       expect(find.textContaining('•••• 1234'), findsOneWidget);
+      final edit = find.byTooltip('Edit beneficiary');
+      expect(edit, findsNothing);
+      await press('Manage beneficiary');
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(find.text('Test Recipient'), findsOneWidget);
+      expect(find.text(route.$5), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Beneficiary legal name'),
+        'Updated Recipient',
+      );
+      await press('Save beneficiary');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Updated Recipient'), findsOneWidget);
+      expect(find.text('Test Recipient'), findsNothing);
     });
   }
 }

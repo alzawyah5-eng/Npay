@@ -44,10 +44,17 @@ Widget _providerLogo(BuildContext context, String asset, String name) {
 Widget walletDeliveryLogo(BuildContext context, String name) =>
     _providerLogo(context, name.toLowerCase(), name);
 
-({String asset, String name})? deliveryBrand(TransferOption option) {
-  final label = ('${option.method} ${option.institution}')
-      .toLowerCase()
-      .replaceAll(RegExp('[^a-z0-9]+'), ' ');
+({String asset, String name})? deliveryBrand(TransferOption option) =>
+    _deliveryBrand(option.method, option.institution);
+
+({String asset, String name})? _deliveryBrand(
+  String method,
+  String institution,
+) {
+  final label = ('$method $institution').toLowerCase().replaceAll(
+    RegExp('[^a-z0-9]+'),
+    ' ',
+  );
   for (final brand in _brands.entries) {
     if (brand.key.hasMatch(label)) {
       final (asset, name) = brand.value;
@@ -56,6 +63,33 @@ Widget walletDeliveryLogo(BuildContext context, String name) =>
   }
   return null;
 }
+
+String deliveryName(String method, String institution) {
+  final brand = _deliveryBrand(method, institution);
+  if (brand != null) return brand.name;
+  if (institution.trim().isNotEmpty) return institution.trim();
+  return switch (method) {
+    'BankAccount' => 'Bank account',
+    'COTC' => 'Cash pickup',
+    _ => method,
+  };
+}
+
+String deliveryRouteLabel(
+  TransferCountry country,
+  String method,
+  String institution,
+) => '${country.name} · ${deliveryName(method, institution)}';
+
+extension TransferRouteLabel on TransferOption {
+  String get routeLabel => deliveryRouteLabel(country, method, institution);
+}
+
+String walletRouteLabel(String route) => switch (route) {
+  'PHP_GCASH' => 'Philippines · GCash',
+  'BDT_BKASH' => 'Bangladesh · bKash',
+  _ => throw ArgumentError.value(route, 'route'),
+};
 
 Widget? deliveryLogo(BuildContext context, TransferOption option) {
   final brand = deliveryBrand(option);

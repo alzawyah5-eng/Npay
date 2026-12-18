@@ -1,3 +1,4 @@
+import '../../../core/api.dart';
 import 'saved_beneficiary_tile.dart';
 import '../../agent_workspace/data/agent_workspace_repository.dart';
 import '../../../shared/npay_icon.dart';
@@ -41,6 +42,7 @@ class DeliveryBeneficiaries extends StatefulWidget {
 }
 
 class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
+  int revision = 0;
   late String? selected = widget.selectedOptionId;
 
   @override
@@ -78,18 +80,6 @@ class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
           }
           return FormBody(
             children: [
-              if (option != null)
-                BeneficiaryRouteHeader(
-                  name: option.institution.isEmpty
-                      ? option.method
-                      : option.institution,
-                  detail: [
-                    cubit.country.name,
-                    cubit.country.currency,
-                    if (option.branch.isNotEmpty) option.branch,
-                  ].join(' / '),
-                  logo: deliveryMethodIcon(context, option),
-                ),
               if (options.length > 1 || option == null)
                 DropdownButtonFormField<String>(
                   key: ValueKey(selected),
@@ -102,7 +92,17 @@ class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
                     for (final o in options)
                       DropdownMenuItem(
                         value: o.id,
-                        child: Text(o.label, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          widget.initialOptionId != null
+                              ? (o.branch.trim().isEmpty
+                                    ? 'No branch specified'
+                                    : o.branch)
+                              : o.branch.trim().isEmpty ||
+                                    o.branch.trim().toLowerCase() == 'anywhere'
+                              ? o.routeLabel
+                              : '${o.routeLabel} · ${o.branch}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: (id) => setState(() => selected = id),
@@ -123,9 +123,42 @@ class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
                     }
                   },
                 ),
+                OutlinedButton(
+                  child: Text(
+                    tr(context, 'Manage beneficiary', 'إدارة المستفيد'),
+                  ),
+                  onPressed: () async {
+                    final cubit = context.read<FinxplorCubit>();
+                    await Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (c) => Scaffold(
+                          appBar: AppBar(
+                            title: Text(
+                              tr(c, 'Manage beneficiary', 'إدارة المستفيد'),
+                            ),
+                          ),
+                          body: FormBody(
+                            children: [
+                              BlocProvider.value(
+                                value: cubit,
+                                child: _SavedBeneficiaries(
+                                  customerId: widget.customerId,
+                                  option: option,
+                                  manage: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                    if (mounted) setState(() => revision++);
+                  },
+                ),
                 const SectionHeading('Saved beneficiaries'),
                 _SavedBeneficiaries(
-                  key: ValueKey((widget.customerId, option.id)),
+                  key: ValueKey((widget.customerId, option.id, revision)),
                   customerId: widget.customerId,
                   option: option,
                 ),
@@ -143,7 +176,9 @@ class _SavedBeneficiaries extends StatefulWidget {
     super.key,
     required this.customerId,
     required this.option,
+    this.manage = false,
   });
+  final bool manage;
   final String customerId;
   final TransferOption option;
   @override
@@ -182,26 +217,124 @@ class _SavedBeneficiariesState extends State<_SavedBeneficiaries> {
           subtitle: 'Add a beneficiary for this customer and delivery option.',
         );
       }
-      return SavedBeneficiaryPages(
-        tiles: [
-          for (final row in rows)
-            SavedBeneficiaryTile(
-              row,
-              option: widget.option,
-              onTap: () => Navigator.pop(
-                context,
-                DeliveryBeneficiary(
-                  widget.option,
-                  row['legalName'],
-                  row['maskedReference'],
-                  savedId: row['id'],
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SavedBeneficiaryPages(
+            tiles: [
+              for (final row in rows)
+                SavedBeneficiaryTile(
+                  row,
+                  option: widget.option,
+                  onEdit: !widget.manage
+                      ? null
+                      : () async {
+                          if (await editDeliveryRecipient(
+                                context,
+                                context.read<FinxplorCubit>().repo.api,
+                                widget.customerId,
+                                widget.option,
+                                row,
+                              ) &&
+                              mounted) {
+                            setState(() => results = load());
+                          }
+                        },
+                  onTap: widget.manage
+                      ? null
+                      : () => Navigator.pop(
+                          context,
+                          DeliveryBeneficiary(
+                            widget.option,
+                            row['legalName'],
+                            row['maskedReference'],
+                            savedId: row['id'],
+                          ),
+                        ),
                 ),
-              ),
-            ),
+            ],
+          ),
         ],
       );
     },
   );
+}
+
+Future<bool> editDeliveryRecipient(
+  BuildContext context,
+  NpayApi api,
+  String customer,
+  TransferOption option,
+  WorkspaceRow row,
+) async {
+  final path = 'mobile/finxplor/customers/$customer/recipients';
+  final id = row['id'];
+  try {
+    final response = await api.request(
+      '$path/${Uri.encodeComponent(id as String)}/edit?optionId=${Uri.encodeQueryComponent(option.id)}',
+    );
+    if (response is! Map ||
+        response['id'] != id ||
+        response['customerId'] != customer ||
+        response['optionId'] != option.id) {
+      throw StateError(
+        'This beneficiary is no longer available. Reopen the beneficiary list.',
+      );
+    }
+    final name = response['legalName'];
+    final reference = response['reference'];
+    if (name is! String || reference is! String || reference.isEmpty) {
+      throw StateError(
+        'The API did not return editable beneficiary details. Check that the current Npay backend is running.',
+      );
+    }
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true)
+      return false;
+    final key = api.key();
+    final saved = await Navigator.push<DeliveryBeneficiary>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DeliveryBeneficiaryForm(
+          option,
+          initialName: name,
+          initialReference: reference,
+          continueToAmount: false,
+          save: (name, reference) async {
+            final result = await api.request(path, {
+              'optionId': option.id,
+              'legalName': name,
+              'reference': reference,
+              'replacesId': id,
+            }, key);
+            if (result['customerId'] != customer ||
+                result['optionId'] != option.id ||
+                result['id'] is! String) {
+              throw StateError('Could not verify the saved beneficiary.');
+            }
+            return DeliveryBeneficiary(
+              option,
+              name,
+              result['maskedReference'],
+              savedId: result['id'],
+            );
+          },
+        ),
+      ),
+    );
+    return saved != null;
+  } catch (error) {
+    if (context.mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is StateError
+                ? error.message
+                : 'Could not read the beneficiary response. Check your connection and try again.',
+          ),
+        ),
+      );
+    return false;
+  }
 }
 
 class DeliveryBeneficiaryForm extends StatefulWidget {
@@ -209,12 +342,15 @@ class DeliveryBeneficiaryForm extends StatefulWidget {
     this.option, {
     super.key,
     this.save,
+    this.initialName,
+    this.initialReference,
     this.continueToAmount = true,
   });
   final TransferOption option;
   final Future<DeliveryBeneficiary> Function(String name, String reference)?
   save;
   final bool continueToAmount;
+  final String? initialName, initialReference;
   @override
   State<DeliveryBeneficiaryForm> createState() => _BeneficiaryFormState();
 }
@@ -223,7 +359,8 @@ class _BeneficiaryFormState extends State<DeliveryBeneficiaryForm> {
   bool busy = false;
   String? problem;
   final form = GlobalKey<FormState>();
-  final name = TextEditingController(), reference = TextEditingController();
+  late final name = TextEditingController(text: widget.initialName);
+  late final reference = TextEditingController(text: widget.initialReference);
   @override
   void dispose() {
     name.dispose();
@@ -253,10 +390,7 @@ class _BeneficiaryFormState extends State<DeliveryBeneficiaryForm> {
         child: FormBody(
           children: [
             BeneficiaryRouteHeader(
-              name:
-                  deliveryBrand(widget.option)?.name ??
-                  widget.option.institution,
-              detail: widget.option.label,
+              name: widget.option.routeLabel,
               logo: deliveryMethodIcon(context, widget.option),
             ),
             TextFormField(

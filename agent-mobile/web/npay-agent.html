@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103f32">
+<title>Npay | Agent app</title>
+<link rel="icon" href="icons/Icon-192.png">
+<style>
+@font-face{font-family:Manrope;src:url("assets/assets/fonts/Manrope-Variable.ttf") format("truetype"),url("../assets/fonts/Manrope-Variable.ttf") format("truetype");font-weight:200 800;font-display:swap}
+.logo img{display:block;width:clamp(88px,26cqw,122px);height:auto}
+#screen img.action-icon{width:26px;height:26px;object-fit:contain}
+#screen #learn .action-icon{width:24px;height:24px}
+#screen #sign{text-decoration:none;display:flex;align-items:center;justify-content:center}
+a:focus-visible{outline:3px solid #bc974a;outline-offset:3px}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 47%,#3f6355,#173d31 72%,#102d25);font:16px Manrope,sans-serif;color:#f5f3e8;display:grid;place-items:center}
+#screen{--ink:#173d31;--edge:#173d3133;--paper:#f5f3e8;--gold:#d8b773;--base:#103f32;width:min(100vw,480px);height:min(100dvh,960px);position:relative;background:var(--base);isolation:isolate;box-shadow:0 13px 80px #061e1a70;overflow:auto;scrollbar-width:none;container-type:inline-size}
+#screen.dark{--ink:#f5f3e8;--edge:#ffffff4a;--base:#082d25}
+#landing{width:100%;min-height:100%;position:relative;display:flex;flex-direction:column;justify-content:flex-end}
+#sky{position:relative;min-height:310px;min-height:max(310px,75cqw);flex:1 1 auto;pointer-events:none}
+#flight{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+#screen button,#tour button{touch-action:manipulation;font:inherit;color:inherit;background:none;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s ease}
+#screen button:active,#tour button:active{transform:scale(.96)}
+button:focus-visible{outline:3px solid #bc974a;outline-offset:3px}
+#screen svg,#tour svg{width:20px;height:20px;display:block;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#screen header{position:absolute;inset:0 0 auto 0;display:flex;flex-flow:row nowrap;justify-content:space-between;align-items:center;color:var(--ink);padding:max(env(safe-area-inset-top),clamp(12px,4dvh,39px)) 5.1cqw 0;z-index:1}
+#screen .logo{font-size:7.4cqw;font-weight:700;letter-spacing:-.05em;display:flex;align-items:center;gap:1.35cqw;font-family:Manrope,sans-serif}
+#screen .logo svg{width:9.6cqw;height:9.6cqw;stroke:none}
+#tour:lang(ar),#welcome:lang(ar){font-family:Manrope,sans-serif}
+#welcome{padding:0 6.7cqw max(13px,env(safe-area-inset-bottom),clamp(14px,3.8dvh,40px));display:flex;flex-direction:column;align-items:center;text-align:center}
+#tag{display:flex;gap:14px;align-items:center;color:var(--gold);font-size:clamp(12px,3.2cqw,15px);font-weight:700;letter-spacing:.19em;line-height:1.55;margin-top:1.8cqw}
+#tag:before,#tag:after{content:"";width:7cqw;height:1px;background:currentColor}
+#screen h1{margin:clamp(12px,2.1dvh,24px) 0 0;font-size:9.35cqw;font-weight:700;letter-spacing:-.046em;line-height:1.16}
+#screen h1 span{color:var(--gold)}
+#desc{font-size:clamp(15px,4.24cqw,20px);line-height:1.47;color:#d6e5d9;letter-spacing:-.012em;margin:clamp(10px,1.7dvh,20px) 0 0;max-width:75cqw;text-wrap:balance}
+#welcome:lang(ar) #tag,#welcome:lang(ar) h1,#welcome:lang(ar) #desc{letter-spacing:0}
+#welcome:lang(ar) h1{font-size:8.15cqw;line-height:1.5}
+#welcome:lang(ar) #desc{font-size:clamp(14px,4cqw,19px);line-height:1.72;max-width:81cqw}
+#screen #sign{background:#f5f3e8;gap:.55em;width:100%;height:clamp(52px,14.85cqw,68px);border-radius:60px;font-size:clamp(17px,4.45cqw,21px);font-weight:700;letter-spacing:-.01em;color:#173d31;margin-top:clamp(20px,3.95dvh,44px)}
+#screen #learn{gap:.55em;font-weight:500;margin-top:clamp(6px,1.8dvh,21px);min-height:48px;font-size:clamp(15px,4.05cqw,19px)}
+#tour{width:min(100vw,450px);padding:24px 24px max(env(safe-area-inset-bottom),26px);border:none;border-radius:30px;background:#f5f7f2;color:#173d31;text-align:center}
+#tour.dark{background:#153a30;color:#f5f3e8}
+#tour::backdrop{background:#041d1799;backdrop-filter:blur(4px)}
+#tour .closer{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:500}
+#tour #dismiss{border:1px solid #849e9066;width:44px;height:44px;border-radius:50%}
+#tour img{width:min(156px,23dvh);height:auto;margin:8px 0}
+#tour h2{font-size:26px;margin:0}
+#tour p{line-height:1.55;font-size:16px;margin:12px auto;min-height:5em;max-width:310px}
+#tour .row{display:flex;gap:8px}
+#tour .row button{border-radius:24px;background:#166548;color:#fff;min-height:50px;flex:1;font-weight:700}
+#tour.dark .row button{background:#f5f3e8;color:#173d31}
+#tour #prev{background:transparent;color:inherit;border:1px solid #82948599}
+#tour #prev[hidden]{display:none}
+@media(max-height:720px){#welcome{padding-bottom:max(8px,env(safe-area-inset-bottom))}#screen h1{margin-top:9px}#screen #desc{margin-top:7px}#screen #sign{margin-top:18px;height:52px}#screen #learn{margin-top:4px}#screen header{padding-top:max(12px,env(safe-area-inset-top))}}
+@media(min-width:500px){#screen{border-radius:24px}#screen{width:min(450px,51dvh);min-width:338px;max-height:94dvh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="screen">
+<div id="landing">
+<canvas id="flight" aria-hidden="true"></canvas>
+<header>
+<div class="logo" dir="ltr"><img id="brand" alt="Npay Agent"></div>
+</header>
+<div id="sky"></div>
+<div id="welcome">
+<div id="tag">AGENT APP</div>
+<h1 id="headline">Welcome to Npay<span>.</span></h1>
+<p id="desc">Verify customers, send money and track transfers in one place.</p>
+<a id="sign" href="./"><img class="action-icon" data-icon="security" alt=""><span>Sign in</span></a>
+<button id="learn"><img class="action-icon" data-icon="guide_practice" alt=""><span>How it works</span></button>
+</div>
+</div>
+</main>
+<dialog id="tour" aria-labelledby="chapter"><div class="closer"><span id="number"></span><button id="dismiss" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div aria-live="polite"><img id="item" alt=""><h2 id="chapter"></h2><p id="help"></p></div><div class="row"><button id="prev"></button><button id="next"></button></div></dialog>
+<script>
+// Drawing coordinates are in 390 x 500 scene units. No third party runtime.
+(function (root) {
+  'use strict';
+  const pi=Math.PI, clamp=x=>Math.min(1,Math.max(0,x)), u=(x,a,b)=>clamp((x-a)/(b-a));
+  const ramp=(x,a,b)=>{let p=u(x,a,b);return p*p*(3-2*p)};
+  const out=(x,a,b)=>1-(1-u(x,a,b))**3;
+  function dot(c,x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,2*pi);c.fill()}
+  function ring(c,x,y,r,color,width){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(x,y,r,0,2*pi);c.stroke()}
+  const measures=[[42,292,102,278,212,238,157,210],[157,210,107,184,80,273,151,275],[151,275,214,277,257,197,194,196],[194,196,165,195,108,181,138,167]];
+  let samples=[],L=0;
+  for(const seg of measures){
+    for(let i=0;i<=90;i++){
+      const p=i/90,q=1-p;
+      const channel=k=>q*q*q*seg[k]+3*q*q*p*seg[k+2]+3*q*p*p*seg[k+4]+p*p*p*seg[k+6];
+      let x=channel(0),y=channel(1),prev=samples[samples.length-1];
+      if(prev)L+=Math.hypot(prev[1]-x,prev[2]-y);
+      samples.push([L,x,y]);
+    }
+  }
+  function at(d){
+    d=Math.max(0,Math.min(d,L));
+    let l=0,r=samples.length-1;
+    while(l<r-1){const m=(l+r)>>1;if(samples[m][0]<d)l=m;else r=m}
+    const a=samples[l],b=samples[r],p=(d-a[0])/(b[0]-a[0]||1);
+    return [a[1]+(b[1]-a[1])*p,a[2]+(b[2]-a[2])*p];
+  }
+  function glint(c,x,y,k,r,col){
+    c.save();c.translate(x,y);c.globalAlpha*=k;c.scale(r,r);
+    c.beginPath();c.moveTo(0,-1.45);c.quadraticCurveTo(.1,-.1,1,0);c.quadraticCurveTo(.1,.1,0,1.45);
+    c.quadraticCurveTo(-.1,.1,-1,0);c.quadraticCurveTo(-.1,-.1,0,-1.45);c.fillStyle=col;c.fill();c.restore();
+  }
+  function fly(c,t,night,rocket){
+    const gold=night?'#efd18e':'#aa7d34';
+    const progress=ramp(t,0,6);
+    const distance=L*progress;
+    const [x,y]=at(distance), before=at(distance-0.1), after=at(distance+0.1);
+    const pitch=Math.atan2(after[1]-before[1],after[0]-before[0]);
+    const turn=-0.43-pitch;
+    const angle=pitch+0.43+Math.atan2(Math.sin(turn),Math.cos(turn))*ramp(progress,.78,1);
+    const width=56+170*ramp(progress,.72,1), height=width*.5;
+
+    dot(c,42,292,3,gold);
+    ring(c,42,292,6,gold,1);
+    for(let d=10;d<distance;d+=5.9){
+      const [dx,dy]=at(d);
+      dot(c,dx,dy,1.1,gold);
+    }
+    if(rocket.complete && rocket.naturalWidth){
+      // The visible edges of the two original PNGs have different transparent insets.
+      const crop=night?[17,28,1721,859]:[18,32,1717,852];
+      c.save();
+      c.translate(x,y);
+      c.rotate(angle);
+      c.drawImage(rocket,...crop,-width*.22,-height*.9,width,height);
+      c.restore();
+    }
+    [[69,179,4,1],[238,117,3,3],[309,139,4.8,2.4],[272,227,2.3,0.7],[84,193,2,1.4],[318,123,2.2,1.8]].forEach(([gx,gy,r,offset])=>{
+      const strength=.2+.8*((Math.sin(t*2.25+offset*3.4)+1)*.5)**2;
+      glint(c,gx,gy,strength*ramp(t,offset*.5,offset*.5+1),r*(.65+.5*strength),night?'#ffe1a1':'#bd9648');
+    });
+  }
+  function draw(c,w,h,skyH,t,night,bg,rocket){
+    // The lower portion extends to keep the controls clear of the system gesture area.
+    let base=night?'#082d25':'#103f32';
+    c.fillStyle=base;c.fillRect(0,0,w,h);
+    c.save();c.beginPath();c.rect(0,0,w,skyH);c.clip();
+    c.save();c.scale(w/390,skyH/500);
+    let zoom=1+.09*(1-out(t,0,8));
+    c.save();c.translate(260,340);c.scale(zoom,zoom);if(bg.complete && bg.naturalWidth)c.drawImage(bg,-260,-340,390,500);c.restore();
+    let fade=c.createLinearGradient(0,434,0,500);fade.addColorStop(0,base+'00');fade.addColorStop(1,base);
+    c.fillStyle=fade;c.fillRect(0,434,390,66);c.restore();
+    const scale=Math.min(w/390,skyH/380);
+    c.translate((w-390*scale)/2,(skyH-380*scale)/2);
+    c.scale(scale,scale);
+    fly(c,t,night,rocket);
+    c.restore();
+    c.save();c.translate(0,h);c.scale(w/390,w/390);
+    // Guilloché engraving inspired by banknote line work.
+    c.strokeStyle=night?'#81b29f':'#97c8ae';c.lineWidth=.62;
+    for(let i=0;i<16;i++){
+      c.globalAlpha=.065*(1-i/22);c.beginPath();c.moveTo(-22,-108+5*i);
+      c.bezierCurveTo(103,-98+5*i+7*Math.sin(t*.7),135,104+7*i,269,-13+3*i);
+      c.bezierCurveTo(336,-75+2*i,390,-62+5*i,450,-66+9*i);c.stroke();
+    }c.restore();
+  }
+  root.NpayFlight={draw,out,ramp};
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),screen=$('screen'),canvas=$('flight'),ctx=canvas.getContext('2d');
+const arQuery=matchMedia('(prefers-reduced-motion: reduce)'),nightQuery=matchMedia('(prefers-color-scheme: dark)');
+const ar=navigator.language.toLowerCase().split('-')[0]==='ar';
+let dark=nightQuery.matches,run=!arQuery.matches,elapsed=run?0:8,prev=0,raf=0,frozen=false,step=0,loading=true;
+const tr=(en,arabic)=>ar?arabic:en;
+const branding=location.protocol==='file:'?'../assets/branding/':'assets/assets/branding/';
+const artwork=name=>{const image=new Image();image.src=branding+'welcome/'+name;return image};
+const art=['sky-light.webp','sky-dark.webp'].map(artwork);
+const rockets=['rocket-light.png','rocket-dark.png'].map(artwork);
+const projectIcon=(key,night)=>branding+'operations/'+(night?'dark_theme/':'light_theme/')+key+'.webp';
+function arrange(){
+ screen.classList.toggle('dark',dark);$('tour').classList.toggle('dark',dark);
+ $('brand').src=branding+(dark?'npay-agent-logo-reverse.png':'npay-agent-logo.png');
+ for (const img of document.querySelectorAll('[data-icon]')){
+   img.src=projectIcon(img.dataset.icon,img.closest('#sign')?false:img.closest('#learn')?true:dark);
+ }
+ screen.style.setProperty('--fold',dark?'#e7f5e5':'#166548');screen.style.setProperty('--fold2',dark?'#e8e4d7':'#174e3d');
+ document.documentElement.lang=tr('en','ar');document.documentElement.dir=tr('ltr','rtl');
+ $('tag').textContent=tr('AGENT APP','تطبيق الوكيل');
+ $('headline').innerHTML=tr('Welcome to Npay','مرحباً بك في <bdi>Npay</bdi>')+'<span>.</span>';
+ $('desc').textContent=tr('Verify customers, send money and track transfers in one place.','تحقّق من هوية العملاء وأرسل الحوالات وتابعها من مكان واحد.');
+ $('sign').lastElementChild.textContent=tr('Sign in','تسجيل الدخول');$('learn').lastElementChild.textContent=tr('How it works','كيف يعمل التطبيق؟');
+ updateSignIn();redraw();
+}
+function redraw(){
+ if(loading)return;
+ const w=canvas.offsetWidth,h=canvas.offsetHeight,d=Math.min(3,window.devicePixelRatio||1);
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+ ctx.setTransform(d,0,0,d,0,0);
+ NpayFlight.draw(ctx,w,h,$('sky').offsetHeight,elapsed,dark,art[+dark],rockets[+dark]);
+ const intro=[['tag',.06,.78,19],['headline',.23,1.23,31],['desc',.48,1.42,24]];
+ for(const [id,lo,hi,dy] of intro){
+  const el=$(id);el.style.opacity=run?NpayFlight.ramp(elapsed,lo,hi-.14):1;
+  el.style.transform='translateY('+(run?(1-NpayFlight.out(elapsed,lo,hi))*dy:0)+'px)';
+ }
+}
+function tick(now){
+ raf=0;if(!run||frozen||document.hidden||loading){prev=0;return}
+ if(prev)elapsed=Math.min(8,elapsed+(now-prev)/1000);
+ prev=now;if(elapsed>=8){run=false}redraw();if(run)raf=requestAnimationFrame(tick);
+}
+function sync(){prev=0;cancelAnimationFrame(raf);redraw();if(run&&!loading&&!frozen&&!document.hidden)raf=requestAnimationFrame(tick)}
+nightQuery.addEventListener('change',e=>{dark=e.matches;arrange()});
+document.addEventListener('visibilitychange',sync);
+arQuery.addEventListener('change',()=>{if(arQuery.matches){run=false;elapsed=8;sync()}});
+function halt(){frozen=true;sync()}
+function resume(){frozen=false;sync()}
+// The Flutter entry point restores the session or opens its authenticated sign-in flow.
+const signIn=new URL(location.protocol==='file:'?'http://127.0.0.1:4300/':'./',location.href);
+function updateSignIn(){
+ signIn.searchParams.set('entry','sign-in');
+ signIn.searchParams.set('lang',ar?'ar':'en');
+ $('sign').href=signIn.href;
+}
+
+const stages=[
+ ['kyc_verification','Verify a customer','تحقّق من هوية العميل','Scan both sides of the Emirates ID and review the customer’s details.','امسح وجهي بطاقة الهوية الإماراتية وراجع بيانات العميل.'],
+ ['send_money','Prepare a transfer','جهّز حوالة','Check the recipient, transfer fee and payout amount with the customer.','راجع بيانات المستفيد والرسوم والمبلغ الذي سيستلمه مع العميل.'],
+ ['transactions','Track the transfer','تتبّع الحوالة','Check the transfer status and share the receipt when the money arrives.','تابع حالة الحوالة وشارك الإيصال عند وصول المبلغ.']
+];
+function showStep(){
+ const [image,name,aname,desc,adesc]=stages[step];
+ $('item').src=projectIcon(image,dark);$('chapter').textContent=tr(name,aname);$('help').textContent=tr(desc,adesc);
+ $('number').textContent=tr('Step '+(step+1)+' of 3','الخطوة '+(step+1)+' من 3');
+ $('dismiss').setAttribute('aria-label',tr('Close','إغلاق'));$('prev').hidden=!step;
+ $('prev').textContent=tr('Back','السابق');$('next').textContent=step===2?tr('Done','تم'):tr('Next','التالي');
+ if(!arQuery.matches)$('item').animate([{opacity:.2,transform:'translateY(15px) scale(.94)'},{opacity:1,transform:'none'}],{duration:380,easing:'ease-out'})
+}
+$('tour').addEventListener('close',resume);
+$('learn').onclick=()=>{halt();step=0;$('tour').showModal();showStep()};
+$('prev').onclick=()=>{if(step>0)--step;showStep()};
+$('next').onclick=()=>{if(step===2)$('tour').close();else{++step;showStep()}};
+$('dismiss').onclick=()=>$('tour').close();
+new ResizeObserver(redraw).observe($('sky'));
+arrange();Promise.allSettled([...art,...rockets].map(im=>im.decode())).then(()=>{loading=false;sync()});
+})();
+</script>
+
+</body></html>

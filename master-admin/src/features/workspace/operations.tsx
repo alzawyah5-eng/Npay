@@ -17,6 +17,27 @@ import { FundingEvidence } from "./funding-evidence";
 import { RequestReceipt } from "./request-receipt";
 
 export type Section = "wallets" | "topups" | "customers" | "kyc";
+function SavedDeliveryRecipients({customerId}:{customerId:string}) {
+  const {t}=useLanguage();
+  const [rows,setRows]=useState<{id:string;legalName:string;maskedReference:string}[]>();
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  async function load(){
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result=await adminRequest<{items:NonNullable<typeof rows>}>(
+        "finxplor/drafts/customers/"+encodeURIComponent(customerId)+"/recipients");
+      setRows(result.items);
+    } catch {setFailed(true);} finally {setBusy(false);}
+  }
+  return <section>
+    <button type="button" disabled={busy} onClick={load}>{t("View saved delivery beneficiaries","عرض مستفيدي التحويل المحفوظين")}</button>
+    {failed && <p role="alert">{t("Could not load beneficiaries.","تعذر تحميل المستفيدين.")}</p>}
+    {rows && (rows.length ? <ul>{rows.map(row=><li key={row.id}>{row.legalName} · {row.maskedReference}</li>)}</ul>
+      : <p>{t("No saved delivery beneficiaries.","لا يوجد مستفيدون محفوظون.")}</p>)}
+  </section>;
+}
 type Wallet = {
   id: string;
   code: string;
@@ -499,6 +520,7 @@ export function OperationalWorkspace({
               [t("Status", "الحالة"), customer.status],
             ]}
           />
+          <SavedDeliveryRecipients key={customer.id} customerId={customer.id}/>
         </Modal>
       )}
       {section === "kyc" && kyc && (

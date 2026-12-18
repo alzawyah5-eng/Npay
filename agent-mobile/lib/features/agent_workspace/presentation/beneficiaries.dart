@@ -27,12 +27,18 @@ class BeneficiariesPage extends StatefulWidget {
     this.route,
     this.customerTitle,
     this.selectForTransfer = false,
+    this.manage = false,
     this.onDeliverySelected,
+    this.onWalletSelected,
+    this.onPrevious,
   });
   final AgentWorkspaceRepository repo;
   final String customer;
   final String? customerTitle;
   final bool selectForTransfer;
+  final bool manage;
+  final ValueChanged<WorkspaceRow>? onWalletSelected;
+  final VoidCallback? onPrevious;
   final Future<void> Function(DeliveryEntry, DeliveryBeneficiary)?
   onDeliverySelected;
   final String? route;
@@ -109,7 +115,19 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
     });
   }
 
+  void selectWallet(WorkspaceRow row) {
+    final select = widget.onWalletSelected;
+    if (select != null) {
+      select(row);
+    } else {
+      Navigator.pop(context, row);
+    }
+  }
+
+  bool loadingDetails = false;
+
   Future<void> edit([WorkspaceRow? row]) async {
+    if (loadingDetails) return;
     String? walletRoute = row?['route'] ?? widget.route;
     final owner = widget.customer;
     if (walletRoute == null) {
@@ -161,13 +179,69 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
       }
       walletRoute = picked.wallet;
     }
+    WorkspaceRow? details;
+    if (row != null) {
+      setState(() => loadingDetails = true);
+      try {
+        final response = await widget.repo.api.request(
+          '$path?editId=${Uri.encodeQueryComponent(row['id'] as String)}',
+        );
+        final matches = ownedBeneficiaries(
+          response,
+          owner,
+          route: walletRoute,
+        ).where((item) => item['id'] == row['id'] && item['editable'] == true);
+        if (matches.length != 1) {
+          throw StateError(
+            tr(
+              context,
+              'This beneficiary is no longer available to edit.',
+              'لم يعد تعديل هذا المستفيد متاحاً.',
+            ),
+          );
+        }
+        details = matches.single;
+        if (details['walletRef'] is! String || details['version'] is! int) {
+          throw StateError(
+            tr(
+              context,
+              'The API did not return editable wallet details. Check that the current Npay backend is running.',
+              'لم تُرجع الخدمة بيانات المحفظة للتعديل. تحقق من تشغيل الإصدار الحالي للخدمة.',
+            ),
+          );
+        }
+      } catch (error) {
+        if (mounted && owner == widget.customer) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                error is StateError
+                    ? error.message
+                    : tr(
+                        context,
+                        'Could not load saved recipient details. Refresh and try again.',
+                        'تعذر تحميل بيانات المستفيد. حدّث الصفحة وحاول مجدداً.',
+                      ),
+              ),
+            ),
+          );
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => loadingDetails = false);
+      }
+      if (!mounted ||
+          owner != widget.customer ||
+          ModalRoute.of(context)?.isCurrent != true)
+        return;
+    }
     final saved = await Navigator.push<WorkspaceRow>(
       context,
       MaterialPageRoute(
         builder: (_) => _BeneficiaryForm(
           widget.repo,
           path,
-          row,
+          details,
           route: walletRoute,
           useForTransfer: widget.selectForTransfer,
         ),
@@ -175,7 +249,7 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
     );
     if (saved != null && mounted && saved['customerId'] == widget.customer) {
       if (widget.selectForTransfer) {
-        Navigator.pop(context, saved);
+        selectWallet(saved);
         return;
       }
       reload();
@@ -184,7 +258,18 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
 
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(title: Text(tr(c, 'Beneficiaries', 'المستفيدون'))),
+    appBar: AppBar(
+      leading: widget.onPrevious == null
+          ? null
+          : BackButton(onPressed: widget.onPrevious),
+      title: Text(
+        widget.onPrevious != null
+            ? tr(c, 'Select beneficiary', 'اختر المستفيد')
+            : widget.manage
+            ? tr(c, 'Manage beneficiary', 'إدارة المستفيد')
+            : tr(c, 'Beneficiaries', 'المستفيدون'),
+      ),
+    ),
     body: SafeArea(
       top: false,
       child: ListView(
@@ -194,23 +279,34 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
             Text(widget.customerTitle!),
             const SizedBox(height: 12),
           ],
-          if (widget.route != null) ...[
-            BeneficiaryRouteHeader(
-              name: widget.route == 'PHP_GCASH' ? 'GCash' : 'bKash',
-              detail: widget.route == 'PHP_GCASH' ? 'PHP' : 'BDT',
-              logo: walletDeliveryLogo(
-                c,
-                widget.route == 'PHP_GCASH' ? 'GCash' : 'bKash',
-              ),
+          if (!widget.manage) ...[
+            FilledButton.icon(
+              onPressed: edit,
+              icon: const NpayIcon(NpayArt.beneficiary, size: 26),
+              label: Text(tr(c, 'Add beneficiary', 'إضافة مستفيد')),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              child: Text(tr(c, 'Manage beneficiary', 'إدارة المستفيد')),
+              onPressed: () async {
+                await Navigator.push<void>(
+                  c,
+                  MaterialPageRoute(
+                    builder: (_) => BeneficiariesPage(
+                      widget.repo,
+                      widget.customer,
+                      route: widget.route,
+                      customerTitle: widget.customerTitle,
+                      manage: true,
+                    ),
+                  ),
+                );
+                if (mounted) reload();
+              },
+            ),
           ],
-          FilledButton.icon(
-            onPressed: edit,
-            icon: const NpayIcon(NpayArt.beneficiary, size: 26),
-            label: Text(tr(c, 'Add beneficiary', 'إضافة مستفيد')),
-          ),
           SectionHeading(tr(c, 'Saved beneficiaries', 'المستفيدون المسجلون')),
+          if (loadingDetails) const LinearProgressIndicator(),
           FutureBuilder(
             future: data,
             builder: (c, s) {
@@ -258,7 +354,21 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
                       for (final item in deliveries)
                         SavedBeneficiaryTile(
                           item.row,
+                          compact: widget.onPrevious != null,
                           option: item.entry?.option,
+                          onEdit: !widget.manage || item.entry == null
+                              ? null
+                              : () async {
+                                  if (await editDeliveryRecipient(
+                                        context,
+                                        widget.repo.api,
+                                        widget.customer,
+                                        item.entry!.option,
+                                        item.row,
+                                      ) &&
+                                      mounted)
+                                    reload();
+                                },
                           onTap:
                               widget.selectForTransfer &&
                                   widget.onDeliverySelected != null &&
@@ -277,12 +387,13 @@ class _BeneficiariesState extends State<BeneficiariesPage> {
                       for (final r in rows)
                         SavedBeneficiaryTile(
                           r,
+                          compact: widget.onPrevious != null,
                           onTap: widget.selectForTransfer
-                              ? () => Navigator.pop(c, r)
-                              : r['editable'] == true
+                              ? () => selectWallet(r)
+                              : null,
+                          onEdit: widget.manage && r['editable'] == true
                               ? () => edit(r)
                               : null,
-                          onEdit: r['editable'] == true ? () => edit(r) : null,
                         ),
                     ],
                   ),
@@ -317,12 +428,18 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
   final recipientForm = GlobalKey<FormState>();
   late final id = widget.row?['id'] ?? widget.repo.api.key();
   late String route = widget.row?['route'] ?? widget.route ?? 'BDT_BKASH';
-  final ref = TextEditingController();
+  late final ref = TextEditingController(
+    text: widget.row?['walletRef'] as String?,
+  );
   late final name = TextEditingController(
     text: widget.row?['legalName'] as String?,
   );
-  final relationship = TextEditingController();
-  final purpose = TextEditingController();
+  late final relationship = TextEditingController(
+    text: widget.row?['relationship'] as String?,
+  );
+  late final purpose = TextEditingController(
+    text: widget.row?['purpose'] as String?,
+  );
   String? error;
   bool busy = false;
   @override
@@ -392,8 +509,7 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
       padding: const EdgeInsets.all(20),
       children: [
         BeneficiaryRouteHeader(
-          name: route == 'PHP_GCASH' ? 'GCash' : 'bKash',
-          detail: route == 'PHP_GCASH' ? 'PHP' : 'BDT',
+          name: walletRouteLabel(route),
           logo: walletDeliveryLogo(c, route == 'PHP_GCASH' ? 'GCash' : 'bKash'),
         ),
         if (widget.useForTransfer) ...[
