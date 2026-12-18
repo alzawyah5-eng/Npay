@@ -60,6 +60,7 @@ export async function ready(client,settings){
     'post_verified_refund(uuid,text)':['npay_api'],
     'claim_work()':['npay_worker'],
     'process_observation()':['npay_worker'],
+    'prepare_sandbox_instruction(uuid,uuid,text,npay.positive_minor,text,bigint,text,text,text,text,text,npay.positive_minor,timestamptz,text,uuid)':['npay_api'],
     'prepare_sandbox_instruction(uuid,uuid,text,npay.positive_minor,text,bigint,text,text,text,text,text,npay.positive_minor,timestamptz,text)':['npay_api'],
     'approve_sandbox_instruction(uuid,text,text,text)':['npay_api'],
     'submit_sandbox_transfer(uuid,text,text,text)':['npay_api'],

@@ -44,17 +44,22 @@ Widget _providerLogo(BuildContext context, String asset, String name) {
 Widget walletDeliveryLogo(BuildContext context, String name) =>
     _providerLogo(context, name.toLowerCase(), name);
 
-Widget? deliveryLogo(BuildContext context, TransferOption option) {
+({String asset, String name})? deliveryBrand(TransferOption option) {
   final label = ('${option.method} ${option.institution}')
       .toLowerCase()
       .replaceAll(RegExp('[^a-z0-9]+'), ' ');
   for (final brand in _brands.entries) {
     if (brand.key.hasMatch(label)) {
       final (asset, name) = brand.value;
-      return _providerLogo(context, asset, name);
+      return (asset: asset, name: name);
     }
   }
   return null;
+}
+
+Widget? deliveryLogo(BuildContext context, TransferOption option) {
+  final brand = deliveryBrand(option);
+  return brand == null ? null : _providerLogo(context, brand.asset, brand.name);
 }
 
 Widget deliveryMethodIcon(BuildContext context, TransferOption option) {

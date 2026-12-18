@@ -89,6 +89,7 @@ async function setup(){
     await c.query(isolate('CREATE TABLE npay_app.finxplor_rate_observations(observation_id uuid PRIMARY KEY)'));
     for(const name of ['001_accounts.sql','005_finxplor_transfer_drafts.sql','010_finxplor_operator_scope.sql','012_finxplor_trial_execution.sql','016_agent_exchange_rates.sql','030_finxplor_draft_customer.sql','031_agent_rate_base_currency.sql','032_customer_delivery_review.sql','034_delivery_simulations.sql','035_aed_delivery_pricing.sql'])
       await c.query(isolate(await readFile(new URL('../../database/accounts/'+name,import.meta.url),'utf8')));
+    await c.query(isolate('ALTER TABLE npay_app.accounts ADD COLUMN agent_code text'));
     await c.query(isolate('ALTER TABLE npay_app.finxplor_sandbox_drafts ADD COLUMN quote_observation_id uuid'));
     await c.query('COMMIT');created=true;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

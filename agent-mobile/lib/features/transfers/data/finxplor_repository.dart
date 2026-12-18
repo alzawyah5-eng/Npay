@@ -78,14 +78,33 @@ class FinxplorRepository {
   }
 
   Future<List<TransferOption>> options(TransferCountry country) async {
-    final data = await api.request('mobile/finxplor/routes');
+    final catalogue = await deliveryOptions();
     return [
-      for (final row in data['options'])
-        if (row['currency'] == country.currency) TransferOption(row),
-      for (final row in data['estimateOptions'] ?? const [])
-        if (row['currency'] == country.currency)
-          TransferOption(row, estimateOnly: true),
+      for (final item in catalogue)
+        if (item.country == country) item.option,
     ];
+  }
+
+  Future<List<({TransferCountry country, TransferOption option})>>
+  deliveryOptions() async {
+    final data = await api.request('mobile/finxplor/routes');
+    final result = <({TransferCountry country, TransferOption option})>[];
+    final seen = <String>{};
+    for (final estimate in [false, true]) {
+      for (final row
+          in data[estimate ? 'estimateOptions' : 'options'] ?? const []) {
+        final country = TransferCountry.values
+            .where((c) => c.currency == row['currency'])
+            .firstOrNull;
+        if (country != null && seen.add(row['optionId'])) {
+          result.add((
+            country: country,
+            option: TransferOption(row, estimateOnly: estimate),
+          ));
+        }
+      }
+    }
+    return result;
   }
 
   Future<TransferEstimate> estimate(Map<String, dynamic> body) async =>

@@ -114,6 +114,7 @@ export async function migrateStaging(pool) {
         npay_app.payout_check_schedule,npay_app.payout_check_events,npay_app.payout_notification_hints,
         npay_app.finxplor_accounts,npay_app.finxplor_jobs,npay_app.finxplor_observations,npay_app.finxplor_transfer_history,
         npay_app.finxplor_wallet_snapshots,npay_app.finxplor_rate_observations,npay_app.finxplor_quotes,
+        npay_app.delivery_recipient_records,npay_app.saved_delivery_recipients,npay_app.available_delivery_recipients,
         npay_app.finxplor_quote_methods,npay_app.finxplor_sandbox_drafts,npay_app.finxplor_sandbox_reviews,
         npay_app.finxplor_trial_orders,npay_app.finxplor_trial_events TO npay_accounts;
       GRANT SELECT (key_id) ON npay_app.agent_onboarding,npay_app.mobile_kyc_key TO npay_accounts;

@@ -173,8 +173,8 @@ class _AgentShellState extends State<AgentShell> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(top: 3),
                           child: Text(
                             t(
-                              'Assigned customers only',
-                              'العملاء المعيّنون فقط',
+                              'Organization customers',
+                              'عملاء المؤسسة',
                             ),
                           ),
                         ),

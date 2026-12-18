@@ -55,9 +55,14 @@ export class AgentFinxplorController {
     return this.transfers.simulationStep(id,actor.id,body);
   }
   @Get('customers/:id/recipients') @Header('Cache-Control','no-store')
-  async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option:string) {
+  async recipients(@Req() req:Request,@Param('id') id:string,@Query('optionId') option?:string) {
     const actor=await authenticatedAccount(this.pool,req,'agent');
     return {customerId:id.toLowerCase(),optionId:option,items:await this.transfers.savedRecipients(actor.id,id,option)};
+  }
+  @Post('customers/:id/recipients') @HttpCode(200)
+  async saveRecipient(@Req() req:Request,@Param('id') id:string,@Body() body:unknown) {
+    const actor=await authenticatedAccount(this.pool,req,'agent');
+    return this.transfers.saveRecipient(actor.id,id,req.get('Idempotency-Key'),body);
   }
   @Get('drafts/:id')
   async status(@Req() req:Request,@Param('id') id:string) {

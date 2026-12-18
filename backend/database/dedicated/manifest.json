@@ -369,5 +369,19 @@
     "sha256": "710fba3df882fec92fdf235eaae2d405223e4af96511706d3eda8e2b1e08326e",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 57,
+    "filename": "057_shared_agent_directory.sql",
+    "sha256": "ab92d8e3d4a2e8aecf36c8065a2b6698b63fdb4cb1c4cbd09cc5bb96b52961b6",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 58,
+    "filename": "058_shared_customer_transfers.sql",
+    "sha256": "8afa6946d223d9c8983e45d78d2b10431a3b23d1eb4ad0f3887cd8d20be073d4",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

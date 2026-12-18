@@ -300,7 +300,7 @@ export function OperationalWorkspace({
       headers = [
         t("Customer ID", "رقم العميل"),
         ...(section==="customers"?[t("Customer name","اسم العميل")]:[]),
-        t("Agent", "الوكيل"),
+        t("Registering agent", "وكيل التسجيل"),
         t("KYC status", "حالة الهوية"),
         section === "kyc"
           ? t("ID expiry", "انتهاء الهوية")

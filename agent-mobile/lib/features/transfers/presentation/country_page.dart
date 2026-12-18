@@ -161,7 +161,7 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              minLeadingWidth: 58,
+              minLeadingWidth: 68,
               leading: walletDeliveryLogo(context, route.wallet),
               title: Text(route.wallet),
               subtitle: Text(
@@ -243,7 +243,7 @@ class _CountryOptionsPageState extends State<_CountryOptionsPage> {
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                         ),
-                        minLeadingWidth: 58,
+                        minLeadingWidth: 68,
                         leading: deliveryMethodIcon(context, option),
                         title: Text(
                           option.method == 'BankAccount'

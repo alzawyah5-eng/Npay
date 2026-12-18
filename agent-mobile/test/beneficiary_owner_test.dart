@@ -9,6 +9,180 @@ import 'package:npay_agent/features/agent_workspace/data/agent_workspace_reposit
 import 'package:npay_agent/features/agent_workspace/presentation/beneficiaries.dart';
 
 void main() {
+  testWidgets(
+    'Wallet recipients show names and masked endings without displaying IDs',
+    (tester) async {
+      const firstId = '01000000-0000-4000-8000-000000004567';
+      const secondId = '02000000-0000-4000-8000-000000004567';
+      final api = NpayApi(
+        client: MockClient(
+          (req) async => http.Response(
+            jsonEncode({
+              'customerId': 'owner',
+              'items': [
+                for (final id in [firstId, secondId])
+                  {
+                    'id': id,
+                    'customerId': 'owner',
+                    'route': 'BDT_BKASH',
+                    'editable': true,
+                    'maskedWallet': '**** 4567',
+                    if (id == firstId) 'legalName': 'Test Recipient',
+                  },
+              ],
+            }),
+            200,
+          ),
+        ),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BeneficiariesPage(
+            AgentWorkspaceRepository(api),
+            'owner',
+            route: 'BDT_BKASH',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final named = find.widgetWithText(ListTile, 'Test Recipient');
+      final legacy = find.widgetWithText(
+        ListTile,
+        'Recipient name unavailable',
+      );
+      expect(legacy, findsOneWidget);
+      expect(find.textContaining('**** 4567'), findsNWidgets(2));
+      expect(find.textContaining(firstId), findsNothing);
+      expect(find.textContaining(secondId), findsNothing);
+      expect(find.byTooltip('Next page'), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: named,
+          matching: find.byTooltip('Edit beneficiary'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Test Recipient',
+      );
+    },
+  );
+
+  testWidgets(
+    'Mixed beneficiaries page together and actions use the visible recipient',
+    (tester) async {
+      final api = NpayApi(
+        client: MockClient((req) async {
+          final path = req.url.path;
+          final wallet = path.endsWith('/beneficiaries');
+          final response = path.endsWith('/routes')
+              ? {
+                  'options': [
+                    {
+                      'optionId': 'upi',
+                      'currency': 'INR',
+                      'deliveryMethod': 'UPI',
+                      'label': 'UPI',
+                      'branch': 'Anywhere',
+                    },
+                  ],
+                }
+              : {
+                  'customerId': 'owner',
+                  'items': [
+                    for (var i = wallet ? 3 : 0; i < (wallet ? 12 : 3); i++)
+                      {
+                        'id': 'record-$i',
+                        'legalName': 'Recipient $i',
+                        'customerId': 'owner',
+                        if (wallet) ...{
+                          'route': 'BDT_BKASH',
+                          'editable': true,
+                          'version': 1,
+                        } else ...{
+                          'optionId': 'upi',
+                          'maskedReference': '**** 4567',
+                        },
+                      },
+                  ],
+                };
+          return http.Response(jsonEncode(response), 200);
+        }),
+      );
+      addTearDown(api.close);
+      WorkspaceRow? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              child: const Text('Open'),
+              onPressed: () async {
+                selected = await Navigator.push<WorkspaceRow>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => BeneficiariesPage(
+                      AgentWorkspaceRepository(api),
+                      'owner',
+                      selectForTransfer: true,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      Future<void> change(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.chevron_left),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(find.text('Recipient 4'), findsOneWidget);
+      expect(find.text('Recipient 5'), findsNothing);
+      await change('Next page');
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      expect(find.text('Recipient 0'), findsNothing);
+      await change('Next page');
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.chevron_right),
+            )
+            .onPressed,
+        isNull,
+      );
+      final last = find.widgetWithText(ListTile, 'Recipient 11');
+      await tester.tap(
+        find.descendant(of: last, matching: find.byTooltip('Edit beneficiary')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Recipient 11',
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await change('Previous page');
+      await tester.tap(find.text('Recipient 5'));
+      await tester.pumpAndSettle();
+      expect(selected?['id'], 'record-5');
+    },
+  );
+
   test('Saved delivery recipients need matching customer and option IDs', () {
     final data = {
       'customerId': 'two',
@@ -73,6 +247,8 @@ void main() {
     await tester.pumpWidget(page('two'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Right'), findsOneWidget);
+    expect(find.textContaining('Recipient ID'), findsNothing);
+    expect(find.textContaining('Philippines'), findsNothing);
     expect(find.textContaining('Wrong'), findsNothing);
     slow.complete(
       http.Response(

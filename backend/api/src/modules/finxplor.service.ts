@@ -65,6 +65,12 @@ function readInstruction(key:Buffer,row:{agent_id:string;request_key:string;reci
   const [legalName,reference,purpose]:string[]=JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString());
   return {legalName,reference,purpose};
 }
+function validateRecipientReference(option:{deliveryMethod:string;label:string},reference:string){
+  const format=option.deliveryMethod==='UPI'?/^[a-z0-9._+-]+@[a-z0-9.-]+$/i:
+        option.deliveryMethod==='COTC'||/jazz\s*cash|easy\s*paisa/i.test(option.label)?/^\+?\d(?:[ ()-]*\d){5,19}$/:
+        /^[a-z0-9][a-z0-9 -]{3,49}$/i;
+  if(!format.test(reference))throw error('Check the recipient reference for this delivery method.',400);
+}
 function draftInput(input:unknown,key:unknown) {
   if (typeof key!=='string'||!uuid.test(key)||!record(input)||
       Object.keys(input).some(k=>!['currency','optionId','amountMinor','senderFixture','recipientFixture','customerId','agentRateId','sourceCurrency'].includes(k)))
@@ -190,8 +196,8 @@ export class FinxplorService {
         if(typeof savedRecipient!=='string'||!uuid.test(savedRecipient)||legalName!==undefined||reference!==undefined)
           throw error('Invalid saved recipient.',400);
         const row=await this.asOperator(agent,async db=>(await db.query(
-          'SELECT agent_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE agent_id=$1 AND customer_id=$2 AND option_id=$3 AND id=$4 AND recipient_instruction IS NOT NULL',
-          [agent,input.customerId,input.optionId,savedRecipient])).rows[0]);
+          'SELECT agent_id,request_key,recipient_instruction FROM npay_app.available_delivery_recipients WHERE customer_id=$1 AND option_id=$2 AND id=$3',
+          [input.customerId,input.optionId,savedRecipient])).rows[0]);
         if(!row)throw error('Recipient unavailable for this customer and route.',404);
         ({legalName,reference}=readInstruction(secret,row));
       }
@@ -226,12 +232,7 @@ export class FinxplorService {
     if(options.length!==1)throw unavailable();
     const option=options[0];
     if(method && option.deliveryMethod!==method)throw unavailable();
-    if(recipientReference){
-      const format=option.deliveryMethod==='UPI'?/^[a-z0-9._+-]+@[a-z0-9.-]+$/i:
-        option.deliveryMethod==='COTC'||/jazz\s*cash|easy\s*paisa/i.test(option.label)?/^\+?\d(?:[ ()-]*\d){5,19}$/:
-        /^[a-z0-9][a-z0-9 -]{3,49}$/i;
-      if(!format.test(recipientReference))throw error('Check the recipient reference for this delivery method.',400);
-    }
+    if(recipientReference)validateRecipientReference(option,recipientReference);
     const quote=simulate?null:await this.read(c=>c.quote({currency:'USD',amountMinor:input.amountMinor},input.currency));
     const prices=quote?.methods.filter(m=>m.deliveryMethod===option.deliveryMethod);
     if(quote && prices?.length!==1)throw error('The sandbox could not price the selected delivery method.',409);
@@ -316,18 +317,46 @@ export class FinxplorService {
     const {legalName,reference,purpose}=readInstruction(await onboardingKey(this.pool),row);
     return {...draft,beneficiary:{legalName,maskedReference:'•••• '+reference.slice(-4),purpose}};
   }
-  async savedRecipients(agent:string,customer:string,option:string){
-    if(!uuid.test(customer)||!/^[a-f0-9]{64}$/.test(option))throw error('Choose a customer and delivery option.',400);
+  async saveRecipient(agent:string,customer:string,requestKey:unknown,body:unknown){
+    if(!uuid.test(customer)||typeof requestKey!=='string'||!uuid.test(requestKey)||!record(body)||
+      typeof body.optionId!=='string'||!/^[a-f0-9]{64}$/.test(body.optionId)||
+      typeof body.legalName!=='string'||!body.legalName.trim()||body.legalName.length>120||
+      typeof body.reference!=='string'||!body.reference.trim()||body.reference.length>100)throw error('Enter the beneficiary details.',400);
+    const {optionId}=body, legalName=body.legalName.trim(), reference=body.reference.trim();
+    const catalog=await this.routes();
+    const option=[...catalog.options,...catalog.estimateOptions].find(o=>o.optionId===optionId);
+    if(!option)throw error('Refresh the available delivery options.',409);
+    validateRecipientReference(option,reference);
     return this.asOperator(agent,async db=>{
+      const visible=await db.query('SELECT npay_app.delivery_recipient_visible($1) AS allowed',[customer]);
+      if(!visible.rows[0].allowed)throw error('Customer unavailable.',404);
+      const key=await onboardingKey(db);
+      const pin=await db.query('INSERT INTO npay_app.mobile_kyc_key(key_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET key_id=excluded.key_id WHERE npay_app.mobile_kyc_key.key_id=excluded.key_id RETURNING singleton',[createHash('sha256').update(key).digest('hex')]);
+      if(!pin.rowCount)throw error('Customer encryption unavailable.',503);
+      await db.query(`INSERT INTO npay_app.saved_delivery_recipients(agent_id,customer_id,option_id,request_key,recipient_instruction)
+        VALUES($1,$2,$3,$4,$5) ON CONFLICT(agent_id,request_key) DO NOTHING`,
+        [agent,customer,optionId,requestKey,seal(key,Buffer.from(JSON.stringify([legalName,reference])),agent+'/'+requestKey+'/delivery')]);
+      const {rows:[row]}=await db.query('SELECT * FROM npay_app.saved_delivery_recipients WHERE agent_id=$1 AND request_key=$2 AND customer_id=$3 AND option_id=$4',[agent,requestKey,customer,optionId]);
+      if(!row)throw error('This save request has changed.',409);
+      const original=readInstruction(key,row);
+      if(original.legalName!==legalName||original.reference!==reference)throw error('This save request has changed.',409);
+      return {id:row.id,customerId:row.customer_id,optionId,legalName,maskedReference:'•••• '+reference.slice(-4)};
+    });
+  }
+  async savedRecipients(agent:string,customer:string,option?:string){
+    if(!uuid.test(customer)||(option!==undefined&&!/^[a-f0-9]{64}$/.test(option)))throw error('Choose a customer and delivery option.',400);
+    return this.asOperator(agent,async db=>{
+      if(option!==undefined){
       await db.query("SELECT set_config('npay.nonprod_phone_transfer_bypass',$1,true)",[String(localUnverifiedPhoneTransferAllowed())]);
       const {rows:[eligibility]}=await db.query('SELECT npay_private.mobile_transfer_customer_ready($1,$2) AS ready',[agent,customer]);
       if(!eligibility.ready)throw error('Customer unavailable.',404);
-      const {rows}=await db.query('SELECT id,agent_id,customer_id,option_id,request_key,recipient_instruction FROM npay_app.finxplor_sandbox_drafts WHERE agent_id=$1 AND customer_id=$2 AND option_id=$3 AND recipient_instruction IS NOT NULL ORDER BY observed_at DESC,id DESC LIMIT 100',[agent,customer,option]);
+      }
+      const {rows}=await db.query('SELECT id,agent_id,customer_id,option_id,request_key,recipient_instruction FROM npay_app.available_delivery_recipients WHERE customer_id=$1 AND ($2::text IS NULL OR option_id=$2) ORDER BY observed_at DESC,id DESC LIMIT 100',[customer,option??null]);
       if(!rows.length)return [];
       const key=await onboardingKey(db), seen=new Set<string>();
       return rows.flatMap(row=>{
         const {legalName,reference}=readInstruction(key,row);
-        const identity=JSON.stringify([legalName,reference]);
+        const identity=JSON.stringify([row.option_id,legalName,reference]);
         if(seen.has(identity))return [];
         seen.add(identity);
         return [{id:row.id,customerId:row.customer_id,optionId:row.option_id,legalName,maskedReference:'•••• '+reference.slice(-4)}];

@@ -93,9 +93,9 @@ export async function execute(client:PoolClient,action:string,access:string,id:s
       if(!sandbox?.canSign||!profile)throw new ApiFault(409,'SANDBOX_ROUTE_UNCONFIGURED','Configure this wallet route for the sandbox merchant.');
       if(body.maxFundingDebit.currency!==profile.route.fundingCurrency)throw invalid();
       const proposed=intentId(s,action,key);
-      await client.query('SELECT npay_private.prepare_sandbox_instruction($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      await client.query('SELECT npay_private.prepare_sandbox_instruction($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
         [proposed,body.beneficiaryId,body.route,body.sendAmount.amountMinor,body.registrationNo,body.contactId,sandbox.memberId,
-          profile.route.approvalRef,profile.digest,profile.route.clearingNetworkName,body.maxFundingDebit.currency,body.maxFundingDebit.amountMinor,body.expiresAt,body.sandboxPaymentRef]);
+          profile.route.approvalRef,profile.digest,profile.route.clearingNetworkName,body.maxFundingDebit.currency,body.maxFundingDebit.amountMinor,body.expiresAt,body.sandboxPaymentRef,body.servingAgentId??null]);
       return {id:proposed};
     }
     case 'approveSandbox':

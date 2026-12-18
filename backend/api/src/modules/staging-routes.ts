@@ -3,6 +3,7 @@ import type {Request,Response,NextFunction} from 'express';
 // Keep provider execution, notification callbacks, SMS and real registration closed.
 // Route handlers still enforce the session, actor, resource scope and ledger proof.
 const writes = [
+  /^\/v1\/mobile\/finxplor\/customers\/[a-f0-9-]{36}\/recipients$/,
   /^\/v1\/admin\/(login|logout|agent|finxplor\/pricing|workspace\/wallets\/open)$/,
   /^\/v1\/admin\/agent-access\/[a-f0-9-]{36}\/(issue|revoke)$/,
   /^\/v1\/admin\/finxplor\/drafts\/[a-f0-9-]{36}\/review$/,

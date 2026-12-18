@@ -120,6 +120,7 @@ class _DeliverySimulationState extends State<DeliverySimulationPage> {
             TransferFact('Delivery method', draft.method),
             TransferFact('Send amount', draft.source),
             TransferAmountSummary(
+              standalone: true,
               currency: draft.currency,
               received: draft.receive,
               rate:

@@ -71,6 +71,20 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     const active=(await request('admin/workspace/kyc',200)).items.find(c=>c.id===registration.caseId);
     await request(path+'decision',201,{...proof,decision:'APPROVED',version:active.version,reason:'Reviewed staging fixture'});
     const customer=(await mobile('workspace/customers',200)).items.find(c=>c.caseId===registration.caseId);
+    const catalogue=await mobile('finxplor/routes',200);
+    const option=[...catalogue.options,...catalogue.estimateOptions].find(o=>['INR','PKR','BDT'].includes(o.currency));
+    assert.ok(option);
+    const recipientPath='finxplor/customers/'+customer.id+'/recipients', recipientKey=randomUUID();
+    const details={optionId:option.optionId,legalName:'Synthetic recipient',reference:option.deliveryMethod==='UPI'?'fixture@upi':'1234567890'};
+    const recipient=await mobile(recipientPath,200,details,recipientKey);
+    assert.equal(recipient.customerId,customer.id);
+    assert.equal((await mobile(recipientPath,200,details,recipientKey)).id,recipient.id);
+    await mobile(recipientPath,409,{...details,legalName:'Changed'},recipientKey);
+    for(const suffix of ['', '?optionId='+option.optionId]){
+      const directory=await mobile(recipientPath+suffix,200);
+      assert.ok(directory.items.some(r=>r.id===recipient.id&&r.optionId===option.optionId&&r.maskedReference==='•••• '+details.reference.slice(-4)));
+      assert.ok(!JSON.stringify(directory).includes(details.reference));
+    }
     const beneficiary=await mobile('workspace/customers/'+customer.id+'/beneficiaries',200,{route:'BDT_BKASH',walletRef:'12025550100',version:0},randomUUID());
     assert((await mobile('workspace/customers/'+customer.id+'/beneficiaries',200)).items.some(b=>b.id===beneficiary.id && b.customerId===customer.id));
     await request('admin/finxplor/pricing',200,{currency:'BDT',baseCurrency:'AED',expectedRevision:0,source:'MANUAL',minutes:60,rate:'30',requestId:randomUUID()});

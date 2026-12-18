@@ -78,12 +78,12 @@ export class AgentWorkspaceController {
       transferPhoneVerificationRequired:!localUnverifiedPhoneTransferAllowed()};
   }
   private async registeredCustomerPhone(accountId:string,customerId:string){
-    const {rows:[target]}=await this.pool.query('SELECT * FROM npay_private.mobile_phone_verification_target($1,$2)',[accountId,customerId]);
+    const {rows:[target]}=await this.pool.query('SELECT t.*,d.account_id AS registration_account FROM npay_private.mobile_phone_verification_target($1,$2) t CROSS JOIN npay_private.directory_codes($1,\'mobile\',ARRAY[$2::uuid]) d',[accountId,customerId]);
     if(!target)throw bad('This customer has no current approved case available for phone verification.',409);
     let key:Buffer;
     try{key=await onboardingKey(this.pool);}catch{throw bad('Customer phone verification is temporarily unavailable. Contact Npay support.',503);}
     try{
-      const context=accountId+'/'+target.registration_request_id+'/';
+      const context=target.registration_account+'/'+target.registration_request_id+'/';
       const profile=JSON.parse(unseal(key,target.profile_ciphertext,context+'profile').toString('utf8')) as Record<string,unknown>;
       const phone=e164(profile.phone),contactPhone=unseal(key,target.phone_ciphertext,context+'phone').toString('utf8');
       if(!phone||phone!==contactPhone)throw Error('Registered phone evidence mismatch');
@@ -122,7 +122,7 @@ export class AgentWorkspaceController {
     if(section==='customers' && result.items.length){
       const customers=result.items as {id:string,caseId?:string}[];
       const {rows}=await this.pool.query(
-        "SELECT d.row_id,d.customer_code,p.request_id,p.profile_ciphertext FROM npay_private.directory_codes($1,'mobile',$2::uuid[]) d "+
+        "SELECT d.row_id,d.customer_code,d.account_id,p.request_id,p.profile_ciphertext FROM npay_private.directory_codes($1,'mobile',$2::uuid[]) d "+
         "JOIN unnest($2::uuid[],$3::uuid[]) r(id,case_id) ON r.id=d.row_id "+
         "LEFT JOIN npay_app.mobile_case_profiles p ON p.account_id=d.account_id AND p.case_id=r.case_id",
         [actor.id,customers.map(r=>r.id),customers.map(r=>r.caseId)]);
@@ -132,8 +132,8 @@ export class AgentWorkspaceController {
         const entry=byId.get(r.id);
         if(!entry)throw bad('Customer unavailable.',404);
         const displayName=key&&entry.profile_ciphertext
-          ?decryptMobileKycProfile(key,entry.profile_ciphertext,actor.id+'/'+entry.request_id+'/profile').name:undefined;
-        return {...r,customerCode:entry.customer_code,displayName};
+          ?decryptMobileKycProfile(key,entry.profile_ciphertext,entry.account_id+'/'+entry.request_id+'/profile').name:undefined;
+        return {...r,caseId:entry.account_id===actor.id?r.caseId:undefined,customerCode:entry.customer_code,displayName};
       });
     }
     if(section!=='home')return page(result.items);
@@ -154,14 +154,14 @@ export class AgentWorkspaceController {
     const actor=await authenticatedAccount(this.pool,req,'agent');
     if(!uuid.test(id))throw bad('Invalid customer reference.');
     const {rows:[{items}]}=await this.pool.query('SELECT npay_private.mobile_beneficiary_records($1,$2) AS items',[actor.id,id]);
-    const customers=items as {id:string,customerId:string,route:string,version:number,editable:boolean,createdAt:string,walletCipher?:string}[];
+    const customers=items as {id:string,customerId:string,route:string,version:number,editable:boolean,createdAt:string,walletCipher?:string,cipherAccountId?:string}[];
     const key=customers.some(r=>r.walletCipher)?await onboardingKey(this.pool):null;
     return {customerId:id.toLowerCase(),items:customers.map(r=>{
       if(r.customerId!==id.toLowerCase())throw bad('Recipient unavailable.',409);
       const out={id:r.id,customerId:r.customerId,route:r.route,version:r.version,editable:r.editable,createdAt:r.createdAt};
       if(!key||!r.walletCipher)return out;
       try{
-        const [owner,route,wallet,prior,name]=JSON.parse(unseal(key,Buffer.from(r.walletCipher,'hex'),actor.id+'/'+r.id+'/beneficiary/'+r.version).toString('utf8'));
+        const [owner,route,wallet,prior,name]=JSON.parse(unseal(key,Buffer.from(r.walletCipher,'hex'),r.cipherAccountId+'/'+r.id+'/beneficiary/'+r.version).toString('utf8'));
         if(owner.toLowerCase()!==r.customerId||route!==r.route||prior+1!==r.version)throw Error();
         return {...out,legalName:typeof name==='string'?name:undefined,maskedWallet:'•••• '+wallet.replace(/\D/g,'').slice(-4)};
       }catch{throw bad('Cannot verify saved recipient. Contact support.',409);}

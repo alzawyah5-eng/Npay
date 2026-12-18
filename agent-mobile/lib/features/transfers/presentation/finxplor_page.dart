@@ -17,8 +17,15 @@ import 'delivery_beneficiaries.dart';
 import 'transfer_customer_picker.dart';
 
 class FinxplorPage extends StatefulWidget {
-  const FinxplorPage({super.key, this.initialOptionId});
+  const FinxplorPage({
+    super.key,
+    this.initialOptionId,
+    this.initialCustomer,
+    this.initialBeneficiary,
+  });
   final String? initialOptionId;
+  final WorkspaceRow? initialCustomer;
+  final DeliveryBeneficiary? initialBeneficiary;
   @override
   State<FinxplorPage> createState() => _FinxplorPageState();
 }
@@ -34,6 +41,8 @@ class _FinxplorPageState extends State<FinxplorPage> {
   @override
   void initState() {
     super.initState();
+    customer = widget.initialCustomer;
+    beneficiary = widget.initialBeneficiary;
     final cubit = context.read<FinxplorCubit>();
     rates = AgentRateCubit(
       cubit.repo,
@@ -143,7 +152,7 @@ class _FinxplorPageState extends State<FinxplorPage> {
                     : titleCase(row['status'] ?? 'Pending'),
                 action: eligible ? () => setState(() => customer = row) : null,
               );
-            }, empty: 'No assigned customers.'),
+            }, empty: 'No customers available.'),
           ],
         ),
       );
@@ -194,7 +203,11 @@ class _FinxplorPageState extends State<FinxplorPage> {
     }
     return BlocBuilder<FinxplorCubit, FinxplorState>(
       builder: (context, state) => PopScope(
-        canPop: state.draft != null,
+        canPop:
+            state.draft != null ||
+            (widget.initialCustomer != null &&
+                state.estimate == null &&
+                !state.loading),
         onPopInvokedWithResult: (popped, _) {
           if (popped || state.loading || state.draft != null) return;
           if (state.estimate != null) {
@@ -225,14 +238,12 @@ class _FinxplorPageState extends State<FinxplorPage> {
                       children: [
                         if (chosen != null) ...[
                           TransferProgress(step: 2),
-                          Text(
-                            chosen.label,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
                           Text('Simulation · No funds will move.'),
                           ListTile(
+                            dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: Text(beneficiary!.name),
+                            subtitle: Text(chosen.label),
                             trailing: IconButton(
                               tooltip: 'Change beneficiary',
                               icon: const Icon(Icons.edit_outlined),
@@ -244,74 +255,79 @@ class _FinxplorPageState extends State<FinxplorPage> {
                                     },
                             ),
                           ),
-                          TextField(
-                            controller: amount,
-                            onChanged: (_) => setState(() {}),
-                            enabled: !state.loading && estimate == null,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'You send (AED)',
-                            ),
-                          ),
-                          TextField(
-                            controller: purpose,
-                            enabled: !state.loading && estimate == null,
-                            maxLength: 120,
-                            decoration: const InputDecoration(
-                              labelText: 'Transfer purpose',
-                            ),
-                          ),
-                          BlocBuilder<AgentRateCubit, AgentRateState>(
-                            bloc: rates,
-                            builder: (context, pricing) {
-                              final published = pricing.rate;
-                              final minor = twoDecimalMinorUnits(amount.text);
-                              final preview =
-                                  published != null &&
-                                      published.expiresAt.isAfter(
-                                        DateTime.now(),
-                                      ) &&
-                                      minor != null
-                                  ? displayMoney({
-                                      'currency': cubit.country.currency,
-                                      'amountMinor': published
-                                          .estimateMinor(BigInt.parse(minor))
-                                          .toString(),
-                                    })
-                                  : '—';
-                              return TransferAmountSummary(
-                                currency: cubit.country.currency,
-                                received: estimate?.receive ?? preview,
-                                rate: estimate != null
-                                    ? '1 AED = ${estimate.rate} ${cubit.country.currency}'
-                                    : published == null
-                                    ? 'No current published AED rate'
-                                    : '1 AED = ${published.rate} ${cubit.country.currency}',
-                                fee:
-                                    estimate?.fee ??
-                                    displayMoney({
-                                      'currency': 'AED',
-                                      'amountMinor': simulatedAedServiceFeeMinor
-                                          .toString(),
-                                    }),
-                                debit:
-                                    estimate?.total ??
-                                    (minor == null
-                                        ? '—'
-                                        : displayMoney({
-                                            'currency': 'AED',
-                                            'amountMinor':
-                                                (BigInt.parse(minor) +
-                                                        BigInt.from(
-                                                          simulatedAedServiceFeeMinor,
-                                                        ))
-                                                    .toString(),
-                                          })),
-                                estimate: true,
-                              );
-                            },
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TransferSendCard(
+                                controller: amount,
+                                onChanged: (_) => setState(() {}),
+                                enabled: !state.loading && estimate == null,
+                              ),
+                              BlocBuilder<AgentRateCubit, AgentRateState>(
+                                bloc: rates,
+                                builder: (context, pricing) {
+                                  final published = pricing.rate;
+                                  final minor = twoDecimalMinorUnits(
+                                    amount.text,
+                                  );
+                                  final preview =
+                                      published != null &&
+                                          published.expiresAt.isAfter(
+                                            DateTime.now(),
+                                          ) &&
+                                          minor != null
+                                      ? displayMoney({
+                                          'currency': cubit.country.currency,
+                                          'amountMinor': published
+                                              .estimateMinor(
+                                                BigInt.parse(minor),
+                                              )
+                                              .toString(),
+                                        })
+                                      : '—';
+                                  return TransferAmountSummary(
+                                    currency: cubit.country.currency,
+                                    received: estimate?.receive ?? preview,
+                                    rate: estimate != null
+                                        ? '1 AED = ${estimate.rate} ${cubit.country.currency}'
+                                        : published == null
+                                        ? 'No current published AED rate'
+                                        : '1 AED = ${published.rate} ${cubit.country.currency}',
+                                    fee:
+                                        estimate?.fee ??
+                                        displayMoney({
+                                          'currency': 'AED',
+                                          'amountMinor':
+                                              simulatedAedServiceFeeMinor
+                                                  .toString(),
+                                        }),
+                                    debit:
+                                        estimate?.total ??
+                                        (minor == null
+                                            ? '—'
+                                            : displayMoney({
+                                                'currency': 'AED',
+                                                'amountMinor':
+                                                    (BigInt.parse(minor) +
+                                                            BigInt.from(
+                                                              simulatedAedServiceFeeMinor,
+                                                            ))
+                                                        .toString(),
+                                              })),
+                                    estimate: true,
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 14),
+                              TextField(
+                                controller: purpose,
+                                enabled: !state.loading && estimate == null,
+                                maxLength: 120,
+                                decoration: const InputDecoration(
+                                  labelText: 'Transfer purpose',
+                                ),
+                              ),
+                            ],
                           ),
                           if (problem != null || state.error != null)
                             Text(problem ?? state.error!),

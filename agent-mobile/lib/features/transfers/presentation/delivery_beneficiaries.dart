@@ -1,3 +1,4 @@
+import 'saved_beneficiary_tile.dart';
 import '../../agent_workspace/data/agent_workspace_repository.dart';
 import '../../../shared/npay_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -114,7 +115,7 @@ class _DeliveryBeneficiariesState extends State<DeliveryBeneficiaries> {
                     final result = await Navigator.push<DeliveryBeneficiary>(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => _BeneficiaryForm(option),
+                        builder: (_) => DeliveryBeneficiaryForm(option),
                       ),
                     );
                     if (context.mounted && result != null) {
@@ -181,14 +182,13 @@ class _SavedBeneficiariesState extends State<_SavedBeneficiaries> {
           subtitle: 'Add a beneficiary for this customer and delivery option.',
         );
       }
-      return Column(
-        children: [
+      return SavedBeneficiaryPages(
+        tiles: [
           for (final row in rows)
-            RecordPanel(
-              art: NpayArt.beneficiary,
-              title: row['legalName'],
-              subtitle: row['maskedReference'],
-              action: () => Navigator.pop(
+            SavedBeneficiaryTile(
+              row,
+              option: widget.option,
+              onTap: () => Navigator.pop(
                 context,
                 DeliveryBeneficiary(
                   widget.option,
@@ -204,14 +204,24 @@ class _SavedBeneficiariesState extends State<_SavedBeneficiaries> {
   );
 }
 
-class _BeneficiaryForm extends StatefulWidget {
-  const _BeneficiaryForm(this.option);
+class DeliveryBeneficiaryForm extends StatefulWidget {
+  const DeliveryBeneficiaryForm(
+    this.option, {
+    super.key,
+    this.save,
+    this.continueToAmount = true,
+  });
   final TransferOption option;
+  final Future<DeliveryBeneficiary> Function(String name, String reference)?
+  save;
+  final bool continueToAmount;
   @override
-  State<_BeneficiaryForm> createState() => _BeneficiaryFormState();
+  State<DeliveryBeneficiaryForm> createState() => _BeneficiaryFormState();
 }
 
-class _BeneficiaryFormState extends State<_BeneficiaryForm> {
+class _BeneficiaryFormState extends State<DeliveryBeneficiaryForm> {
+  bool busy = false;
+  String? problem;
   final form = GlobalKey<FormState>();
   final name = TextEditingController(), reference = TextEditingController();
   @override
@@ -242,12 +252,16 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
         key: form,
         child: FormBody(
           children: [
-            Text(
-              widget.option.label,
-              style: Theme.of(context).textTheme.titleMedium,
+            BeneficiaryRouteHeader(
+              name:
+                  deliveryBrand(widget.option)?.name ??
+                  widget.option.institution,
+              detail: widget.option.label,
+              logo: deliveryMethodIcon(context, widget.option),
             ),
             TextFormField(
               controller: name,
+              enabled: !busy,
               maxLength: 120,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
@@ -260,6 +274,7 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
             ),
             TextFormField(
               controller: reference,
+              enabled: !busy,
               maxLength: 100,
               autocorrect: false,
               enableSuggestions: false,
@@ -269,36 +284,79 @@ class _BeneficiaryFormState extends State<_BeneficiaryForm> {
                 final value = (v ?? '').trim();
                 if (value.isEmpty) return 'Enter the beneficiary details.';
                 if (method == 'UPI' &&
-                    !RegExp(r'^[^\s@]+@[^\s@]+$').hasMatch(value)) {
+                    !RegExp(
+                      r'^[a-z0-9._+-]+@[a-z0-9.-]+$',
+                      caseSensitive: false,
+                    ).hasMatch(value)) {
                   return 'Enter a UPI ID in name@bank format.';
                 }
-                if (phone && !RegExp(r'^\+?[0-9][0-9 ()-]*$').hasMatch(value)) {
+                if (phone &&
+                    !RegExp(r'^\+?\d(?:[ ()-]*\d){5,19}$').hasMatch(value)) {
                   return 'Enter a mobile number.';
+                }
+                if (!phone &&
+                    method != 'UPI' &&
+                    !RegExp(
+                      r'^[a-z0-9][a-z0-9 -]{3,49}$',
+                      caseSensitive: false,
+                    ).hasMatch(value)) {
+                  return 'Check the beneficiary bank account number.';
                 }
                 return null;
               },
             ),
-            const Text(
-              'This beneficiary becomes available for reuse when you save the transfer for review.',
-            ),
+            if (widget.save == null)
+              const Text(
+                'This beneficiary becomes available for reuse when you save the transfer for review.',
+              ),
+            if (problem != null)
+              Text(
+                problem!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
           ],
         ),
       ),
       bottomNavigationBar: TransferActionBar(
         child: FilledButton(
-          child: const Text('Continue to amount'),
-          onPressed: () {
-            if (form.currentState!.validate()) {
-              Navigator.pop(
-                context,
-                DeliveryBeneficiary(
-                  widget.option,
-                  name.text.trim(),
-                  reference.text.trim(),
-                ),
-              );
-            }
-          },
+          child: Text(
+            busy
+                ? 'Saving…'
+                : widget.continueToAmount
+                ? 'Continue to amount'
+                : 'Save beneficiary',
+          ),
+          onPressed: busy
+              ? null
+              : () async {
+                  if (form.currentState!.validate()) {
+                    setState(() {
+                      busy = true;
+                      problem = null;
+                    });
+                    try {
+                      final result = widget.save == null
+                          ? DeliveryBeneficiary(
+                              widget.option,
+                              name.text.trim(),
+                              reference.text.trim(),
+                            )
+                          : await widget.save!(
+                              name.text.trim(),
+                              reference.text.trim(),
+                            );
+                      if (context.mounted) Navigator.pop(context, result);
+                    } catch (e) {
+                      if (mounted)
+                        setState(() {
+                          busy = false;
+                          problem = e is StateError
+                              ? e.message
+                              : 'Could not save beneficiary. Try again.';
+                        });
+                    }
+                  }
+                },
         ),
       ),
     );

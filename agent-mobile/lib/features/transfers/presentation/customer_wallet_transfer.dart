@@ -1,3 +1,4 @@
+import 'saved_beneficiary_tile.dart';
 import '../../../shared/npay_icon.dart';
 import 'transfer_quote_widgets.dart';
 import 'dart:async';
@@ -13,6 +14,9 @@ import '../../agent_workspace/data/agent_workspace_repository.dart';
 import '../../agent_workspace/presentation/beneficiaries.dart';
 import '../../agent_workspace/presentation/workspace_widgets.dart';
 import 'transfer_customer_picker.dart';
+import '../bloc/finxplor_cubit.dart';
+import '../data/finxplor_repository.dart';
+import 'finxplor_page.dart';
 
 class CustomerWalletTransfer extends StatefulWidget {
   const CustomerWalletTransfer(
@@ -182,6 +186,23 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
             customerTitle: customerLabel(owner),
             route: widget.route,
             selectForTransfer: customerReady(owner),
+            onDeliverySelected: (entry, beneficiary) async {
+              final repository = FinxplorRepository(widget.repo.api);
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider(
+                    create: (_) =>
+                        FinxplorCubit(repository, entry.country)..load(),
+                    child: FinxplorPage(
+                      initialOptionId: entry.option.id,
+                      initialCustomer: owner,
+                      initialBeneficiary: beneficiary,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       );
@@ -565,7 +586,7 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
               subtitle: titleCase(r['status'] ?? 'Draft'),
               action: () => selectCustomer(r),
             );
-          }, empty: 'Your assigned customers will appear here.'),
+          }, empty: 'Your organization’s customers will appear here.'),
         ],
       );
     }
@@ -607,18 +628,16 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
                     ),
                   ],
                 ),
-              for (final r in items)
-                RecordPanel(
-                  icon: Icons.account_balance_wallet_outlined,
-                  title: r['route'] == 'BDT_BKASH'
-                      ? 'Bangladesh · bKash'
-                      : 'Philippines · GCash',
-                  subtitle: r['legalName'] != null
-                      ? "${r['legalName']} · ${r['maskedWallet']}"
-                      : r['maskedWallet']?.toString() ??
-                            'Recipient reference · ${r['id'].toString().split('-').last}',
-                  action: () => useSaved(customer!, r),
-                ),
+              SavedBeneficiaryPages(
+                key: ValueKey((customer!['id'], widget.route)),
+                tiles: [
+                  for (final r in items)
+                    SavedBeneficiaryTile(
+                      r,
+                      onTap: () => useSaved(customer!, r),
+                    ),
+                ],
+              ),
               OutlinedButton(
                 onPressed: () async {
                   final picked = await chooseSaved(customer!);
@@ -721,11 +740,9 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
         TransferProgress(step: step),
         if (synthetic) const Text('Synthetic transfer · No funds will move.'),
         if (step == 2) ...[
-          TextField(
+          TransferSendCard(
             controller: field,
             readOnly: busy || saved != null,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'You send (AED)'),
             onChanged: (_) => setState(() {
               quoteExpiry?.cancel();
               review = null;
@@ -733,7 +750,6 @@ class _CustomerWalletTransferState extends State<CustomerWalletTransfer> {
               error = null;
             }),
           ),
-          const SizedBox(height: 12),
           if (currentQuote)
             TransferAmountSummary(
               currency: currency,

@@ -1,4 +1,152 @@
+import 'dart:ui' show FontFeature;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/npay_icon.dart';
+
+class _CurrencyBadge extends StatelessWidget {
+  const _CurrencyBadge(this.currency);
+  final String currency;
+
+  static const flags = {
+    'AED': ('ae', 'United Arab Emirates'),
+    'PHP': ('ph', 'Philippines'),
+    'BDT': ('bd', 'Bangladesh'),
+    'INR': ('in', 'India'),
+    'PKR': ('pk', 'Pakistan'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final flag = flags[currency];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (flag != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SvgPicture.asset(
+              'assets/branding/flags/${flag.$1}.svg',
+              width: 32,
+              height: 24,
+              semanticsLabel: '${flag.$2} flag',
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Text(
+          currency,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+}
+
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({
+    required this.label,
+    required this.currency,
+    required this.amount,
+  });
+  final String label, currency;
+  final Widget amount;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            _CurrencyBadge(currency),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: amount,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+TextStyle? _amountStyle(BuildContext context) =>
+    Theme.of(context).textTheme.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+const _corner = Radius.circular(20);
+
+class TransferSendCard extends StatelessWidget {
+  const TransferSendCard({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    this.enabled = true,
+    this.readOnly = false,
+  });
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final bool enabled, readOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(
+          top: BorderSide(color: colors.outlineVariant),
+          left: BorderSide(color: colors.outlineVariant),
+          right: BorderSide(color: colors.outlineVariant),
+        ),
+        borderRadius: const BorderRadius.vertical(top: _corner),
+      ),
+      child: _AmountRow(
+        label: 'You send',
+        currency: 'AED',
+        amount: Semantics(
+          label: 'You send (AED)',
+          child: TextField(
+            controller: controller,
+            enabled: enabled,
+            readOnly: readOnly,
+            onChanged: onChanged,
+            textAlign: TextAlign.end,
+            style: _amountStyle(context),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              hintText: '0.00',
+              filled: false,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 6),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: colors.outlineVariant),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: colors.primary, width: 2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class TransferAmountSummary extends StatelessWidget {
   const TransferAmountSummary({
@@ -9,45 +157,181 @@ class TransferAmountSummary extends StatelessWidget {
     required this.fee,
     required this.debit,
     this.estimate = false,
+    this.standalone = false,
   });
   final String currency, received, rate, fee, debit;
-  final bool estimate;
+  final bool estimate, standalone;
 
   @override
-  Widget build(BuildContext c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xff183e32),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Recipient gets · $currency',
-              style: const TextStyle(color: Colors.white),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), colors = theme.colorScheme;
+    final edge = BorderSide(color: colors.outlineVariant);
+    final radius = standalone
+        ? const BorderRadius.all(_corner)
+        : const BorderRadius.vertical(bottom: _corner);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: radius,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border(
+              top: standalone ? edge : BorderSide.none,
+              left: edge,
+              right: edge,
+              bottom: edge,
             ),
-            const SizedBox(height: 4),
-            Text(
-              received,
-              style: Theme.of(c).textTheme.headlineSmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Stack(
+                  alignment: AlignmentDirectional.centerEnd,
+                  children: [
+                    Positioned.fill(
+                      child: Center(
+                        child: Divider(color: colors.outlineVariant),
+                      ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.secondaryContainer,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        child: Text(
+                          rate,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (estimate)
-              const Text('Estimate', style: TextStyle(color: Colors.white)),
-          ],
+              _AmountRow(
+                label: estimate
+                    ? 'Recipient gets · Estimate'
+                    : 'Recipient gets',
+                currency: currency,
+                amount: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    received.startsWith('$currency ')
+                        ? received.substring(currency.length + 1)
+                        : received,
+                    style: _amountStyle(
+                      context,
+                    )?.copyWith(color: colors.primary),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 12),
+        _WalletDebitCard(debit: debit, fee: fee),
+      ],
+    );
+  }
+}
+
+class _WalletDebitCard extends StatelessWidget {
+  const _WalletDebitCard({required this.debit, required this.fee});
+  final String debit, fee;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
       ),
-      TransferFact('Exchange rate', rate),
-      TransferFact('Service fee', fee),
-      TransferFact('Total wallet debit', debit),
-    ],
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total wallet debit',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        debit,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const NpayIcon(NpayArt.agentWallet, size: 40),
+            ],
+          ),
+          Divider(height: 18, color: colors.outlineVariant),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Service fee',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    fee,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class TransferFact extends StatelessWidget {

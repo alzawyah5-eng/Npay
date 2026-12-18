@@ -265,6 +265,16 @@ void main() {
           await tap('Continue to amount');
         }
         expect(find.text('1 AED = 120 $currency'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('United Arab Emirates flag'),
+          findsOneWidget,
+        );
+        final flag = {
+          'INR': 'India',
+          'BDT': 'Bangladesh',
+          'PKR': 'Pakistan',
+        }[currency];
+        expect(find.bySemanticsLabel('$flag flag'), findsOneWidget);
         await tester.enterText(find.byType(TextField).first, '1.00');
         await tester.enterText(
           find.widgetWithText(TextField, 'Transfer purpose'),

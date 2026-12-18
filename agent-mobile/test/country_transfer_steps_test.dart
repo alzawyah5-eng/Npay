@@ -225,7 +225,8 @@ void main() {
             );
             await tap('Get estimate');
             expect(find.text('Review & consent'), findsOneWidget);
-            expect(find.text('${route.destination} 32.10'), findsOneWidget);
+            expect(find.text(route.destination), findsOneWidget);
+            expect(find.text('32.10'), findsOneWidget);
             expect(find.text('Get estimate and save draft'), findsNothing);
           }
           expect(find.text('Practice a transfer'), findsNothing);

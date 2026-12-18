@@ -375,6 +375,7 @@ void main() {
                   {
                     'customerId': 'fixture',
                     'id': recipient,
+                    'legalName': 'Test GCash Recipient',
                     'route': 'PHP_GCASH',
                     'version': 4,
                     'editable': true,
@@ -404,7 +405,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final text in ['abcd', 'Beneficiaries', 'Philippines · GCash']) {
+      for (final text in ['abcd', 'Beneficiaries', 'Test GCash Recipient']) {
         await tester.tap(find.textContaining(text).first);
         await tester.pumpAndSettle();
       }
@@ -412,17 +413,23 @@ void main() {
       expect(find.text('AED 5.00'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '100');
       await tester.pump();
-      expect(find.text('PHP 1745.00'), findsOneWidget);
+      expect(find.text('PHP'), findsOneWidget);
+      expect(find.text('1745.00'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('United Arab Emirates flag'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Philippines flag'), findsOneWidget);
       expect(find.text('1 AED = 17.45 PHP'), findsOneWidget);
       expect(find.text('AED 105.00'), findsOneWidget);
-      expect(find.text('Estimate'), findsOneWidget);
+      expect(find.text('Recipient gets · Estimate'), findsOneWidget);
       expect(find.textContaining('Estimated receipt'), findsNothing);
       expect(find.textContaining('Indicative rate'), findsNothing);
       expect(find.text('Review quote'), findsNothing);
       await tester.enterText(find.byType(TextField), '1.25');
       await tester.tap(find.text('Get transfer quote'));
       await tester.pumpAndSettle();
-      expect(find.text('Estimate'), findsNothing);
+      expect(find.text('Recipient gets · Estimate'), findsNothing);
       expect(find.text('AED 0.10'), findsOneWidget);
       expect(find.text('AED 1.35'), findsOneWidget);
       expect(find.text('PHP 62.50'), findsOneWidget);
