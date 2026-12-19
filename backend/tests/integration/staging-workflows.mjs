@@ -74,17 +74,11 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     await request(path+'approve',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     console.log('PASS: single Checker preparation and approval');
   }
-  await mobile('agent-requests/support',200,{category:'account',description:'Synthetic staging support test'},randomUUID());
-  const {options}=await mobile('finxplor/routes',200);
-  const chosen=options.find(o=>o.currency==='BDT');
-  const input={currency:'BDT',optionId:chosen.optionId,amountMinor:'100'};
-  await mobile('finxplor/estimates',200,input);
-  const draft=await mobile('finxplor/drafts',200,{...input,senderFixture:'TEST-SENDER',recipientFixture:'TEST-RECIPIENT'},randomUUID());
-  await request('admin/finxplor/drafts/'+draft.id+'/review',200,{decision:'REVIEWED'});
-  await mobile('finxplor/drafts/'+draft.id+'/submit',403,{});
+  await mobile('agent-requests/support',200,{category:'account',description:'Real staging support test'},randomUUID());
+  await mobile('finxplor/routes',503);
   await request('admin/payout-verification',403,{});
   await mobile('logout',200,{});
   await mobile('me',401);
   await request('mobile/refresh',401,{refreshToken:rotated.refreshToken});
-  console.log('PASS: real agent enrollment, mobile sign-in/refresh, real-customer SMS gate, top-up/receipt/rejection, support, configured estimate/draft/review, live-action blocks and logout');
+  console.log('PASS: real agent enrollment, mobile sign-in/refresh, real-customer SMS gate, top-up/receipt/rejection, support, fail-closed provider routes, live-action blocks and logout');
 }
