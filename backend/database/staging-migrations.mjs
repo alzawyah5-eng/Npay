@@ -60,6 +60,9 @@ export async function assertStagingReady(pool) {
   const pending=await pendingStagingMigrations(pool);
   if(pending.length)throw Error('Staging migrations pending: '+pending.join(', '));
   if(!(await pool.query("SELECT 1 FROM npay_app.accounts WHERE role='admin'")).rowCount)throw Error('Staging admin initialization pending');
+  await assertStagingWorkflowCapabilities(pool);
+}
+export async function assertStagingWorkflowCapabilities(pool) {
   const signatures=['npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[])',
     'npay_app.reset_staging_agent(uuid,text,bytea)','npay_private.dashboard_open_wallet(uuid,uuid,uuid,bigint)',
     'npay_private.mobile_register_customer(uuid,uuid,bytea,bytea,bytea,bytea,bytea,bytea,bytea,bytea,date,date,date,uuid,boolean)'];
@@ -67,6 +70,20 @@ export async function assertStagingReady(pool) {
     FROM unnest($1::text[]) signature
     WHERE NOT coalesce(has_function_privilege('npay_accounts',to_regprocedure(signature),'EXECUTE'),false)`,[signatures]);
   if(missing.length)throw Error('Staging workflow migration pending: '+missing.map(r=>r.signature).join(', '));
+}
+export async function assertStagingWorkflowCapabilitiesAsOwner(client) {
+  const required=[
+    ['npay_app_owner',['npay_app.create_staging_agent(uuid,text,text,text,uuid,bytea,text,text[],text[],bytea[])',
+      'npay_app.reset_staging_agent(uuid,text,bytea)']],
+    ['npay_owner',['npay_private.dashboard_open_wallet(uuid,uuid,uuid,bigint)',
+      'npay_private.mobile_register_customer(uuid,uuid,bytea,bytea,bytea,bytea,bytea,bytea,bytea,bytea,date,date,date,uuid,boolean)']],
+  ];
+  for(const [role,signatures] of required){
+    await client.query(`SET LOCAL ROLE ${role}`);
+    const {rows:missing}=await client.query(`SELECT signature FROM unnest($1::text[]) signature
+      WHERE NOT coalesce(has_function_privilege('npay_accounts',to_regprocedure(signature),'EXECUTE'),false)`,[signatures]);
+    if(missing.length)throw Error('Staging workflow migration pending: '+missing.map(r=>r.signature).join(', '));
+  }
 }
 async function transaction(pool,fn) {
   const client=await pool.connect();

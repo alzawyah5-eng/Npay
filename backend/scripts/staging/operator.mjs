@@ -5,7 +5,7 @@ import {createInterface} from 'node:readline/promises';
 import {randomBytes,createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {stagingSettings,stagingPool} from '../../database/staging.mjs';
-import {migrateStaging,pendingStagingMigrations} from '../../database/staging-migrations.mjs';
+import {assertStagingWorkflowCapabilitiesAsOwner,migrateStaging,pendingStagingMigrations} from '../../database/staging-migrations.mjs';
 import {startOperatorServer} from '../local/operator-server.mjs';
 import {operatorKey} from '../local/operator-keystore.mjs';
 
@@ -118,6 +118,8 @@ try {
       const pending=await pendingStagingMigrations(client);
       if(pending.length)throw Error('Staging migrations pending: '+pending.join(', '));
       console.log('Staging migration history verified. No pending migrations.');
+      await assertStagingWorkflowCapabilitiesAsOwner(client);
+      console.log('Staging workflow function privileges verified.');
     }finally{
       try{await client.query('ROLLBACK');}finally{client.release();}
     }
