@@ -425,5 +425,12 @@
     "sha256": "d0a0ea22605d64b2b585e3fead480fe850c27a27c44442e485a109d7c2fb9454",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 65,
+    "filename": "065_purge_synthetic_staging.sql",
+    "sha256": "aa0760b061417b64b918dc6d938227245575c9662b256fa6fcdf8ca5d862475e",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]
