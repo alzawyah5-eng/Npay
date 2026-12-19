@@ -43,7 +43,7 @@ for(const db of inventory.databases.filter(d=>d.name.startsWith('npay_test_'))){
     ];
     if(db.tables.some(t=>t.name==='beneficiary_versions'))checks.push(`SELECT 'wallet' AS kind,id::text AS id,encode(encrypted_wallet,'escape') AS value FROM npay.beneficiary_versions`);
     const values=json(db.name,checks.join(' UNION ALL '));
-    const roles=['master','maker','checker','compliance','worker','reconciler','auditor','operator','operator2'];
+    const roles=['master','checker','compliance','worker','reconciler','auditor','operator','operator2'];
     const verified=values.every(r=>{
       if(r.kind==='organization')return r.id===id('org')&&r.value==='Synthetic Npay';
       if(r.kind==='principal')return roles.some(role=>r.id===id(role)&&r.value==='synthetic:'+role);

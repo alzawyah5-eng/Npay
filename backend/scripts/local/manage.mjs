@@ -45,7 +45,7 @@ if(command==='init') {
     } else if(command==='seed') {
       const existing=await db.query('SELECT 1 FROM npay_state');if(existing.rows.length)throw new Error('Already seeded; refusing to overwrite');
       const s=initialState(),credentials=[];
-      for(const [name,role] of [['Synthetic Mira Master','master'],['Synthetic Farah Maker','finance_maker'],['Synthetic Chen Checker','finance_checker'],['Synthetic Cora Compliance','compliance'],['Synthetic Ari Auditor','auditor']]) {
+      for(const [name,role] of [['Synthetic Mira Master','master'],['Synthetic Chen Checker','finance_checker'],['Synthetic Cora Compliance','compliance'],['Synthetic Ari Auditor','auditor']]) {
         const password=`SYNTH-${token()}`,mfa=token().slice(0,40),email=`${role}@npay.test`;
         s.principals.push({id:randomUUID(),name,email,role,password:passwordHash(password),mfa:encrypt(mfa,cfg.encryptionKey)});credentials.push({name,email,password,mfaSecretHex:mfa});
       }

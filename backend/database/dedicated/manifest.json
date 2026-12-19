@@ -390,5 +390,26 @@
     "sha256": "9a1351ff104ecc101ab642f23c70c72075b0bf46cd8898eac0fa1f9f74bbcde9",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 60,
+    "filename": "060_checker_merges_maker.sql",
+    "sha256": "f2de65ae6f6529c5172c5b2040ec20bdffb728dd9899f45df3ef1d54d7d2e6a2",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 61,
+    "filename": "061_real_staging_onboarding.sql",
+    "sha256": "84a1dfa5387e09e0a7ec6d11385e63dc5e5f780a61ee77d330b006f1ca0f65f2",
+    "mode": "transaction",
+    "postgresMajor": 17
+  },
+  {
+    "sequence": 62,
+    "filename": "062_purge_synthetic_principals.sql",
+    "sha256": "1fd9b35b6df31be899893d74688d85487567fd638544d66ae46e7ea12b107195",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

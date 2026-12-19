@@ -72,6 +72,14 @@ flutter pub get
 flutter run
 ```
 
+For testing independently of the development PC, build against the hosted staging API from the approved tester network:
+
+```powershell
+flutter build apk --debug --dart-define=NPAY_API_URL=https://npay.nukhbapay.com/v1
+```
+
+That APK uses staging accounts and data. The local tunnel build requires Docker, the API, the tunnel and the development PC to stay online.
+
 For local development through USB, enable USB debugging, authorize the PC on the phone, and run:
 
 ```powershell

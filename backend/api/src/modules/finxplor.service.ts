@@ -93,26 +93,6 @@ function draftInput(input:unknown,key:unknown) {
 
 type ReadClient = Pick<FinxplorReads,'merchantCatalogue'|'quote'>;
 export function sandboxReadClient(pool:Pool):ReadClient|null {
-  if(process.env.NPAY_ENV==='staging'){
-    const rates={BDT:120,INR:84,PKR:275,PHP:56};
-    const options=(['BDT','INR','PKR'] as const).map(currency=>({
-      currency,deliveryMethod:currency==='BDT'?'COTC':'BankAccount',label:'Npay mock '+currency,branch:'Staging',
-      optionId:createHash('sha256').update('npay/staging/mock/'+currency).digest('hex'),
-    }));
-    for(const [currency,deliveryMethod,label] of [
-      ['INR','UPI','UPI Transactions India'],['INR','BankAccount','State Bank of India'],
-      ['BDT','COTC','Janata Bank'],['PKR','BankAccount','JazzCash'],['PKR','BankAccount','EasyPaisa'],
-    ] as const){
-      options.push({currency,deliveryMethod,label,branch:'Staging',
-        optionId:createHash('sha256').update('npay/staging/mock/'+currency+'/'+label).digest('hex')});
-    }
-    return {
-      async merchantCatalogue(){return {options,estimateOptions:[]};},
-      async quote(source,destination){return {kind:'indicative',source,destination,
-        methods:[...new Set(options.filter(o=>o.currency===destination).map(o=>o.deliveryMethod))].map(deliveryMethod=>({deliveryMethod,
-          exchangeRate:String(rates[destination]),receive:{currency:destination,amountMinor:String(BigInt(source.amountMinor)*BigInt(rates[destination]))}}))};},
-    };
-  }
   try{return configuredReads(process.env,pool);}catch{return null;}
 }
 

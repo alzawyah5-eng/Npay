@@ -49,7 +49,6 @@ export type Sample = {
   fee: string;
   draftFee: string;
   commissions: string;
-  makerSession: boolean;
 };
 const names = [
   "Harbor Exchange",
@@ -101,19 +100,18 @@ export function initialSample(): Sample {
     treasury: "4200000",
     hold: "Open",
     policy: "Draft",
-    policyMaker: "Demo maker",
+    policyMaker: "Demo checker",
     version: 1,
     fee: "500",
     draftFee: "600",
     commissions: "Accrued",
-    makerSession: true,
     requests: [
       {
         id: "TU-0042",
         agent: agents[0].id,
         minor: "250000",
         state: "Requested",
-        maker: "Demo maker",
+        maker: "Demo checker",
         at: sampleDay,
         reason: "Weekly allocation",
       },
@@ -122,7 +120,7 @@ export function initialSample(): Sample {
         agent: agents[1].id,
         minor: "150000",
         state: "Approved",
-        maker: "Demo maker",
+        maker: "Demo checker",
         at: "2026-11-29T09:20:00Z",
         reason: "Branch capacity",
       },
@@ -143,7 +141,7 @@ export function initialSample(): Sample {
         what: "Opening capacity recorded",
         ref: "DEMO-OPEN-01",
         at: sampleDay,
-        actor: "Demo maker",
+        actor: "Demo checker",
       },
     ],
   };

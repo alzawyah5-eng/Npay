@@ -8,9 +8,12 @@ export const stagingRoles = Object.freeze({
   auditor: ['NPAY_AUDITOR_DATABASE_URL','npay_auditor'], reconciler: ['NPAY_RECONCILER_DATABASE_URL','npay_reconciler'],
 });
 export function verifyStaging(env) {
-  const required = {NPAY_ENV:'staging',NODE_ENV:'production',NPAY_PROVIDER_MODE:'mock',
-    NPAY_ID_VERIFICATION_MODE:'mock',NPAY_LIVE_PAYOUTS_ENABLED:'false',
-    NPAY_REAL_CUSTOMER_DATA_ENABLED:'false',NPAY_AGENT_CASH_COLLECTION_ENABLED:'false'};
+  const required = {NPAY_ENV:'staging',NODE_ENV:'production',NPAY_PROVIDER_MODE:'sandbox',
+    NPAY_ID_VERIFICATION_MODE:'manual',NPAY_LIVE_PAYOUTS_ENABLED:'false',
+    NPAY_REAL_CUSTOMER_DATA_ENABLED:'true',NPAY_AGENT_CASH_COLLECTION_ENABLED:'false',
+    NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED:'true'};
+  if (!env.NPAY_TWILIO_ACCOUNT_SID || !env.NPAY_TWILIO_AUTH_TOKEN || !env.NPAY_TWILIO_FROM)
+    throw Error('Staging real onboarding requires Twilio account credentials and sender.');
   for (const [key,value] of Object.entries(required)) {
     if (env[key] !== value) throw Error('Invalid staging setting: '+key);
   }
@@ -18,7 +21,7 @@ export function verifyStaging(env) {
       (env.NPAY_BIND_HOST && env.NPAY_BIND_HOST !== '127.0.0.1')) throw Error('Unsafe staging transport setting');
   for (const [key,value] of Object.entries(env)) {
     if (!value) continue;
-    if (/^(PHOTONPAY_|FINXPLOR_|NPAY_(TWILIO_|PHOTONPAY_|IDP_|DISPOSABLE_DATABASE$|TEST_MODE$|MIGRATION_URL$))/.test(key)
+    if (/^(PHOTONPAY_|FINXPLOR_|NPAY_(PHOTONPAY_|IDP_|DISPOSABLE_DATABASE$|TEST_MODE$|MIGRATION_URL$))/.test(key)
       || (key === 'NPAY_NONPROD_PHONE_TRANSFER_BYPASS' && value !== 'false')) throw Error('Incompatible staging setting: '+key);
   }
 }

@@ -1,10 +1,10 @@
 # Npay AWS staging
 
-The dashboard and mobile API support synthetic staging operations. Use invented agent details and marked sample attachments. Customer registration generates its own sample profile and images. Rates and transfer estimates use the in-process mock provider. Real registration, SMS, external transfer execution, cash collection and callbacks stay disabled.
+The staging dashboard and mobile API support real agent and customer onboarding. Real Emirates ID evidence, customer records, and customer documents must be handled only within the approved staging environment and approved reviewer access. Customer SMS verification uses Twilio. Live payouts and agent cash collection remain disabled until separately authorized. Staging does not create synthetic agents, synthetic customers, mock opening balances, or synthetic transfer fixtures.
 
 ### Windows staging operator
 
-From the Npay checkout, run `node backend/scripts/staging/operator.mjs invite` in PowerShell. Select a role and enter the verified tester's work email. The single-use enrollment link is copied to the clipboard. Run `node backend/scripts/staging/operator.mjs serve` and let that operator open the link on the authorized workstation and register their own passkey. During later reviews, open `http://localhost:4111` with the server running to obtain a short-lived proof. Use separate people for maker and checker. Close the server with Ctrl+C before inviting another operator. Port 15433 is reserved for this command's temporary SSM tunnel. The command uses the npay-staging AWS CLI profile and the staging RDS CA in the Windows OperatorTools directory.
+From the Npay checkout, run `node backend/scripts/staging/operator.mjs invite` in PowerShell. Select a role and enter the verified tester's work email. The single-use enrollment link is copied to the clipboard. Run `node backend/scripts/staging/operator.mjs serve` and let that operator open the link on the authorized workstation and register their own passkey. During later reviews, open `http://localhost:4111` with the server running to obtain a short-lived proof. Use separate people for the Checker and Compliance roles. Close the server with Ctrl+C before inviting another operator. Port 15433 is reserved for this command's temporary SSM tunnel. The command uses the npay-staging AWS CLI profile and the staging RDS CA in the Windows OperatorTools directory.
 
 Before pushing a release to main, run `node backend/scripts/staging/operator.mjs check` from the release checkout. This read-only check verifies the staging connection and migration history. It exits with an error and lists any pending files. For pending migrations or changed staging permissions, a maintainer runs `node backend/scripts/staging/operator.mjs migrate` and confirms that the final history check passes. Investigate any checksum mismatch before proceeding.
 
@@ -39,6 +39,9 @@ Run the following in a protected Linux operator session. The secrets directory m
 set -eu
 umask 077
 p=/run/user/$(id -u)/npay-stage-init
+export NPAY_TWILIO_ACCOUNT_SID=...
+export NPAY_TWILIO_AUTH_TOKEN=...
+export NPAY_TWILIO_FROM=...
 node backend/scripts/staging/generate.mjs "$p" "$RDS_HOST" https://npay.nukhbapay.com "$STAGING_ADMIN_EMAIL"
 for group in api worker migration; do
   aws secretsmanager put-secret-value --secret-id "/npay/staging/$group" \

@@ -32,7 +32,8 @@ void main() {
         );
         expect(req.followRedirects, isFalse);
         expect(req.headers['Authorization'], 'Bearer fixture-token');
-        expect(req.headers['ngrok-skip-browser-warning'], '1');
+        expect(req.headers['ngrok-skip-browser-warning'],
+            req.url.host.endsWith('.ngrok-free.dev') ? '1' : isNull);
         return http.Response(
           '',
           307,
@@ -49,10 +50,7 @@ void main() {
     for (final base in [
       NpayApi.configuredBase.replaceFirst('https:', 'http:'),
       NpayApi.configuredBase.replaceFirst('/v1', ':8443/v1'),
-      NpayApi.configuredBase.replaceFirst(
-        'caramel-unrented-thank',
-        'other-tunnel',
-      ),
+      Uri.parse(NpayApi.configuredBase).replace(host: 'other.invalid').toString(),
       NpayApi.configuredBase.replaceFirst('https://', 'https://user@'),
     ]) {
       final api = NpayApi(
@@ -62,6 +60,43 @@ void main() {
       await expectLater(api.request('mobile/login', {}), throwsStateError);
       api.close();
     }
+  });
+  test('an offline upstream returns a service error and does not replay a write', () async {
+    var calls = 0;
+    final api = NpayApi(client: MockClient((_) async {
+      calls++;
+      return http.Response('<html>Bad Gateway</html>', 502);
+    }));
+    addTearDown(api.close);
+    await expectLater(api.request('mobile/login', {}), throwsA(
+      isA<StateError>().having((e) => e.message, 'message', contains('temporarily unavailable')),
+    ));
+    expect(calls, 1);
+  });
+  test('a transient upstream failure retries one safe GET', () async {
+    var calls = 0;
+    final api = NpayApi(client: MockClient((_) async {
+      calls++;
+      return calls == 1
+          ? http.Response('<html>Bad Gateway</html>', 503)
+          : http.Response('{"status":"ready"}', 200);
+    }));
+    addTearDown(api.close);
+    expect(await api.request('mobile/health'), {'status': 'ready'});
+    expect(calls, 2);
+  });
+  test('a network error returns a connection StateError', () async {
+    final api = NpayApi(client: MockClient((_) async {
+      throw http.ClientException('offline');
+    }));
+    addTearDown(api.close);
+    await expectLater(api.request('mobile/agent'), throwsA(
+      isA<StateError>().having(
+        (e) => e.message,
+        'message',
+        contains('Could not reach Npay'),
+      ),
+    ));
   });
   test('AED amounts are exact minor units', () {
     expect(aedMinorUnits('10.01'), '1001');

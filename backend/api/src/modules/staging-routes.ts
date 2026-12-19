@@ -10,12 +10,12 @@ const writes = [
   /^\/v1\/admin\/workspace\/kyc\/[a-f0-9-]{36}\/(decision|mobile-profile|mobile-document|evidence|requirement)$/,
   /^\/v1\/admin\/workspace\/topups\/[a-f0-9-]{36}\/(prepare|approve|post|reject)$/,
   /^\/v1\/admin\/workspace\/wallets\/[a-f0-9-]{36}\/allocations\/[a-f0-9-]{36}$/,
-  /^\/v1\/mobile\/(login|logout|refresh|top-ups|workspace\/language|workspace\/staging-customer)$/,
+  /^\/v1\/mobile\/(login|logout|refresh|top-ups|workspace\/language|workspace\/customers)$/,
+  /^\/v1\/mobile\/workspace\/customers\/phone-code(?:\/(?:status|verify))?$/,
   /^\/v1\/mobile\/top-ups\/[a-f0-9-]{36}\/receipt$/,
   /^\/v1\/mobile\/agent-access\/(enrollment|confirm|disable|request-recovery|redeem)$/,
   /^\/v1\/mobile\/agent-requests\/(support|drafts|quote-review|wallet-quotes|wallet-quotes\/[a-f0-9-]{36}\/steps)$/,
   /^\/v1\/mobile\/finxplor\/(estimates|drafts|delivery-requests)$/,
-  /^\/v1\/mobile\/finxplor\/simulation-quotes(?:\/[a-f0-9-]{36}\/steps)?$/,
   /^\/v1\/mobile\/workspace\/customers\/[a-f0-9-]{36}\/beneficiaries$/,
 ];
 

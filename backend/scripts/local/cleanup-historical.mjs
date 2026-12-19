@@ -61,7 +61,7 @@ for(const name of allowed){
       if(syn.organizations!==1||syn.synthetic_organizations!==1||syn.principals!==9||syn.synthetic_principals!==9)throw new Error('Unexpected fixture scope');
       const checks=["SELECT 'organization' AS kind,id::text AS id,name AS value FROM npay.organizations","SELECT 'principal',id::text,subject FROM npay.principals","SELECT 'profile',id::text,encode(encrypted_profile,'escape') FROM npay.customers","SELECT 'document',id::text,encode(ciphertext,'escape') FROM npay.kyc_documents","SELECT 'wallet',id::text,encode(encrypted_wallet,'escape') FROM npay.beneficiaries"];
       if(db.tables.some(t=>t.name==='beneficiary_versions'))checks.push("SELECT 'wallet',id::text,encode(encrypted_wallet,'escape') FROM npay.beneficiary_versions");
-      const rows=json(name,checks.join(' UNION ALL ')),roles=['master','maker','checker','compliance','worker','reconciler','auditor','operator','operator2'];
+      const rows=json(name,checks.join(' UNION ALL ')),roles=['master','checker','compliance','worker','reconciler','auditor','operator','operator2'];
       const synthetic=rows.every(r=>{
         if(r.kind==='organization')return r.id===id('org')&&r.value==='Synthetic Npay';
         if(r.kind==='principal')return roles.some(role=>r.id===id(role)&&r.value==='synthetic:'+role);

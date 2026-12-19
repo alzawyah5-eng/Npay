@@ -3,7 +3,8 @@ export const time=Date.parse('2026-11-30T08:00:00Z');
 export const keys={encryptionKey:'11'.repeat(32),lookupKey:'22'.repeat(32),webhookKey:'33'.repeat(32)};
 export function fixture(keyConfig=keys) {
   const state=initialState(time),d=new Domain(state,keyConfig,time);
-  const staff={master:{id:'master',role:'master',mfaAt:time},maker:{id:'maker',role:'finance_maker',mfaAt:time},checker:{id:'checker',role:'finance_checker',mfaAt:time},compliance:{id:'compliance',role:'compliance',mfaAt:time},auditor:{id:'auditor',role:'auditor',mfaAt:time}};
+  const maker={id:'maker',role:'finance_checker',mfaAt:time};
+  const staff={master:{id:'master',role:'master',mfaAt:time},maker,checker:{id:'checker',role:'finance_checker',mfaAt:time},compliance:{id:'compliance',role:'compliance',mfaAt:time},auditor:{id:'auditor',role:'auditor',mfaAt:time}};
   const a=d.createAgent(staff.master,{name:'Synthetic Agent A',email:'agent-a@npay.test',phone:'+999123456789',physicalEvidence:'SYNTH-CONTRACT-A',location:'Synthetic Dubai'},'agent-create-a');
   a.status='ACTIVE';
   const agent={id:'agent-a',role:'agent',agentId:a.id,mfaAt:time};

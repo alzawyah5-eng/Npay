@@ -59,8 +59,6 @@ export const insertAgent = "WITH account AS (INSERT INTO npay_app.accounts(id,na
     "docs AS (INSERT INTO npay_app.agent_documents(account_id,kind,mime_type,ciphertext) SELECT p.account_id,d.* FROM profile p CROSS JOIN unnest($8::text[],$9::text[],$10::bytea[]) d) SELECT * FROM account";
 
 export async function createAgentAccount(pool,key,adminId,body){
-  if(process.env.NPAY_ENV==='staging' && body?.syntheticConfirmation!=='confirmed')
-    throw invalid('Confirm that the agent details and all four documents are synthetic.');
   const {name,email,password}=accountInput(body);
   const mobile=required(body,'mobile','mobile number',32);
   if(!/^\+?[0-9 ()-]+$/.test(mobile)||!(/^\d{7,15}$/).test(mobile.replace(/\D/g,'')))throw invalid('Enter a valid mobile number.');

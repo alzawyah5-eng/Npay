@@ -196,9 +196,6 @@ export function OnboardingForm({
         onCompositionEnd={(e) => edit(e.target)}
       >
         <fieldset hidden={step !== 0} aria-label={steps[0]}>
-          {process.env.NEXT_PUBLIC_NPAY_STAGING === "true" && (
-            <p className="hint">{t("Staging enrollment. Use synthetic details and sample documents.", "تسجيل تجريبي. استخدم بيانات ووثائق اختبار فقط.")}</p>
-          )}
           <label>
             {labelFor("Full name")}
             <input
@@ -328,12 +325,6 @@ export function OnboardingForm({
             />
           </label>
           <small id="agent-password-hint">{t("Use at least 8 characters.", "استخدم ٨ أحرف على الأقل.")}</small>
-          {process.env.NEXT_PUBLIC_NPAY_STAGING === "true" && (
-            <label className="agent-synthetic-check">
-              <input type="checkbox" name="syntheticConfirmation" value="confirmed" required />
-              <span>{t("I confirm that all details and attachments are synthetic.", "أؤكد أن جميع البيانات والمرفقات تجريبية.")}</span>
-            </label>
-          )}
         </fieldset>
         {error && (
           <p role="alert" className="error">

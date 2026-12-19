@@ -8,11 +8,11 @@ let assertions=0;
 async function request(path,body,role,expected=200,key=crypto.randomUUID()){
   const response=await fetch(`${base}/${path}`,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(sessions[role]?{Authorization:`Bearer ${sessions[role]}`} :{}),'Idempotency-Key':key},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await response.json();assert.equal(response.status,expected,`${path}: ${JSON.stringify(data)}`);assertions++;return data;
 }
-for(const role of ['master','finance_maker','finance_checker','compliance','auditor']) {
+for(const role of ['master','finance_checker','compliance','auditor']) {
   const p=credentials.find(p=>p.email===`${role}@npay.test`),challenge=await request('auth/challenge',{email:p.email});
   const result=await request('auth/login',{challengeId:challenge.challengeId,password:p.password,code:totp(p.mfaSecretHex)});sessions[role]=result.token;
 }
-const master='master',maker='finance_maker',checker='finance_checker',compliance='compliance';
+const master='master',maker='finance_checker',checker='finance_checker',compliance='compliance';
 const a=await request('admin/agents',{name:'Synthetic HTTP Agent',email:`agent-${suffix}@npay.test`,phone:`+999${suffix.slice(-10)}`,physicalEvidence:'SYNTH-PHYSICAL-HTTP',location:'Synthetic Dubai'},master);
 await request(`compliance/agents/${a.id}/approve`,{},compliance);
 const invite=await request(`admin/agents/${a.id}/activation-invites`,{},master);

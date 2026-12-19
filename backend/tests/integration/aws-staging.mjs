@@ -20,7 +20,11 @@ import {ready} from '../../database/migrations.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)), web=resolve(root,'../master-admin');
 const temp=mkdtempSync(join(tmpdir(),'npay-stage-test-')), data=join(temp,'pg'), ca=join(temp,'ca.pem');
 const host='npay-staging.test123.eu-north-1.rds.amazonaws.com', origin='https://localhost:18443';
-const secret=generate(host,origin,'operator@example.invalid',ca), password=randomBytes(32).toString('hex');
+const secret=generate(host,origin,'operator@example.invalid',ca,{
+  accountSid:'AC'+randomBytes(16).toString('hex'),
+  authToken:randomBytes(16).toString('hex'),
+  from:'+15550000000',
+}), password=randomBytes(32).toString('hex');
 const localOnly={...process.env};
 for(const k of Object.keys(localOnly))if(/^(NPAY_|N_PAY_|FINXPLOR_|PHOTONPAY_|PG|TWILIO_)/.test(k))delete localOnly[k];
 const windows=process.platform==='win32';
@@ -123,8 +127,9 @@ try{
     await assert.rejects(pool('accounts',secret.api).query('SELECT 1'),/privileges/);
     await operator.query('BEGIN; SET LOCAL ROLE npay_app_owner; REVOKE UPDATE ON npay_app.accounts FROM npay_accounts; COMMIT');
   }finally{operator.release();}
-  for(const k of ['NPAY_LIVE_PAYOUTS_ENABLED','NPAY_AGENT_CASH_COLLECTION_ENABLED','NPAY_REAL_CUSTOMER_DATA_ENABLED'])
+  for(const k of ['NPAY_LIVE_PAYOUTS_ENABLED','NPAY_AGENT_CASH_COLLECTION_ENABLED'])
     assert.throws(()=>stagingSettings('accounts',{...secret.api,[k]:'true'}));
+  assert.throws(()=>stagingSettings('accounts',{...secret.api,NPAY_REAL_CUSTOMER_DATA_ENABLED:'false'}));
   for(const v of [secret.api.N_PAY_DB_URL.replace(host,'localhost'),secret.api.N_PAY_DB_URL.replace('npay_staging','npay_local'),secret.api.N_PAY_DB_URL+'?sslmode=disable',secret.api.N_PAY_DB_URL.replace('npay_accounts','npay_worker')])
     assert.throws(()=>stagingSettings('accounts',{...secret.api,N_PAY_DB_URL:v}));
   for(const override of [{ca:undefined},{servername:'different.invalid'}]){
@@ -167,7 +172,7 @@ try{
       const proofs={},operator=await migrator.connect();
       try{
         await operator.query('BEGIN; SET LOCAL ROLE npay_owner');
-        for(const role of ['maker','checker','compliance']){
+        for(const role of ['checker','compliance']){
           proofs[role]=randomBytes(32).toString('base64url');
           const {rows:[p]}=await operator.query("INSERT INTO npay.principals(organization_id,subject,role) SELECT organization_id,$1,$1 FROM npay_private.dashboard_scopes RETURNING id,organization_id",[role]);
           const {rows:[k]}=await operator.query("INSERT INTO npay_private.local_operator_keys(organization_id,principal_id,operator_name,enrolled_role,credential_id,public_key,enrolled_at,invite_until) VALUES($1,$2,$3,$3,$3,$4,now(),now()) RETURNING id",[p.organization_id,p.id,role,randomBytes(64)]);

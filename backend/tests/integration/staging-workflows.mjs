@@ -29,8 +29,8 @@ async function checkAgentMfa(request,mobile,email,password) {
 // The caller supplies an authenticated HTTPS client and a named test admin.
 export async function exerciseWorkflows(request,adminPassword,operators) {
   const email='agent-'+randomUUID()+'@example.invalid', password=randomBytes(24).toString('hex');
-  const pdf=Buffer.from('%PDF-1.4\n% Npay synthetic acceptance document\n'+' '.repeat(660000)+'\n%%EOF').toString('base64');
-  const form={syntheticConfirmation:'confirmed',name:'NPAY STAGING TEST',email,password,mobile:'+12025550100',emiratesId:'784000000000000',
+  const pdf=Buffer.from('%PDF-1.4\n% Npay staging acceptance document\n'+' '.repeat(660000)+'\n%%EOF').toString('base64');
+  const form={name:'NPAY STAGING TEST',email,password,mobile:'+12025550100',emiratesId:'784000000000000',
     nationality:'AE',idExpiry:'2035-01-01',address:'TEST ADDRESS',company:'TEST SHOP',licenseNumber:'TEST-LICENSE',
     licenseExpiry:'2035-01-01',businessAddress:'TEST ADDRESS',documents:{idFront:pdf,idBack:pdf,tradeLicense:pdf,agreement:pdf}};
   const {agent}=await request('admin/agent',201,form);
@@ -54,15 +54,18 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
   assert.equal((await mobile('workspace/home',200)).wallet.status,'ACTIVE');
   await mobile('workspace/language',200,{language:'en'});
   const ref=randomUUID();
-  await mobile('workspace/staging-customer',400,{profile:{name:'UNEXPECTED'}},ref);
-  const registration=await mobile('workspace/staging-customer',200,{},ref);
-  assert.equal((await mobile('workspace/staging-customer',200,{},ref)).caseId,registration.caseId);
+  const customer={consent:true,profile:{name:'NPAY STAGING CUSTOMER',phone:'+12025550100',
+    emiratesId:'784000000000001',nationality:'AE',residence:'AE',dateOfBirth:'1990-01-01',
+    issueDate:'2025-01-01',expiryDate:'2035-01-01',address:'REAL TEST ADDRESS',occupation:'TESTING'},
+    front:pdf,back:Buffer.from('%PDF-1.4\n% Npay staging back document\n'+' '.repeat(660000)+'\n%%EOF').toString('base64')};
+  const registration=await mobile('workspace/customers',200,customer,ref);
+  assert.equal((await mobile('workspace/customers',200,customer,ref)).caseId,registration.caseId);
   assert((await mobile('workspace/customers',200)).items.some(c=>c.caseId===registration.caseId));
   assert((await request('admin/workspace/kyc',200)).items.some(c=>c.id===registration.caseId));
   if(operators){
     const path='admin/workspace/kyc/'+registration.caseId+'/';
     const proof={operatorToken:operators.compliance};
-    await request(path+'mobile-profile',403,{operatorToken:operators.maker});
+    await request(path+'mobile-profile',403,{operatorToken:operators.checker});
     assert.match((await request(path+'mobile-profile',200,proof)).name,/^STAGING CUSTOMER /);
     for(const side of ['front','back'])assert.equal((await request(path+'mobile-document',200,{...proof,side})).mime,'image/png');
     const keys='profile_name profile_phone profile_emirates_id profile_nationality profile_residence profile_date_of_birth profile_issue_date profile_expiry_date profile_address profile_occupation front_document back_document government_id aml_review identity_match sanctions_screening phone_verification consent'.split(' ');
@@ -104,8 +107,8 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     await request(path+'receipt',200);
     const reviewedReceiptDigest=createHash('sha256').update(Buffer.from(pdf,'base64')).digest('hex');
     async function current(){return (await request('admin/workspace/topups',200)).items.find(r=>r.id===second.id).version;}
-    await request(path+'prepare',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.maker});
-    await request(path+'approve',403,{version:await current(),reviewedReceiptDigest,operatorToken:operators.maker});
+    await request(path+'prepare',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
+    await request(path+'approve',403,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     await request(path+'approve',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     const {snapshot}=await request(path+'evidence',200);
     await request(path+'post',201,{version:await current(),reviewedReceiptDigest,reviewedSnapshotId:snapshot.id,operatorToken:operators.checker});

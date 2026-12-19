@@ -82,7 +82,7 @@ const postingCommands:Record<string,string>={
 const sandbox=sandboxRuntime();
 export async function execute(client:PoolClient,action:string,access:string,id:string|undefined,body:any,key:string,page:Page){
   const {rows:[s]}=await client.query<Scope>("SELECT npay_private.principal_id() AS actor,current_setting('npay.organization') AS org,nullif(current_setting('npay.agent'),'') AS agent");
-  if((access==='agent'&&!s.agent)||(['staff','checker','maker','maker/checker'].includes(access)&&s.agent))throw new ApiFault(403,'FORBIDDEN','Access denied.');
+  if((access==='agent'&&!s.agent)||(['staff','checker'].includes(access)&&s.agent))throw new ApiFault(403,'FORBIDDEN','Access denied.');
   if(Object.hasOwn(postingCommands,action)){
     const {rows:[row]}=await client.query(postingCommands[action],[id,scopedKey(s,action,key)]);
     return {id,journalId:row.journal_id,resultingBalance:minor(row.balance_minor)};

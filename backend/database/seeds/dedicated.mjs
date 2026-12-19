@@ -6,7 +6,7 @@ export function id(label){
   return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20,32)].join('-');
 }
 export async function seed(client){
-  const org=id('org'),agent=id('A'),agent2=id('B'),maker=id('maker'),checker=id('checker'),operator=id('operator');
+  const org=id('org'),agent=id('A'),agent2=id('B'),maker=id('checker-maker'),checker=id('checker'),operator=id('operator');
   const customer=id('customer'),kyc=id('kyc'),provider=id('provider');
   const key=process.env.NPAY_ENCRYPTION_KEY;
   if(!/^[a-f0-9]{64}$/.test(key??''))throw new Error('Private encryption key required');
@@ -22,9 +22,10 @@ export async function seed(client){
   await insert('organizations',{id:org,name:'Synthetic Npay'});
   await insert('branches',{...orgRow('branch'),name:'Synthetic branch',country:'AE'});
   for(const code of ['A','B'])await insert('agents',{...orgRow(code),branch_id:id('branch'),code,status:'ACTIVE',limit_minor:'1000000'});
-  for(const role of ['master','maker','checker','compliance','worker','reconciler','auditor','operator','operator2']){
+  for(const role of ['master','checker','checker-maker','compliance','worker','reconciler','auditor','operator','operator2']){
     const agentId=role==='operator'?agent:role==='operator2'?agent2:null;
-    await insert('principals',{...orgRow(role),subject:'synthetic:'+role,role:agentId?'agent':role,agent_id:agentId});
+    const principalRole=role==='checker-maker'?'checker':role;
+    await insert('principals',{...orgRow(role),subject:'synthetic:'+role,role:agentId?'agent':principalRole,agent_id:agentId});
   }
   await insert('customers',{...scoped('customer'),uin:id('uin'),actor_id:operator,encrypted_profile:sealed({name:'Synthetic fixture'}),key_version:1,dedup_version:1,identifier_hmac:createHmac('sha256',process.env.NPAY_LOOKUP_KEY).update('SYNTH-ID-A').digest(),phone_verified_at:new Date(),consent_at:new Date()});
   await insert('kyc_cases',{...scoped('kyc'),customer_id:customer,dob:'1990-01-01',issued_on:'2024-01-01',valid_until:'2099-01-01',status:'APPROVED',reviewer_id:id('compliance'),submitted_by:operator,verified_at:new Date(),screening_clear:true});

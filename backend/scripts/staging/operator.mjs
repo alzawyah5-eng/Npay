@@ -111,9 +111,9 @@ try {
       const prompt=createInterface({input:process.stdin,output:process.stdout});
       const client=await db.connect();
       try{
-        const role=(await prompt.question('Operator role (maker, checker, compliance): ')).trim();
+        const role=(await prompt.question('Operator role (checker, compliance): ')).trim();
         const label=(await prompt.question('Verified operator work email: ')).trim().toLowerCase();
-        if(!['maker','checker','compliance'].includes(role)||!/^\S+@[^\s@]+\.[^\s@]+$/.test(label)||label.length>100)throw Error('Invalid role or email.');
+        if(!['checker','compliance'].includes(role)||!/^\S+@[^\s@]+\.[^\s@]+$/.test(label)||label.length>100)throw Error('Invalid role or email.');
         const invitation=randomBytes(32).toString('base64url'), hash=v=>createHash('sha256').update(v).digest();
         await client.query('BEGIN; SET LOCAL ROLE npay_owner; SELECT pg_advisory_xact_lock(668729)');
         await client.query("INSERT INTO npay_private.local_passkey_issuer(name,key_digest) VALUES('npay-local',$1) ON CONFLICT(name) DO NOTHING",[hash(key)]);

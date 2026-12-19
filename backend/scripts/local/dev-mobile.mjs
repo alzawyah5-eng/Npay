@@ -69,12 +69,16 @@ async function ensureApi() {
   if (await apiReady()) return null;
   console.log('Starting the validated local Npay API…');
   const child = npmChild('dev:local');
-  for (let attempt = 0; attempt < 60 && !stopping; attempt += 1) {
+  // dev:local verifies migrations and compiles the backend before it listens.
+  // On a cold start both can take longer than a minute.
+  while (!stopping) {
     if (await apiReady()) return child;
-    if (child.exitCode !== null) throw new Error('Local API startup exited before the API became ready.');
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error('Local API startup exited before the API became ready.');
+    }
     await delay(1000);
   }
-  throw new Error('Local API did not become ready on 127.0.0.1:4100.');
+  throw new Error('Local API startup was interrupted.');
 }
 
 async function ensureTunnel() {
@@ -131,7 +135,9 @@ async function main() {
         apiSupervisor = await ensureApi();
       }
       if (!(await publicTunnelReady())) {
-        if (tunnelSupervisor?.exitCode === null) continue;
+        // A short public outage can occur while the existing tunnel reconnects.
+        // Keep the local API alive and let that tunnel recover.
+        if (tunnelSupervisor?.exitCode === null || await matchingTunnelExists()) continue;
         tunnelSupervisor = await ensureTunnel();
       }
     }

@@ -646,8 +646,8 @@ function FundingReview({
                 action === "approve"
                   ? "checker"
                   : action === "prepare"
-                    ? "maker"
-                    : "maker / checker"
+                    ? "checker"
+                    : "checker"
               }
             />
           )}
@@ -1062,8 +1062,8 @@ function WalletActivity({
             action === "approve"
               ? "checker"
               : action === "post"
-                ? "maker / checker"
-                : "maker"
+                ? "checker"
+                : "checker"
           }
         />
         {(validation || error) && <p role="alert">{validation || error}</p>}

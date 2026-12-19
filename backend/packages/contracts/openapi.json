@@ -2347,7 +2347,7 @@
       },
       "post": {
         "operationId": "requestAllocation",
-        "x-npay-access": "maker",
+        "x-npay-access": "checker",
         "security": [
           {
             "bearer": []
@@ -2965,7 +2965,7 @@
     "/v1/treasury/allocations/{id}/post": {
       "post": {
         "operationId": "postAllocation",
-        "x-npay-access": "maker/checker",
+        "x-npay-access": "checker",
         "security": [
           {
             "bearer": []
@@ -3556,7 +3556,7 @@
     "/v1/treasury/sandbox-instructions": {
       "post": {
         "operationId": "prepareSandbox",
-        "x-npay-access": "maker",
+        "x-npay-access": "checker",
         "security": [
           {
             "bearer": []

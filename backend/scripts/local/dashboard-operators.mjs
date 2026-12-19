@@ -9,7 +9,7 @@ const scope = `FROM npay.principals p
   JOIN npay_private.dashboard_scopes s ON s.organization_id=p.organization_id
   JOIN npay_app.accounts admin ON admin.role='admin' AND admin.id=s.admin_id
   LEFT JOIN npay_private.local_operator_keys k ON k.principal_id=p.id AND k.revoked_at IS NULL
-  WHERE p.active AND p.role IN ('maker','checker','compliance')`;
+  WHERE p.active AND p.role IN ('checker','compliance')`;
 async function run(){
   const action=process.argv[2]??'list';
   if(process.argv.length>3||!['invite','list'].includes(action))throw Error('Use list or invite.');

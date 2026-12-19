@@ -1,5 +1,5 @@
 // Public Npay contracts only. No database/provider types or server secrets.
-export const roles=['master','finance_maker','finance_checker','compliance','auditor','agent'];
+export const roles=['master','finance_checker','compliance','auditor','agent'];
 export function validatePublicCommand(path,body) {
   const spec=commands.find(([template])=>new RegExp(`^${template.replaceAll('{id}','[^/]+')}$`).test(path));
   if(!spec)return;

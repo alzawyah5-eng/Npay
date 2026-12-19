@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -22,10 +23,10 @@ class NpayApi {
     : base = base ?? defaultBase,
       client = client ?? http.Client();
 
-  static const localBase = 'http://127.0.0.1:4100/v1';
+  static const localBase = 'https://npay.nukhbapay.com/v1';
   static const configuredBase = String.fromEnvironment(
     'NPAY_API_URL',
-    defaultValue: 'https://caramel-unrented-thank.ngrok-free.dev/v1',
+    defaultValue: 'https://npay.nukhbapay.com/v1',
   );
   static String get defaultBase {
     final mobilePlatform =
@@ -134,26 +135,63 @@ class NpayApi {
     if ((!isConfiguredTls && !isLocal) || uri.userInfo.isNotEmpty) {
       throw StateError('Use the configured Npay API address.');
     }
-    final request = http.Request(body == null ? 'GET' : 'POST', uri)
-      ..followRedirects = false
-      ..headers.addAll({
-        'Accept': 'application/json',
-        if (isConfiguredNgrokFreeTunnel) 'ngrok-skip-browser-warning': '1',
-        if (body != null) 'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-        'Idempotency-Key': ?requestKey,
-      });
-    if (body != null) request.body = jsonEncode(body);
-    final response = await client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 15));
+    final canRetry = body == null;
+    http.Response response;
+    for (var attempt = 0; ; attempt++) {
+      final request = http.Request(body == null ? 'GET' : 'POST', uri)
+        ..followRedirects = false
+        ..headers.addAll({
+          'Accept': 'application/json',
+          if (isConfiguredNgrokFreeTunnel) 'ngrok-skip-browser-warning': '1',
+          if (body != null) 'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+          'Idempotency-Key': ?requestKey,
+        });
+      if (body != null) request.body = jsonEncode(body);
+      try {
+        response = await client
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(const Duration(seconds: 15));
+      } on TimeoutException {
+        if (canRetry && attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          continue;
+        }
+        throw StateError(
+          'Could not reach Npay. Check your connection and try again.',
+        );
+      } on http.ClientException {
+        if (canRetry && attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          continue;
+        }
+        throw StateError(
+          'Could not reach Npay. Check your connection and try again.',
+        );
+      }
+      if (canRetry &&
+          attempt == 0 &&
+          [502, 503, 504].contains(response.statusCode)) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        continue;
+      }
+      break;
+    }
     if (isConfiguredTls &&
         response.statusCode >= 300 &&
         response.statusCode < 400) {
       throw StateError('The Npay API returned an unexpected redirect.');
     }
-    final data = jsonDecode(response.body);
+    if ([502, 503, 504].contains(response.statusCode)) {
+      throw StateError('The Npay service is temporarily unavailable. Please try again shortly.');
+    }
+    final dynamic data;
+    try {
+      data = jsonDecode(response.body);
+    } on FormatException {
+      throw StateError('The Npay API returned an unexpected response.');
+    }
     if (response.statusCode == 401) {
       throw _Unauthorized(data is Map && data['message'] is String
           ? data['message'] : 'Authentication failed.');

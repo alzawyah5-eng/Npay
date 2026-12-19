@@ -1,4 +1,3 @@
-import {readFile} from 'node:fs/promises';
 import {Controller,Get,Post,Req,Query,Param,HttpException,Inject,HttpCode,Header} from '@nestjs/common';
 import type {Request} from 'express';
 import type {Pool} from 'pg';
@@ -73,7 +72,7 @@ export class AgentWorkspaceController {
   @Get('customer-onboarding/config')
   async customerOnboardingConfig(@Req() req:Request){
     await authenticatedAccount(this.pool,req,'agent');
-    return {enabled:realCustomerDataEnabled(),synthetic:process.env.NPAY_ENV==='staging',phoneVerificationRequired:customerPhoneVerificationEnabled,
+    return {enabled:realCustomerDataEnabled(),synthetic:false,phoneVerificationRequired:customerPhoneVerificationEnabled,
       phoneVerificationAvailable:realCustomerDataEnabled()&&phoneSmsConfigured(),
       transferPhoneVerificationRequired:!localUnverifiedPhoneTransferAllowed()};
   }
@@ -349,26 +348,6 @@ export class AgentWorkspaceController {
     if(!['ar','en'].includes(language))throw bad('Unsupported language.');
     await this.pool.query('INSERT INTO npay_app.mobile_preferences(account_id,language) VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET language=excluded.language,updated_at=now()',[actor.id,language]);
     return {language};
-  }
-  @Post('staging-customer') @HttpCode(200)
-  async stagingCustomer(@Req() req:Request){
-    if(process.env.NPAY_ENV!=='staging'||realCustomerDataEnabled())throw bad('Staging fixtures unavailable.',403);
-    if(!req.body||Object.keys(req.body).some(k=>k!=='revision')||
-       (req.body.revision!==undefined&&!uuid.test(req.body.revision)))throw bad('Only a synthetic case reference is accepted.');
-    const actor=await authenticatedAccount(this.pool,req,'agent'),id=req.get('Idempotency-Key');
-    if(!id||!uuid.test(id))throw bad('A registration request reference is required.');
-    const reference=id.slice(0,8).toUpperCase(), revision=req.body.revision;
-    const files=new URL(import.meta.url.includes('/dist/')?'../../../../database/fixtures/':'../../../database/fixtures/',import.meta.url);
-    const [front,back]=await Promise.all(['front','back'].map(side=>readFile(new URL('staging-'+side+'.png',files))));
-    const body={consent:true,revision,profile:{name:'STAGING CUSTOMER '+reference,phone:'+12025550100',
-      emiratesId:'7840000'+String(parseInt(reference,16)%100000000).padStart(8,'0'),nationality:'AE',residence:'AE',
-      dateOfBirth:'1990-01-01',issueDate:'2025-01-01',expiryDate:'2035-01-01',address:'NPAY TEST ADDRESS',occupation:'STAGING TESTER'},
-      front:front.toString('base64'),back:back.toString('base64')};
-    if(revision){
-      const previous=await this.customerRevision(req,revision);
-      Object.assign(body.profile,previous.profile);
-    }
-    return this.saveCustomer(actor.id,id,body,true);
   }
   @Post('customers') @HttpCode(200)
   async register(@Req() req:Request){

@@ -483,53 +483,21 @@ export function SampleSection({
               key: "checker",
               cells: [
                 operator,
-                t("Reviewer", "مراجع"),
+                t("Checker · prepares and approves", "المراجع · يُجهّز ويعتمد"),
                 t("Current sample session", "جلسة العينة الحالية"),
               ],
             },
             {
-              key: "maker",
-              open: () => open("maker"),
+              key: "compliance",
               cells: [
-                "Demo maker",
-                t("Treasury maker", "منشئ طلبات الخزينة"),
-                s.makerSession
-                  ? t("Active sample session", "جلسة تجريبية نشطة")
-                  : t("Session revoked", "أُلغيت الجلسة"),
+                "Demo compliance",
+                t("Compliance reviewer", "مراجع الامتثال"),
+                t("Current sample session", "جلسة العينة الحالية"),
               ],
             },
           ]}
         />
       </section>
-      {id === "maker" && (
-        <Modal title="Demo maker" close={() => open("")}>
-          <DataList
-            items={[
-              [t("Role", "الدور"), t("Treasury maker", "منشئ طلبات الخزينة")],
-              [
-                t("Session", "الجلسة"),
-                s.makerSession ? t("Active", "نشطة") : t("Revoked", "ملغاة"),
-              ],
-            ]}
-          />
-          <button
-            disabled={!s.makerSession}
-            onClick={() =>
-              set((prev) =>
-                prev.makerSession
-                  ? audit(
-                      { ...prev, makerSession: false },
-                      "Sample session revoked",
-                      "Demo maker",
-                    )
-                  : prev,
-              )
-            }
-          >
-            {t("Revoke sample session", "إلغاء جلسة العينة")}
-          </button>
-        </Modal>
-      )}
       <section className="card">
         <div className="cardhead">
           <h2>{t("Administrative audit", "التدقيق الإداري")}</h2>
