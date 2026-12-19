@@ -411,5 +411,12 @@
     "sha256": "1fd9b35b6df31be899893d74688d85487567fd638544d66ae46e7ea12b107195",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 63,
+    "filename": "063_single_checker_authority.sql",
+    "sha256": "b11fe01c9ee93388ed7ab52f1e4861ae98b1aacf4ae9c81871a9991a0b111a7d",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]

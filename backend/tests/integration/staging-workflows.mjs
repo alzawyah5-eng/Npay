@@ -70,7 +70,7 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     const reviewedReceiptDigest=createHash('sha256').update(Buffer.from(pdf,'base64')).digest('hex');
     async function current(){return (await request('admin/workspace/topups',200)).items.find(r=>r.id===second.id).version;}
     await request(path+'prepare',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
-    await request(path+'approve',403,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
+    await request(path+'approve',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     await request(path+'approve',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     const {snapshot}=await request(path+'evidence',200);
     await request(path+'post',201,{version:await current(),reviewedReceiptDigest,reviewedSnapshotId:snapshot.id,operatorToken:operators.checker});
