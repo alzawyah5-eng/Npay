@@ -205,8 +205,8 @@ try{
     await page.locator('nav a[href="#agents"]').click();
     await page.reload();await logout.waitFor();
     await page.locator('nav a[href="#agents"][aria-current="page"]').waitFor();
-    assert.equal((await ctx.request.post(origin+'/v1/mobile/workspace/customers',{headers:{Origin:origin},data:{}})).status(),403);
-    assert.equal((await ctx.request.post(origin+'/v1/admin/payout-verification',{headers:{Origin:origin},data:{}})).status(),403);
+    assert.equal((await ctx.request.post(origin+'/v1/mobile/workspace/customers',{headers:{Origin:origin},data:{}})).status(),401);
+    assert.equal((await ctx.request.post(origin+'/v1/admin/payout-verification',{headers:{Origin:origin},data:{}})).status(),401);
     assert.equal((await ctx.request.post(origin+'/v1/admin/logout',{headers:{Origin:'https://foreign.invalid'}})).status(),403);
     await logout.click();await page.locator('[name=email]').waitFor();
     assert.equal((await ctx.request.get(origin+'/v1/admin/me',{headers:{Cookie:'npay_admin_session='+cookie.value}})).status(),401);
