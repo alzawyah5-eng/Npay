@@ -71,6 +71,71 @@ jobs:
         with:
           role-to-assume: ${{ vars.NPAY_STAGING_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend migration dependencies
+        run: npm ci --prefix backend
+      - name: Migrate the private staging database
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v session-manager-plugin >/dev/null
+          outputs=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs')
+          instance=$(jq -er '.[] | select(.OutputKey=="InstanceId").OutputValue' <<< "$outputs")
+          [[ "$instance" =~ ^i-[a-f0-9]+$ ]]
+          secret_file=$(mktemp "$RUNNER_TEMP/npay-staging-migration.XXXXXX")
+          ca_file="$RUNNER_TEMP/npay-staging-rds-ca.pem"
+          tunnel_log="$RUNNER_TEMP/npay-staging-ssm-tunnel.log"
+          chmod 600 "$secret_file"
+          tunnel_pid=
+          session_id=
+          cleanup() {
+            result=$?
+            trap - EXIT
+            if [[ -n "$session_id" ]]; then
+              aws ssm terminate-session --session-id "$session_id" >/dev/null 2>&1 || true
+            fi
+            if [[ -n "$tunnel_pid" ]]; then
+              kill "$tunnel_pid" 2>/dev/null || true
+              wait "$tunnel_pid" 2>/dev/null || true
+            fi
+            rm -f "$secret_file" "$ca_file" "$tunnel_log"
+            exit "$result"
+          }
+          trap cleanup EXIT
+          aws secretsmanager get-secret-value --secret-id /npay/staging/migration \
+            --query SecretString --output text > "$secret_file"
+          rds_host=$(jq -er '.NPAY_RDS_HOST' "$secret_file")
+          [[ "$rds_host" =~ ^npay-staging(-[a-z0-9-]+)?\.[a-z0-9]+\.[a-z0-9-]+\.rds\.amazonaws\.com$ ]]
+          curl --fail --silent --show-error \
+            https://truststore.pki.rds.amazonaws.com/eu-north-1/eu-north-1-bundle.pem \
+            --output "$ca_file"
+          if python3 -c 'import socket; socket.create_connection(("127.0.0.1",15433),1).close()' 2>/dev/null; then
+            echo 'Refusing to use an occupied migration tunnel port.' >&2
+            exit 1
+          fi
+          aws ssm start-session --target "$instance" \
+            --document-name AWS-StartPortForwardingSessionToRemoteHost \
+            --parameters "host=$rds_host,portNumber=5432,localPortNumber=15433" \
+            > "$tunnel_log" 2>&1 &
+          tunnel_pid=$!
+          for attempt in {1..40}; do
+            session_id=$(sed -nE 's/^Starting session with SessionId: ([[:alnum:].-]+)$/\1/p' "$tunnel_log" | head -n1 || true)
+            if python3 -c 'import socket; socket.create_connection(("127.0.0.1",15433),1).close()' 2>/dev/null; then
+              break
+            fi
+            if ! kill -0 "$tunnel_pid" 2>/dev/null; then
+              cat "$tunnel_log" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          [[ -n "$session_id" ]]
+          python3 -c 'import socket; socket.create_connection(("127.0.0.1",15433),2).close()'
+          NPAY_RDS_CA_FILE="$ca_file" node backend/scripts/staging/ci-migrate.mjs "$secret_file" 15433
       - name: Publish and activate the tested release
         shell: bash
         run: |

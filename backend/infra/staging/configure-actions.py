@@ -69,6 +69,18 @@ policy = {"Version": "2012-10-17", "Statement": [
     allow("ssm:SendCommand", [doc_arn,
                               f"arn:aws:ec2:{region}:{account}:instance/{host}"]),
     allow("ssm:ListCommandInvocations", "*"),
+    allow("secretsmanager:GetSecretValue",
+          f"arn:aws:secretsmanager:{region}:{account}:secret:/npay/staging/migration-*",
+          {"StringEquals": {"aws:RequestedRegion": region}}),
+    allow("ssm:StartSession",
+          f"arn:aws:ec2:{region}:{account}:instance/{host}",
+          {"StringEquals": {"aws:RequestedRegion": region}}),
+    allow("ssm:StartSession",
+          f"arn:aws:ssm:{region}::document/AWS-StartPortForwardingSessionToRemoteHost",
+          {"StringEquals": {"aws:RequestedRegion": region}}),
+    allow("ssm:TerminateSession",
+          f"arn:aws:ssm:{region}:{account}:session/${{aws:userid}}-*",
+          {"StringEquals": {"aws:RequestedRegion": region}}),
 ]}
 aws("iam", "put-role-policy", "--role-name", role, "--policy-name", "PublishStagingRelease",
     "--policy-document", json.dumps(policy))
