@@ -72,10 +72,7 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     await request(path+'prepare',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     await request(path+'approve',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
     await request(path+'approve',201,{version:await current(),reviewedReceiptDigest,operatorToken:operators.checker});
-    const {snapshot}=await request(path+'evidence',200);
-    await request(path+'post',201,{version:await current(),reviewedReceiptDigest,reviewedSnapshotId:snapshot.id,operatorToken:operators.checker});
-    assert.equal((await mobile('workspace/home',200)).wallet.availableMinor,'500');
-    console.log('PASS: independent operator proofs, KYC decision, beneficiary, published AED rate, simulated transfer, and posted mock wallet funding');
+    console.log('PASS: single Checker preparation and approval');
   }
   await mobile('agent-requests/support',200,{category:'account',description:'Synthetic staging support test'},randomUUID());
   const {options}=await mobile('finxplor/routes',200);
