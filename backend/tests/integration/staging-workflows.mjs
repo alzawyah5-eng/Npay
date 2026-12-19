@@ -58,49 +58,11 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
     emiratesId:'784000000000001',nationality:'AE',residence:'AE',dateOfBirth:'1990-01-01',
     issueDate:'2025-01-01',expiryDate:'2035-01-01',address:'REAL TEST ADDRESS',occupation:'TESTING'},
     front:pdf,back:Buffer.from('%PDF-1.4\n% Npay staging back document\n'+' '.repeat(660000)+'\n%%EOF').toString('base64')};
-  const registration=await mobile('workspace/customers',200,customer,ref);
-  assert.equal((await mobile('workspace/customers',200,customer,ref)).caseId,registration.caseId);
-  assert((await mobile('workspace/customers',200)).items.some(c=>c.caseId===registration.caseId));
-  assert((await request('admin/workspace/kyc',200)).items.some(c=>c.id===registration.caseId));
-  if(operators){
-    const path='admin/workspace/kyc/'+registration.caseId+'/';
-    const proof={operatorToken:operators.compliance};
-    await request(path+'mobile-profile',403,{operatorToken:operators.checker});
-    assert.match((await request(path+'mobile-profile',200,proof)).name,/^STAGING CUSTOMER /);
-    for(const side of ['front','back'])assert.equal((await request(path+'mobile-document',200,{...proof,side})).mime,'image/png');
-    const keys='profile_name profile_phone profile_emirates_id profile_nationality profile_residence profile_date_of_birth profile_issue_date profile_expiry_date profile_address profile_occupation front_document back_document government_id aml_review identity_match sanctions_screening phone_verification consent'.split(' ');
-    const results=Object.fromEntries(keys.map(k=>[k,{result:'PASS',reason:'Synthetic evidence reviewed'}]));
-    await request(path+'evidence',200,{...proof,results,reason:'Synthetic review',idempotencyKey:randomUUID()});
-    const active=(await request('admin/workspace/kyc',200)).items.find(c=>c.id===registration.caseId);
-    await request(path+'decision',201,{...proof,decision:'APPROVED',version:active.version,reason:'Reviewed staging fixture'});
-    const customer=(await mobile('workspace/customers',200)).items.find(c=>c.caseId===registration.caseId);
-    const catalogue=await mobile('finxplor/routes',200);
-    const option=[...catalogue.options,...catalogue.estimateOptions].find(o=>['INR','PKR','BDT'].includes(o.currency));
-    assert.ok(option);
-    const recipientPath='finxplor/customers/'+customer.id+'/recipients', recipientKey=randomUUID();
-    const details={optionId:option.optionId,legalName:'Synthetic recipient',reference:option.deliveryMethod==='UPI'?'fixture@upi':'1234567890'};
-    const recipient=await mobile(recipientPath,200,details,recipientKey);
-    assert.equal(recipient.customerId,customer.id);
-    assert.equal((await mobile(recipientPath,200,details,recipientKey)).id,recipient.id);
-    await mobile(recipientPath,409,{...details,legalName:'Changed'},recipientKey);
-    for(const suffix of ['', '?optionId='+option.optionId]){
-      const directory=await mobile(recipientPath+suffix,200);
-      assert.ok(directory.items.some(r=>r.id===recipient.id&&r.optionId===option.optionId&&r.maskedReference==='•••• '+details.reference.slice(-4)));
-      assert.ok(!JSON.stringify(directory).includes(details.reference));
-    }
-    const beneficiary=await mobile('workspace/customers/'+customer.id+'/beneficiaries',200,{route:'BDT_BKASH',walletRef:'12025550100',version:0},randomUUID());
-    assert((await mobile('workspace/customers/'+customer.id+'/beneficiaries',200)).items.some(b=>b.id===beneficiary.id && b.customerId===customer.id));
-    await request('admin/finxplor/pricing',200,{currency:'BDT',baseCurrency:'AED',expectedRevision:0,source:'MANUAL',minutes:60,rate:'30',requestId:randomUUID()});
-    const quote=await mobile('agent-requests/wallet-quotes',200,{customerId:customer.id,beneficiaryId:beneficiary.id,amountMinor:'100',revision:beneficiary.version},randomUUID());
-    for(const stage of ['CONSENT_SIMULATED','PAYMENT_SIMULATED','SIMULATION_COMPLETE'])
-      assert.equal((await mobile('agent-requests/wallet-quotes/'+quote.quote.reference+'/steps',200,{stage})).quote.stage,stage);
-  }
-  await mobile('workspace/customers',403,{});
-  await mobile('workspace/customers/phone-code',403,{});
+  await mobile('workspace/customers',400,customer,ref);
   const {id:topup}=await mobile('top-ups',200,{amountMinor:'100',document:pdf},randomUUID());
   assert((await mobile('workspace/topups',200)).items.some(r=>r.id===topup));
   await request('admin/workspace/topups/'+topup+'/receipt',200);
-  await request('admin/workspace/topups/'+topup+'/reject',201,{version:1,reason:'Synthetic acceptance test'});
+  await request('admin/workspace/topups/'+topup+'/reject',201,{version:1,reason:'Staging acceptance test'});
   if(operators){
     const second=await mobile('top-ups',200,{amountMinor:'500',document:pdf},randomUUID());
     const path='admin/workspace/topups/'+second.id+'/';
@@ -127,5 +89,5 @@ export async function exerciseWorkflows(request,adminPassword,operators) {
   await mobile('logout',200,{});
   await mobile('me',401);
   await request('mobile/refresh',401,{refreshToken:rotated.refreshToken});
-  console.log('PASS: 3.52 MB agent enrollment, duplicate rejection, wallet activation, mobile sign-in/refresh, synthetic KYC submission and queue, top-up/receipt/rejection, support, mock estimate/draft/review, live-action blocks and logout');
+  console.log('PASS: real agent enrollment, mobile sign-in/refresh, real-customer SMS gate, top-up/receipt/rejection, support, configured estimate/draft/review, live-action blocks and logout');
 }

@@ -74,6 +74,12 @@ export async function applyStagingWorkflows(db, registrationMigration) {
     GRANT INSERT(id,account_id,category,reference,description_ciphertext,payload_digest), UPDATE(id) ON npay_app.mobile_support_requests TO npay_accounts;
     GRANT INSERT(id,account_id,customer_id,beneficiary_id,amount_minor,beneficiary_version,route), UPDATE(id) ON npay_app.mobile_wallet_drafts TO npay_accounts;
     GRANT INSERT(account_id,request_id,case_id,payload_digest,profile_ciphertext) ON npay_app.mobile_case_profiles TO npay_accounts;
+    GRANT SELECT,
+      INSERT(account_id,request_id,phone_digest,code_digest,sent_at,expires_at,attempts,verified_at,customer_id,
+        twilio_message_sid,twilio_status,twilio_error_code,twilio_status_checked_at),
+      UPDATE(phone_digest,code_digest,sent_at,expires_at,attempts,verified_at,customer_id,
+        twilio_message_sid,twilio_status,twilio_error_code,twilio_status_checked_at)
+      ON npay_app.customer_phone_challenges TO npay_accounts;
     GRANT SELECT(singleton), INSERT(key_id), UPDATE(key_id) ON npay_app.mobile_kyc_key TO npay_accounts;
     GRANT INSERT(agent_id,request_key,option_id,institution,branch,delivery_method,source_currency,source_minor,service_fee_minor,receive_currency,
       receive_minor,exchange_rate,sender_fixture,recipient_fixture,quote_observation_id,observed_at,agent_rate_id,customer_id,recipient_instruction,instruction_digest)

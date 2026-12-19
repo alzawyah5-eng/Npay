@@ -120,7 +120,7 @@ try{
   await assert.rejects(badPassword.connect(),e=>e.code==='28P01');await badPassword.end();
   await assert.rejects(accounts.query('CREATE TABLE npay_app.forbidden(i int)'),e=>e.code==='42501');
   await assert.rejects(accounts.query('UPDATE npay_app.accounts SET role=role'),e=>e.code==='42501');
-  await assert.rejects(accounts.query('SELECT * FROM npay_app.customer_phone_challenges'),e=>e.code==='42501');
+  await assert.doesNotReject(accounts.query('SELECT 1 FROM npay_app.customer_phone_challenges LIMIT 1'));
   const operator=await migrator.connect();
   try{
     await operator.query('BEGIN; SET LOCAL ROLE npay_app_owner; GRANT UPDATE ON npay_app.accounts TO npay_accounts; COMMIT');

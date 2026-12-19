@@ -260,7 +260,6 @@ export class AgentWorkspaceController {
     if(prior.rows[0]&&((prior.rows[0].customer_id??null)!==(customerId??null)||!timingSafeEqual(prior.rows[0].phone_digest,phoneDigest)))
       throw bad('This verification reference was already used for different phone details. Start a new verification request.',409);
     if(prior.rows[0]?.active&&prior.rows[0]?.recent)return {sent:true,status:prior.rows[0].status,messageId:prior.rows[0].messageId,expiresInSeconds:prior.rows[0].remaining};
-    await this.pool.query("DELETE FROM npay_app.customer_phone_challenges WHERE sent_at<now()-interval '24 hours'");
     const limits=await this.pool.query(`SELECT count(*) FILTER(WHERE account_id=$1)::int AS account_count,count(*) FILTER(WHERE phone_digest=$2)::int AS phone_count
       FROM npay_app.customer_phone_challenges WHERE sent_at>now()-interval '1 hour'`,[actor.id,phoneDigest]);
     if(limits.rows[0].account_count>=10||limits.rows[0].phone_count>=3)throw bad('SMS verification limit reached. Try again later.',429);
