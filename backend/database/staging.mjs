@@ -15,6 +15,8 @@ export function verifyStaging(env) {
   const realMode=env.NPAY_PROVIDER_MODE==='sandbox'&&env.NPAY_ID_VERIFICATION_MODE==='manual';
   if(!mockMode&&!realMode)
     throw Error('Invalid staging provider or identity mode.');
+  if(realMode&&!realOnboarding)
+    throw Error('Sandbox staging requires real customer onboarding.');
   if(realOnboarding&&!realMode)
     throw Error('Real staging onboarding requires sandbox provider and manual identity mode.');
   if(!realOnboarding&&mockMode&&env.NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED==='true')
