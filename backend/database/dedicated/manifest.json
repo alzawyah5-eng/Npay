@@ -418,5 +418,12 @@
     "sha256": "b11fe01c9ee93388ed7ab52f1e4861ae98b1aacf4ae9c81871a9991a0b111a7d",
     "mode": "transaction",
     "postgresMajor": 17
+  },
+  {
+    "sequence": 64,
+    "filename": "064_allow_single_checker_allocations.sql",
+    "sha256": "d0a0ea22605d64b2b585e3fead480fe850c27a27c44442e485a109d7c2fb9454",
+    "mode": "transaction",
+    "postgresMajor": 17
   }
 ]
