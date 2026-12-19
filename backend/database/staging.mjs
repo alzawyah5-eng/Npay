@@ -8,15 +8,24 @@ export const stagingRoles = Object.freeze({
   auditor: ['NPAY_AUDITOR_DATABASE_URL','npay_auditor'], reconciler: ['NPAY_RECONCILER_DATABASE_URL','npay_reconciler'],
 });
 export function verifyStaging(env) {
-  const required = {NPAY_ENV:'staging',NODE_ENV:'production',NPAY_PROVIDER_MODE:'sandbox',
-    NPAY_ID_VERIFICATION_MODE:'manual',NPAY_LIVE_PAYOUTS_ENABLED:'false',
-    NPAY_REAL_CUSTOMER_DATA_ENABLED:'true',NPAY_AGENT_CASH_COLLECTION_ENABLED:'false',
-    NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED:'true'};
-  if (!env.NPAY_TWILIO_ACCOUNT_SID || !env.NPAY_TWILIO_AUTH_TOKEN || !env.NPAY_TWILIO_FROM)
-    throw Error('Staging real onboarding requires Twilio account credentials and sender.');
-  for (const [key,value] of Object.entries(required)) {
-    if (env[key] !== value) throw Error('Invalid staging setting: '+key);
+  if(env.NPAY_ENV!== 'staging'||env.NODE_ENV!== 'production')
+    throw Error('Invalid staging environment.');
+  const realOnboarding=env.NPAY_REAL_CUSTOMER_DATA_ENABLED==='true';
+  const mockMode=env.NPAY_PROVIDER_MODE==='mock'&&env.NPAY_ID_VERIFICATION_MODE==='mock';
+  const realMode=env.NPAY_PROVIDER_MODE==='sandbox'&&env.NPAY_ID_VERIFICATION_MODE==='manual';
+  if(!mockMode&&!realMode)
+    throw Error('Invalid staging provider or identity mode.');
+  if(realOnboarding&&!realMode)
+    throw Error('Real staging onboarding requires sandbox provider and manual identity mode.');
+  if(!realOnboarding&&mockMode&&env.NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED==='true')
+    throw Error('Legacy mock staging does not enable real phone verification.');
+  if(realOnboarding){
+    if(env.NPAY_CUSTOMER_PHONE_VERIFICATION_REQUIRED!=='true'||
+       !env.NPAY_TWILIO_ACCOUNT_SID||!env.NPAY_TWILIO_AUTH_TOKEN||!env.NPAY_TWILIO_FROM)
+      throw Error('Staging real onboarding requires Twilio account credentials and sender.');
   }
+  if(env.NPAY_LIVE_PAYOUTS_ENABLED!=='false'||env.NPAY_AGENT_CASH_COLLECTION_ENABLED!=='false')
+    throw Error('Staging live payouts and agent cash collection must remain disabled.');
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0' ||
       (env.NPAY_BIND_HOST && env.NPAY_BIND_HOST !== '127.0.0.1')) throw Error('Unsafe staging transport setting');
   for (const [key,value] of Object.entries(env)) {

@@ -10,7 +10,7 @@ import {startOperatorServer} from '../local/operator-server.mjs';
 import {operatorKey} from '../local/operator-keystore.mjs';
 
 const action=process.argv[2];
-if(!['migrate','invite','serve','check'].includes(action))throw Error('Choose migrate, invite, serve or check.');
+if(!['migrate','invite','serve','check','repair-history'].includes(action))throw Error('Choose migrate, invite, serve, check or repair-history.');
 if(action==='invite'&&!process.stdin.isTTY)throw Error('Use an interactive PowerShell prompt.');
 const region='eu-north-1',profile='npay-staging',instance='i-05c734431363e9fb5';
 const root=join(process.env.LOCALAPPDATA,'Npay');
@@ -79,6 +79,37 @@ try {
   if(action==='migrate'){
     const count=await migrateStaging(db);
     console.log('Staging permissions applied. Historical migrations newly applied: '+count);
+  }
+  if(action==='repair-history'){
+    const client=await db.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE npay_owner');
+      await client.query('DELETE FROM npay_meta.schema_migrations WHERE sequence>=60');
+      await client.query('SET LOCAL ROLE npay_app_owner');
+      await client.query("DELETE FROM npay_app.staging_migrations WHERE kind='dedicated' AND name>= '060_'");
+      await client.query(`SET LOCAL ROLE npay_owner;
+        CREATE OR REPLACE FUNCTION npay_private.register_staging_fixture(
+          account_ uuid,request_ uuid,digest_ bytea,id_hmac_ bytea,profile_ bytea,phone_ bytea,
+          front_ bytea,back_ bytea,front_digest_ bytea,back_digest_ bytea,
+          dob_ date,issued_ date,expiry_ date,revise_ uuid,phone_verified_ boolean
+        ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $compat$
+        BEGIN
+          RETURN npay_private.mobile_register_customer(
+            account_,request_,digest_,id_hmac_,profile_,phone_,front_,back_,front_digest_,back_digest_,
+            dob_,issued_,expiry_,revise_,phone_verified_
+          );
+        END
+        $compat$;
+        REVOKE ALL ON FUNCTION npay_private.register_staging_fixture(
+          uuid,uuid,bytea,bytea,bytea,bytea,bytea,bytea,bytea,bytea,date,date,date,uuid,boolean
+        ) FROM PUBLIC;
+        GRANT EXECUTE ON FUNCTION npay_private.register_staging_fixture(
+          uuid,uuid,bytea,bytea,bytea,bytea,bytea,bytea,bytea,bytea,date,date,date,uuid,boolean
+        ) TO npay_accounts`);
+      await client.query('COMMIT');
+      console.log('Restored migration history to the last known staging baseline.');
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
   if(action==='check'||action==='migrate'){
     const client=await db.connect();
